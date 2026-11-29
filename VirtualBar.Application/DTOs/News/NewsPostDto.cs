@@ -1,3 +1,5 @@
+using VirtualBar.Application.DTOs.Distillery;
+
 namespace VirtualBar.Application.DTOs.News;
 
 public sealed class NewsPostDto
@@ -19,4 +21,7 @@ public sealed class NewsPostDto
     public DateTime UpdatedAt { get; set; }
 
     public List<NewsPostTranslationDto> Translations { get; set; } = [];
+
+    /// <summary>The live distilleries the post is about, by name (#142).</summary>
+    public List<DistilleryLinkDto> Distilleries { get; set; } = [];
 }

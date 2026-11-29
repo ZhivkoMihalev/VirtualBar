@@ -19,6 +19,7 @@ public sealed class UploadTests(ApiHosts hosts)
         Avatar,
         NewsCover,
         WishListImage,
+        DistilleryPhoto,
     }
 
     private const int Megabyte = 1024 * 1024;
@@ -34,6 +35,7 @@ public sealed class UploadTests(ApiHosts hosts)
     [InlineData(Endpoint.Avatar)]
     [InlineData(Endpoint.NewsCover)]
     [InlineData(Endpoint.WishListImage)]
+    [InlineData(Endpoint.DistilleryPhoto)]
     public async Task Upload_WhenTheFileIsAPngImage_SavesItAndServesItUnderUploads(Endpoint endpoint)
     {
         // The file name claims .html: the stored extension has to come from the checked content type, never from it.
@@ -56,6 +58,7 @@ public sealed class UploadTests(ApiHosts hosts)
     [InlineData(Endpoint.Avatar)]
     [InlineData(Endpoint.NewsCover)]
     [InlineData(Endpoint.WishListImage)]
+    [InlineData(Endpoint.DistilleryPhoto)]
     public async Task Upload_WhenTheFileIsAnSvg_Returns400AndSavesNothing(Endpoint endpoint)
     {
         var filesBefore = FilesInWebRoot();
@@ -71,6 +74,7 @@ public sealed class UploadTests(ApiHosts hosts)
     [InlineData(Endpoint.Avatar)]
     [InlineData(Endpoint.NewsCover)]
     [InlineData(Endpoint.WishListImage)]
+    [InlineData(Endpoint.DistilleryPhoto)]
     public async Task Upload_WhenTheFileIsOneByteOverTheLimit_Returns400AndSavesNothing(Endpoint endpoint)
     {
         var oversized = new byte[MaxBytes(endpoint) + 1];
@@ -97,18 +101,23 @@ public sealed class UploadTests(ApiHosts hosts)
                 return await (await Collector.RegisterAdminAsync(Api, "admin")).Client.PostAsync("/api/news/upload-cover", form);
             case Endpoint.WishListImage:
                 return await (await Collector.RegisterAsync(Api, "uploader")).Client.PostAsync("/api/wishlist/image", form);
+            case Endpoint.DistilleryPhoto:
+                var (distilleryId, _) = await CatalogData.SeedDistilleryAsync(Api);
+                var admin = await Collector.RegisterAdminAsync(Api, "admin");
+                return await admin.Client.PostAsync($"/api/distilleries/{distilleryId}/photos", form);
             default:
                 throw new ArgumentOutOfRangeException(nameof(endpoint), endpoint, null);
         }
     }
 
-    // The avatar endpoint answers with the updated profile; the other three with just the URL.
+    // The avatar endpoint answers with the updated profile; the others with the URL (the photos with the whole photo).
     private static string UrlOf(Endpoint endpoint, JsonElement body) =>
         body.GetProperty(endpoint == Endpoint.Avatar ? "avatarUrl" : "url").GetString()!;
 
-    // The limits the endpoints document: 10 MB for bottle images and news covers, 5 MB for avatars and wishes.
+    // The limits the endpoints document: 10 MB for bottle images, news covers and distillery photos, 5 MB for avatars
+    // and wishes.
     private static int MaxBytes(Endpoint endpoint) =>
-        endpoint is Endpoint.BottleImage or Endpoint.NewsCover ? 10 * Megabyte : 5 * Megabyte;
+        endpoint is Endpoint.BottleImage or Endpoint.NewsCover or Endpoint.DistilleryPhoto ? 10 * Megabyte : 5 * Megabyte;
 
     private List<string> FilesInWebRoot() =>
         Directory.GetFiles(Api.WebRoot, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal).ToList();

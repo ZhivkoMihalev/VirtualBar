@@ -285,4 +285,157 @@ public sealed class AdminTests(ApiHosts hosts)
         Assert.True(report.GetProperty("totalCount").GetInt32() >= report.GetProperty("orphanCount").GetInt32());
         Assert.Equal(System.Text.Json.JsonValueKind.Array, report.GetProperty("sampleKeys").ValueKind);
     }
+
+    /// <summary>A distillery profile: the founding year, the website and a Bulgarian description (#142).</summary>
+    private static object DistilleryProfile(string about) => new
+    {
+        foundedYear = 1815,
+        websiteUrl = "https://www.example.com",
+        translations = new[] { new { languageCode = "bg", about } },
+    };
+
+    [SqlServerFact]
+    public async Task GetDistilleryProfile_WhenTheCallerIsNotAnAdmin_Returns403()
+    {
+        var (distilleryId, _) = await CatalogData.SeedDistilleryAsync(Api);
+        var collector = await Collector.RegisterAsync(Api, "collector");
+
+        var response = await collector.Client.GetAsync($"/api/distilleries/{distilleryId}/profile");
+
+        await CollectorApi.AssertRefusedAsync(response, HttpStatusCode.Forbidden);
+    }
+
+    [SqlServerFact]
+    public async Task GetDistilleryProfile_WhenTheCallerIsAnAdmin_ReturnsEveryTranslation()
+    {
+        var (distilleryId, _) = await CatalogData.SeedDistilleryAsync(Api);
+        var admin = await Collector.RegisterAdminAsync(Api, "admin");
+        await CollectorApi.AssertSucceededAsync(
+            await admin.Client.PutAsJsonAsync($"/api/distilleries/{distilleryId}/profile", DistilleryProfile("Описание.")));
+
+        var response = await admin.Client.GetAsync($"/api/distilleries/{distilleryId}/profile");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var profile = await response.JsonAsync();
+        Assert.Equal(1815, profile.GetProperty("foundedYear").GetInt32());
+        var translation = Assert.Single(profile.GetProperty("translations").EnumerateArray());
+        Assert.Equal("bg", translation.GetProperty("languageCode").GetString());
+        Assert.Equal("Описание.", translation.GetProperty("about").GetString());
+    }
+
+    [SqlServerFact]
+    public async Task UpdateDistilleryProfile_WhenTheCallerIsNotAnAdmin_Returns403()
+    {
+        var (distilleryId, _) = await CatalogData.SeedDistilleryAsync(Api);
+        var collector = await Collector.RegisterAsync(Api, "collector");
+
+        var response = await collector.Client.PutAsJsonAsync(
+            $"/api/distilleries/{distilleryId}/profile", DistilleryProfile("Not allowed."));
+
+        await CollectorApi.AssertRefusedAsync(response, HttpStatusCode.Forbidden);
+    }
+
+    [SqlServerFact]
+    public async Task UpdateDistilleryProfile_WhenTheCallerIsAnAdmin_ShowsItOnThePage()
+    {
+        var (distilleryId, _) = await CatalogData.SeedDistilleryAsync(Api);
+        var admin = await Collector.RegisterAdminAsync(Api, "admin");
+
+        var response = await admin.Client.PutAsJsonAsync(
+            $"/api/distilleries/{distilleryId}/profile", DistilleryProfile("Дестилерия на Айла."));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var page = await (await Api.CreateClient().GetAsync($"/api/distilleries/{distilleryId}?lang=bg")).JsonAsync();
+        Assert.Equal("Дестилерия на Айла.", page.GetProperty("about").GetString());
+        Assert.Equal("https://www.example.com", page.GetProperty("websiteUrl").GetString());
+    }
+
+    [SqlServerFact]
+    public async Task AddDistilleryPhoto_WhenTheCallerIsNotAnAdmin_Returns403()
+    {
+        var (distilleryId, _) = await CatalogData.SeedDistilleryAsync(Api);
+        var collector = await Collector.RegisterAsync(Api, "collector");
+
+        var response = await collector.Client.PostAsync(
+            $"/api/distilleries/{distilleryId}/photos", CollectorApi.ImageForm(CollectorApi.Png));
+
+        await CollectorApi.AssertRefusedAsync(response, HttpStatusCode.Forbidden);
+    }
+
+    [SqlServerFact]
+    public async Task AddDistilleryPhoto_WhenTheCallerIsAnAdmin_SavesItAsTheHeader()
+    {
+        var (distilleryId, _) = await CatalogData.SeedDistilleryAsync(Api);
+        var admin = await Collector.RegisterAdminAsync(Api, "admin");
+
+        var response = await admin.Client.PostAsync(
+            $"/api/distilleries/{distilleryId}/photos", CollectorApi.ImageForm(CollectorApi.Png));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var photo = await response.JsonAsync();
+        Assert.True(photo.GetProperty("isPrimary").GetBoolean());
+        var url = photo.GetProperty("url").GetString()!;
+        Assert.StartsWith("/uploads/distilleries/", url);
+        Assert.Equal(CollectorApi.Png, await File.ReadAllBytesAsync(Path.Combine(Api.WebRoot, url.TrimStart('/'))));
+    }
+
+    [SqlServerFact]
+    public async Task DeleteDistilleryPhoto_WhenTheCallerIsNotAnAdmin_Returns403()
+    {
+        var (distilleryId, _) = await CatalogData.SeedDistilleryAsync(Api);
+        var photoId = await CatalogData.AddDistilleryPhotoAsync(await Collector.RegisterAdminAsync(Api, "admin"), distilleryId);
+        var collector = await Collector.RegisterAsync(Api, "collector");
+
+        var response = await collector.Client.DeleteAsync($"/api/distilleries/{distilleryId}/photos/{photoId}");
+
+        await CollectorApi.AssertRefusedAsync(response, HttpStatusCode.Forbidden);
+    }
+
+    [SqlServerFact]
+    public async Task DeleteDistilleryPhoto_WhenTheCallerIsAnAdmin_Returns204AndRemovesItsFile()
+    {
+        var (distilleryId, _) = await CatalogData.SeedDistilleryAsync(Api);
+        var admin = await Collector.RegisterAdminAsync(Api, "admin");
+        var photoId = await CatalogData.AddDistilleryPhotoAsync(admin, distilleryId);
+        var page = await (await Api.CreateClient().GetAsync($"/api/distilleries/{distilleryId}")).JsonAsync();
+        var url = page.GetProperty("photos")[0].GetProperty("url").GetString()!;
+
+        var response = await admin.Client.DeleteAsync($"/api/distilleries/{distilleryId}/photos/{photoId}");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.False(File.Exists(Path.Combine(Api.WebRoot, url.TrimStart('/'))));
+        var after = await (await Api.CreateClient().GetAsync($"/api/distilleries/{distilleryId}")).JsonAsync();
+        Assert.Empty(after.GetProperty("photos").EnumerateArray());
+    }
+
+    [SqlServerFact]
+    public async Task ReorderDistilleryPhotos_WhenTheCallerIsNotAnAdmin_Returns403()
+    {
+        var (distilleryId, _) = await CatalogData.SeedDistilleryAsync(Api);
+        var photoId = await CatalogData.AddDistilleryPhotoAsync(await Collector.RegisterAdminAsync(Api, "admin"), distilleryId);
+        var collector = await Collector.RegisterAsync(Api, "collector");
+
+        var response = await collector.Client.PutAsJsonAsync(
+            $"/api/distilleries/{distilleryId}/photos/order", new { photoIds = new[] { photoId } });
+
+        await CollectorApi.AssertRefusedAsync(response, HttpStatusCode.Forbidden);
+    }
+
+    [SqlServerFact]
+    public async Task ReorderDistilleryPhotos_WhenTheCallerIsAnAdmin_MakesTheFirstTheHeader()
+    {
+        var (distilleryId, _) = await CatalogData.SeedDistilleryAsync(Api);
+        var admin = await Collector.RegisterAdminAsync(Api, "admin");
+        var first = await CatalogData.AddDistilleryPhotoAsync(admin, distilleryId);
+        var second = await CatalogData.AddDistilleryPhotoAsync(admin, distilleryId);
+
+        var response = await admin.Client.PutAsJsonAsync(
+            $"/api/distilleries/{distilleryId}/photos/order", new { photoIds = new[] { second, first } });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var page = await (await Api.CreateClient().GetAsync($"/api/distilleries/{distilleryId}")).JsonAsync();
+        var header = page.GetProperty("photos")[0];
+        Assert.Equal(second, header.GetProperty("id").GetGuid());
+        Assert.True(header.GetProperty("isPrimary").GetBoolean());
+    }
 }

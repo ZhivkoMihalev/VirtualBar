@@ -18,6 +18,10 @@ export function distilleryDetail(overrides: Partial<DistilleryDetail> = {}): Dis
     ownersCount: 0,
     owners: [],
     listingsCount: 0,
+    about: null,
+    foundedYear: null,
+    websiteUrl: null,
+    photos: [],
     ...overrides,
   }
 }

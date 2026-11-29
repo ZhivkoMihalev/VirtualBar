@@ -7,7 +7,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
-import { Plus, Pencil, Trash2, ChevronDown, Upload, Loader2, X, Newspaper } from 'lucide-react'
+import { Plus, Upload, Loader2, X, Newspaper, Factory } from 'lucide-react'
 import { useAuth } from '../contexts/useAuth'
 import {
   createNewsPost,
@@ -17,11 +17,12 @@ import {
   uploadNewsCover,
 } from '../api/newsApi'
 import { getFeed } from '../api/feedApi'
-import type { CreateNewsPostPayload, FeedItem, NewsPost } from '../types'
+import type { CreateNewsPostPayload, DistilleryLink, FeedItem, NewsPost } from '../types'
 import { feedItemKey, uniqueFeedItems } from '../lib/feedItems'
 import NavBar from '../components/NavBar'
 import Avatar from '../components/Avatar'
-import { cn } from '@/lib/utils'
+import DistillerySelect from '../components/DistillerySelect'
+import NewsPostCard from '../components/NewsPostCard'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -52,10 +53,11 @@ import type { TFn } from '@/lib/validation'
 
 type LangCode = 'bg' | 'en'
 
-const PREVIEW_LENGTH = 280
-
 /** How many feed items a page of the home feed shows; "Покажи още" appends the next page (#127). */
 const FEED_PAGE_SIZE = 20
+
+/** How many distilleries one news post can name; the API refuses more (#142). */
+const MAX_POST_DISTILLERIES = 10
 
 function formatDate(iso: string) {
   return new Date(iso).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
@@ -106,92 +108,6 @@ function SkeletonCard() {
       <Skeleton className="h-3.5 w-full" />
       <Skeleton className="h-3.5 w-5/6" />
       <Skeleton className="h-3.5 w-3/5" />
-    </Card>
-  )
-}
-
-function NewsPostCard({
-  post,
-  isAdmin,
-  onEdit,
-  onDelete,
-}: {
-  post: NewsPost
-  isAdmin: boolean
-  onEdit: () => void
-  onDelete: () => void
-}) {
-  const { t } = useTranslation()
-  const [expanded, setExpanded] = useState(false)
-
-  const isLong = post.content.length > PREVIEW_LENGTH
-  const lastSpace = post.content.lastIndexOf(' ', PREVIEW_LENGTH)
-  const displayContent =
-    !expanded && isLong
-      ? post.content.slice(0, lastSpace > 0 ? lastSpace : PREVIEW_LENGTH) + '…'
-      : post.content
-
-  return (
-    <Card className="group gap-0 overflow-hidden border-l-[3px] border-l-primary p-0 transition-all hover:-translate-y-1 hover:shadow-xl">
-      {post.coverImageUrl && (
-        <div className="h-56 overflow-hidden">
-          <img
-            src={post.coverImageUrl}
-            alt={post.title}
-            className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.04]"
-          />
-        </div>
-      )}
-
-      <div className="space-y-3 p-7">
-        <div className="flex items-center gap-2.5 text-xs font-medium uppercase tracking-wide text-primary">
-          <span className="h-px w-6 bg-primary" />
-          {t('hero.title')}
-        </div>
-
-        <h2 className="font-heading text-2xl font-semibold text-foreground">{post.title}</h2>
-
-        <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">
-          {displayContent}
-        </p>
-
-        {isLong && (
-          <Button
-            variant="link"
-            size="sm"
-            className="h-auto gap-1.5 px-0"
-            onClick={() => setExpanded(e => !e)}
-          >
-            {expanded ? t('home.readLess') : t('home.readMore')}
-            <ChevronDown className={cn('size-3.5 transition-transform', expanded && 'rotate-180')} />
-          </Button>
-        )}
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-7 py-4">
-        <div className="text-sm italic text-muted-foreground">
-          {t('home.authorBy', { name: post.authorDisplayName })} · {formatDate(post.createdAt)}
-        </div>
-
-        {isAdmin && (
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" onClick={onEdit} aria-label={t('home.editBtn')}>
-              <Pencil className="size-3.5" />
-              {t('home.editBtn')}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={onDelete}
-              aria-label={t('home.deleteBtn')}
-              className="border-destructive/40 text-destructive hover:bg-destructive/10"
-            >
-              <Trash2 className="size-3.5" />
-              {t('home.deleteBtn')}
-            </Button>
-          </div>
-        )}
-      </div>
     </Card>
   )
 }
@@ -352,6 +268,13 @@ function PostFormSheetBody({
   const [activeTab, setActiveTab] = useState<LangCode>('bg')
   const [coverUploading, setCoverUploading] = useState(false)
   const coverInputRef = useRef<HTMLInputElement>(null)
+  // The distilleries the post is about (#142): added one at a time from the picker, removed from their chip.
+  const [distilleries, setDistilleries] = useState<DistilleryLink[]>(initial?.distilleries ?? [])
+
+  const addDistillery = (id: string | null, name: string | null) => {
+    if (!id || !name || distilleries.length >= MAX_POST_DISTILLERIES) return
+    setDistilleries(current => (current.some(d => d.id === id) ? current : [...current, { id, name }]))
+  }
 
   async function handleCoverUpload(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
@@ -377,7 +300,11 @@ function PostFormSheetBody({
     const enContent = v.enContent.trim()
     if (enTitle || enContent) translations.push({ languageCode: 'en', title: enTitle, content: enContent })
 
-    onSubmit({ coverImageUrl: v.coverImageUrl.trim() || undefined, translations })
+    onSubmit({
+      coverImageUrl: v.coverImageUrl.trim() || undefined,
+      translations,
+      distilleryIds: distilleries.map(d => d.id),
+    })
   }
 
   const onInvalid = () => {
@@ -523,6 +450,47 @@ function PostFormSheetBody({
           )}
         />
 
+        <div className="space-y-2">
+          <div className="text-sm font-medium">{t('home.postDistilleriesLabel')}</div>
+          {distilleries.length > 0 && (
+            <ul aria-label={t('home.postDistilleriesLabel')} className="flex flex-wrap gap-2">
+              {distilleries.map(distillery => (
+                <li
+                  key={distillery.id}
+                  className="flex items-center gap-1.5 rounded-full border border-primary/40 bg-primary/10 py-0.5 pl-3 pr-1 text-sm text-primary"
+                >
+                  <Factory className="size-3.5" aria-hidden />
+                  {distillery.name}
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-xs"
+                    className="rounded-full"
+                    onClick={() => setDistilleries(current => current.filter(d => d.id !== distillery.id))}
+                    aria-label={t('home.removePostDistillery', { name: distillery.name })}
+                  >
+                    <X className="size-3" />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {distilleries.length < MAX_POST_DISTILLERIES ? (
+            // Keyed by the count, so the picker empties itself after each pick.
+            <DistillerySelect
+              key={distilleries.length}
+              value={null}
+              onChange={addDistillery}
+              placeholder={t('home.addPostDistillery')}
+            />
+          ) : (
+            <p className="text-xs text-muted-foreground">
+              {t('home.postDistilleriesMax', { count: MAX_POST_DISTILLERIES })}
+            </p>
+          )}
+          <p className="text-xs text-muted-foreground">{t('home.postDistilleriesHint')}</p>
+        </div>
+
         {isError && (
           <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
             {t('home.errorSubmit')}
@@ -656,14 +624,14 @@ export default function HomePage() {
                   createdAt: item.timestamp,
                   updatedAt: item.timestamp,
                   translations: [],
+                  distilleries: item.postDistilleries ?? [],
                 }
                 return (
                   <NewsPostCard
                     key={feedItemKey(item)}
                     post={post}
-                    isAdmin={isAdmin}
-                    onEdit={() => handleEditPost(item.postId!)}
-                    onDelete={() => setConfirmDelete(item.postId!)}
+                    onEdit={isAdmin ? () => handleEditPost(item.postId!) : undefined}
+                    onDelete={isAdmin ? () => setConfirmDelete(item.postId!) : undefined}
                   />
                 )
               }

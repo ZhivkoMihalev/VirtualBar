@@ -285,6 +285,32 @@ public sealed class FeedServiceTests
 
     #region GetFeedAsync — news
 
+    /// <summary>A news item names the live distilleries its post is about, by name, as the post itself does (#142).</summary>
+    [Fact]
+    public async Task GetFeedAsync_NewsItemNamesItsLiveDistilleries_ByName()
+    {
+        var db = CreateDbContext();
+        var author = SeedUser(db, "Author");
+        var post = SeedNewsPost(db, author.Id, new[] { Translation("bg", "News", "BG Content") });
+        var lagavulin = new Distillery { Name = "Lagavulin" };
+        var ardbeg = new Distillery { Name = "Ardbeg" };
+        var closed = new Distillery { Name = "Closed", IsDeleted = true, DeletedAt = DateTime.UtcNow };
+        db.Distilleries.AddRange(lagavulin, ardbeg, closed);
+        db.NewsPostDistilleries.AddRange(
+            new NewsPostDistillery { PostId = post.Id, DistilleryId = lagavulin.Id },
+            new NewsPostDistillery { PostId = post.Id, DistilleryId = ardbeg.Id },
+            new NewsPostDistillery { PostId = post.Id, DistilleryId = closed.Id });
+        db.SaveChanges();
+        var service = CreateFeedService(db);
+
+        var result = await service.GetFeedAsync(0, 20, "bg", CancellationToken.None);
+
+        var item = Assert.Single(result.Data!);
+        Assert.Equal(
+            new[] { (ardbeg.Id, "Ardbeg"), (lagavulin.Id, "Lagavulin") },
+            item.PostDistilleries!.Select(d => (d.Id, d.Name)));
+    }
+
     [Fact]
     public async Task GetFeedAsync_WhenNotAuthenticated_ReturnsOnlyNews()
     {

@@ -93,6 +93,92 @@ public sealed class DistilleryPageTests(ApiHosts hosts)
         await CollectorApi.AssertRefusedAsync(response, HttpStatusCode.NotFound);
     }
 
+
+    /// <summary>
+    /// The admin-written profile on the page (#142): an English page with no English text shows the Bulgarian one, as
+    /// the news does, with the founding year, the website and the photos, the header first.
+    /// </summary>
+    [SqlServerFact]
+    public async Task GetDistillery_InEnglishWithOnlyABulgarianDescription_ShowsItWithTheFactsAndThePhotos()
+    {
+        var (distilleryId, _) = await CatalogData.SeedDistilleryAsync(Api);
+        var admin = await Collector.RegisterAdminAsync(Api, "admin");
+        await CollectorApi.AssertSucceededAsync(await admin.Client.PutAsJsonAsync($"/api/distilleries/{distilleryId}/profile", new
+        {
+            foundedYear = 1815,
+            websiteUrl = "https://www.example.com",
+            translations = new[] { new { languageCode = "bg", about = "Дестилерия на Айла." } },
+        }));
+        var header = await CatalogData.AddDistilleryPhotoAsync(admin, distilleryId);
+        var second = await CatalogData.AddDistilleryPhotoAsync(admin, distilleryId);
+
+        var response = await Api.CreateClient().GetAsync($"/api/distilleries/{distilleryId}?lang=en");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var page = await response.JsonAsync();
+        Assert.Equal("Дестилерия на Айла.", page.GetProperty("about").GetString());
+        Assert.Equal(1815, page.GetProperty("foundedYear").GetInt32());
+        Assert.Equal("https://www.example.com", page.GetProperty("websiteUrl").GetString());
+        var photos = page.GetProperty("photos").EnumerateArray().ToList();
+        Assert.Equal(new[] { header, second }, photos.Select(p => p.GetProperty("id").GetGuid()));
+        Assert.True(photos[0].GetProperty("isPrimary").GetBoolean());
+        Assert.False(photos[1].GetProperty("isPrimary").GetBoolean());
+        Assert.Equal(1, photos[1].GetProperty("sortOrder").GetInt32());
+    }
+
+    /// <summary>
+    /// A news post about two distilleries shows on the page of each (<c>GET /api/news?distilleryId=</c>) and in the home
+    /// feed, naming both (#142).
+    /// </summary>
+    [SqlServerFact]
+    public async Task News_TaggedWithTwoDistilleries_ListsOnEachOnesPage_AndInTheFeed()
+    {
+        var (first, firstName) = await CatalogData.SeedDistilleryAsync(Api);
+        var (second, secondName) = await CatalogData.SeedDistilleryAsync(Api);
+        var admin = await Collector.RegisterAdminAsync(Api, "admin");
+        var postId = await CollectorApi.IdAsync(await admin.Client.PostAsJsonAsync("/api/news", new
+        {
+            translations = new[] { new { languageCode = "bg", title = CollectorApi.UniqueName("news"), content = "Текст." } },
+            distilleryIds = new[] { first, second },
+        }));
+        var expected = new[] { firstName, secondName }.Order(StringComparer.Ordinal).ToArray();
+
+        foreach (var distilleryId in new[] { first, second })
+        {
+            var response = await Api.CreateClient().GetAsync($"/api/news?distilleryId={distilleryId}");
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var post = Assert.Single((await response.JsonAsync()).EnumerateArray());
+            Assert.Equal(postId, post.GetProperty("id").GetGuid());
+            Assert.Equal(expected, post.GetProperty("distilleries").EnumerateArray().Select(d => d.GetProperty("name").GetString()));
+        }
+
+        var feed = await (await Api.CreateClient().GetAsync("/api/feed?take=100")).JsonAsync();
+        var item = feed.EnumerateArray().Single(i => i.TryGetProperty("postId", out var id) && id.ValueKind == JsonValueKind.String && id.GetGuid() == postId);
+        Assert.Equal(expected, item.GetProperty("postDistilleries").EnumerateArray().Select(d => d.GetProperty("name").GetString()));
+    }
+
+    [SqlServerFact]
+    public async Task News_WhenDistilleryUnknown_Returns404()
+    {
+        var response = await Api.CreateClient().GetAsync($"/api/news?distilleryId={Guid.NewGuid()}");
+
+        await CollectorApi.AssertRefusedAsync(response, HttpStatusCode.NotFound);
+    }
+
+    [SqlServerFact]
+    public async Task CreateNews_WhenADistilleryIsUnknown_Returns400()
+    {
+        var admin = await Collector.RegisterAdminAsync(Api, "admin");
+
+        var response = await admin.Client.PostAsJsonAsync("/api/news", new
+        {
+            translations = new[] { new { languageCode = "bg", title = CollectorApi.UniqueName("news"), content = "Текст." } },
+            distilleryIds = new[] { Guid.NewGuid() },
+        });
+
+        await CollectorApi.AssertRefusedAsync(response, HttpStatusCode.BadRequest);
+    }
+
     /// <summary>A bottle of the distillery, linked to <paramref name="productId"/> or typed by hand.</summary>
     private static async Task<Guid> AddBottleAsync(Collector collector, Guid distilleryId, Guid? productId) =>
         await CollectorApi.IdAsync(await collector.Client.PostAsJsonAsync("/api/bottles", new

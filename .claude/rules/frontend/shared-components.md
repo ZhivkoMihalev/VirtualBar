@@ -57,6 +57,21 @@ paths:
     the distillery name) and the community counts.
   - The distillery gets a link of its own under the card, outside the product link, since a link cannot hold another
     one; `showDistillery={false}` leaves it out (the distillery page, where every card is of that distillery).
+- `src/components/NewsPostCard.tsx` — a news post card: the home feed's and the distillery page's (#142).
+  - Cover, title, the distilleries the post is about (each linked to `/distillery/:id`), the text cut at 280
+    characters with "read more", the author and the date.
+  - Edit and delete show only when the caller passes `onEdit` / `onDelete` (the home page, for an admin).
+- `src/components/DistilleryProfileDialog.tsx` — the admin's editor of a distillery's profile (#142), opened from the
+  distillery page.
+  - The form loads `GET /api/distilleries/{id}/profile` (query `['distilleries', 'profile', id]`): BG/EN tabs for the
+    description, the founding year and the website.
+  - It checks them before sending, with the API's bounds, so the message is in the page's language
+    (`distillery.bgRequired`, `foundedInvalid`, `websiteInvalid`; the form is `noValidate`). A blank language is left
+    out, so the API removes it.
+  - The photos: upload several at once (sent one at a time, in the order picked), move earlier/later, "Направи
+    заглавна" (the order request with that photo first), and delete after an `AlertDialog`.
+  - Photo errors show inside the dialog, since a toast would sit behind its overlay. Every change invalidates the page's
+    query, which holds the photos.
 - `src/components/OwnerChip.tsx` (a collector linked to their bar, `×N` past one bottle) and
   `src/components/PageSection.tsx` (a titled `<section>` with a small caps `<h2>`) — shared by the product page and the
   distillery page.

@@ -137,7 +137,9 @@ public static class DependencyInjection
         services.AddScoped<DistilleryService>();
         services.AddScoped<IDistilleryService>(sp => new DistilleryValidationDecorator(
             sp.GetRequiredService<DistilleryService>(),
-            sp.GetRequiredService<AppDbContext>()));
+            sp.GetRequiredService<AppDbContext>(),
+            sp.GetRequiredService<ICurrentUser>(),
+            sp.GetRequiredService<ILogger<DistilleryValidationDecorator>>()));
 
         services.AddScoped<OfferService>();
         services.AddScoped<IOfferService>(sp => new OfferValidationDecorator(

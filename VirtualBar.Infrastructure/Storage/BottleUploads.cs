@@ -9,6 +9,8 @@ namespace VirtualBar.Infrastructure.Storage;
 /// </summary>
 public static class BottleUploads
 {
+    private const string Folder = "bottles";
+
     /// <summary>The URL prefix of every uploaded bottle image.</summary>
     public const string UrlPrefix = "/uploads/bottles/";
 
@@ -16,15 +18,5 @@ public static class BottleUploads
     /// The full path of the uploaded file <paramref name="url"/> names, or null when the URL is not an upload of the
     /// bottle folder or would resolve outside it.
     /// </summary>
-    public static string? FilePathOf(IWebHostEnvironment env, string url)
-    {
-        if (!url.StartsWith(UrlPrefix, StringComparison.Ordinal))
-            return null;
-
-        var directory = Path.GetFullPath(Path.Combine(
-            env.WebRootPath ?? Path.Combine(env.ContentRootPath, "wwwroot"), "uploads", "bottles"));
-        var filePath = Path.GetFullPath(Path.Combine(directory, url[UrlPrefix.Length..]));
-
-        return filePath.StartsWith(directory + Path.DirectorySeparatorChar, StringComparison.Ordinal) ? filePath : null;
-    }
+    public static string? FilePathOf(IWebHostEnvironment env, string url) => UploadFolder.FilePathOf(env, Folder, url);
 }

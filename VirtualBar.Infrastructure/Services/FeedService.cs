@@ -26,6 +26,8 @@ public sealed class FeedService(AppDbContext db, ICurrentUser currentUser) : IFe
             .Where(p => !p.IsDeleted)
             .Include(p => p.Author)
             .Include(p => p.Translations)
+            .Include(p => p.Distilleries)
+            .ThenInclude(d => d.Distillery)
             .OrderByDescending(p => p.CreatedAt)
             .Take(perSource)
             .ToListAsync(cancellationToken);
@@ -45,6 +47,8 @@ public sealed class FeedService(AppDbContext db, ICurrentUser currentUser) : IFe
                     PostContent = translation?.Content ?? string.Empty,
                     PostCoverImageUrl = p.CoverImageUrl,
                     PostAuthorDisplayName = p.Author.DisplayName,
+                    // The same links as the post itself, so a card names the same distilleries everywhere (#142).
+                    PostDistilleries = NewsService.DistilleryLinks(p),
                 };
             })
             .ToList();

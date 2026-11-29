@@ -6,6 +6,17 @@ export async function getNewsPosts(lang: string): Promise<NewsPost[]> {
   return data
 }
 
+/** The posts that name a distillery, newest first (#142); an unknown distillery answers 404. */
+export async function getDistilleryNews(
+  distilleryId: string,
+  lang: string,
+  skip: number,
+  take: number,
+): Promise<NewsPost[]> {
+  const { data } = await client.get<NewsPost[]>('/news', { params: { distilleryId, lang, skip, take } })
+  return data
+}
+
 export async function getNewsPost(id: string, lang: string): Promise<NewsPost> {
   const { data } = await client.get<NewsPost>(`/news/${id}`, { params: { lang } })
   return data

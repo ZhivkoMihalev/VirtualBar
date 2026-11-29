@@ -1,28 +1,39 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
+import type { KeyboardEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { isAxiosError } from 'axios'
-import { Check, Heart } from 'lucide-react'
+import { Check, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Heart, Pencil } from 'lucide-react'
 import { getDistillery } from '../api/distilleriesApi'
+import { getDistilleryNews } from '../api/newsApi'
 import { browseProducts } from '../api/productsApi'
 import { addWishListItem, getWishList } from '../api/wishListApi'
 import { useAuth } from '../contexts/useAuth'
-import type { DistilleryDetail, ProductSort } from '../types'
+import type { DistilleryDetail, DistilleryPhoto, ProductSort } from '../types'
 import { CATEGORY_COLORS } from '../lib/bottlePalette'
 import NavBar from '../components/NavBar'
+import NewsPostCard from '../components/NewsPostCard'
 import OwnerChip from '../components/OwnerChip'
 import Section from '../components/PageSection'
 import ProductCardView from '../components/ProductCardView'
 import ReviewsAggregate from '../components/reviews/ReviewsAggregate'
+import DistilleryProfileDialog from '../components/DistilleryProfileDialog'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 
 const PAGE_SIZE = 24
+
+/** How much of the description shows before "Покажи още" (#142). */
+const ABOUT_PREVIEW_LENGTH = 600
+
+/** How many news posts a page of the distillery's news shows (#142). */
+const NEWS_PAGE_SIZE = 3
 
 /** The orders offered for the distillery's products. There is no search term here, so no "best match". */
 const SORTS: ProductSort[] = ['Name', 'TopRated', 'MostReviewed', 'Popular', 'ForSale']
@@ -89,18 +100,52 @@ function WantBottleButton({ distillery }: { distillery: DistilleryDetail }) {
   )
 }
 
-function DistilleryHeader({ distillery }: { distillery: DistilleryDetail }) {
+function DistilleryHeader({ distillery, onEdit }: { distillery: DistilleryDetail; onEdit?: () => void }) {
   const { t } = useTranslation()
   const { isAuthenticated } = useAuth()
   const origin = [distillery.region, distillery.country].filter(Boolean).join(', ')
+  const header = distillery.photos.find(p => p.isPrimary)
 
   return (
     <div>
-      <div className="mb-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">
-        {t('distillery.eyebrow')}
+      {/* The header photo (#142): the primary one of the gallery, as a wide banner. */}
+      {header && (
+        <div className="mb-7 h-48 overflow-hidden rounded-xl border border-border sm:h-72">
+          <img src={header.url} alt={distillery.name} className="size-full object-cover" />
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="mb-2 text-xs font-medium uppercase tracking-widest text-muted-foreground">
+          {t('distillery.eyebrow')}
+        </div>
+        {onEdit && (
+          <Button variant="outline" size="sm" onClick={onEdit}>
+            <Pencil className="size-3.5" />
+            {t('distillery.editProfile')}
+          </Button>
+        )}
       </div>
       <h1 className="font-heading text-3xl font-bold leading-tight text-primary sm:text-4xl">{distillery.name}</h1>
-      {origin && <div className="mt-1.5 text-lg italic text-primary/85">{origin}</div>}
+      {(origin || distillery.foundedYear != null || distillery.websiteUrl) && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-lg italic text-primary/85">
+          {origin && <span>{origin}</span>}
+          {distillery.foundedYear != null && (
+            <span>{t('distillery.founded', { year: distillery.foundedYear })}</span>
+          )}
+          {distillery.websiteUrl && (
+            <a
+              href={distillery.websiteUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-base not-italic underline-offset-4 hover:underline"
+            >
+              {t('distillery.website')}
+              <ExternalLink className="size-3.5" aria-hidden />
+            </a>
+          )}
+        </div>
+      )}
 
       {distillery.categories.length > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -128,6 +173,127 @@ function DistilleryHeader({ distillery }: { distillery: DistilleryDetail }) {
         <Stat label={t('distillery.listingsStat')} value={distillery.listingsCount} />
       </div>
     </div>
+  )
+}
+
+/** The admin-written description (#142), cut after about 600 characters with "show more". */
+function About({ about }: { about: string }) {
+  const { t } = useTranslation()
+  const [expanded, setExpanded] = useState(false)
+
+  const isLong = about.length > ABOUT_PREVIEW_LENGTH
+  const lastSpace = about.lastIndexOf(' ', ABOUT_PREVIEW_LENGTH)
+  const shown =
+    isLong && !expanded ? about.slice(0, lastSpace > 0 ? lastSpace : ABOUT_PREVIEW_LENGTH) + '…' : about
+
+  return (
+    <Section title={t('distillery.about')}>
+      <p className="whitespace-pre-wrap text-base leading-relaxed text-foreground/90">{shown}</p>
+      {isLong && (
+        <Button variant="link" size="sm" className="mt-1 h-auto gap-1.5 px-0" onClick={() => setExpanded(e => !e)}>
+          {expanded ? t('distillery.readLess') : t('distillery.readMore')}
+          <ChevronDown className={cn('size-3.5 transition-transform', expanded && 'rotate-180')} />
+        </Button>
+      )}
+    </Section>
+  )
+}
+
+/** The photos after the header (#142): thumbnails that open full size, with previous/next and the arrow keys. */
+function Photos({ name, photos }: { name: string; photos: DistilleryPhoto[] }) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState<number | null>(null)
+
+  const step = (delta: number) => setOpen(current => (current === null ? null : (current + delta + photos.length) % photos.length))
+
+  const onKeyDown = (event: KeyboardEvent) => {
+    if (event.key === 'ArrowLeft') step(-1)
+    if (event.key === 'ArrowRight') step(1)
+  }
+
+  const alt = (index: number) => t('distillery.photoAlt', { name, number: index + 1 })
+
+  return (
+    <Section title={t('distillery.photos')}>
+      <ul className="grid grid-cols-[repeat(auto-fill,minmax(160px,1fr))] gap-3">
+        {photos.map((photo, index) => (
+          <li key={photo.id}>
+            <button
+              type="button"
+              onClick={() => setOpen(index)}
+              className="block h-32 w-full overflow-hidden rounded-md border border-border transition-colors hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <img src={photo.url} alt={alt(index)} loading="lazy" className="size-full object-cover" />
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <Dialog open={open !== null} onOpenChange={o => !o && setOpen(null)}>
+        <DialogContent className="sm:max-w-4xl" onKeyDown={onKeyDown}>
+          {open !== null && (
+            <>
+              <DialogTitle className="sr-only">{alt(open)}</DialogTitle>
+              <DialogDescription className="sr-only">
+                {t('distillery.photoCounter', { number: open + 1, count: photos.length })}
+              </DialogDescription>
+              <img src={photos[open].url} alt={alt(open)} className="max-h-[75vh] w-full rounded-md object-contain" />
+              {photos.length > 1 && (
+                <div className="flex items-center justify-between">
+                  <Button variant="outline" size="sm" onClick={() => step(-1)}>
+                    <ChevronLeft className="size-4" />
+                    {t('distillery.previousPhoto')}
+                  </Button>
+                  <span className="text-sm text-muted-foreground">
+                    {t('distillery.photoCounter', { number: open + 1, count: photos.length })}
+                  </span>
+                  <Button variant="outline" size="sm" onClick={() => step(1)}>
+                    {t('distillery.nextPhoto')}
+                    <ChevronRight className="size-4" />
+                  </Button>
+                </div>
+              )}
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+    </Section>
+  )
+}
+
+/**
+ * The news posts that name the distillery (#142), newest first, three at a time with "show more". Each request asks for
+ * one more than a page, so a fourth post means there is more. Rendered only once the distillery has some.
+ */
+function News({ distilleryId, lang }: { distilleryId: string; lang: string }) {
+  const { t } = useTranslation()
+
+  const { data, hasNextPage, fetchNextPage, isFetchingNextPage, isFetchNextPageError } = useInfiniteQuery({
+    queryKey: ['news', 'distillery', distilleryId, lang],
+    queryFn: ({ pageParam }) => getDistilleryNews(distilleryId, lang, pageParam * NEWS_PAGE_SIZE, NEWS_PAGE_SIZE + 1),
+    initialPageParam: 0,
+    getNextPageParam: (last, all) => (last.length > NEWS_PAGE_SIZE ? all.length : undefined),
+  })
+
+  const posts = data?.pages.flatMap(page => page.slice(0, NEWS_PAGE_SIZE)) ?? []
+  if (posts.length === 0) return null
+
+  return (
+    <Section title={t('distillery.news')}>
+      <div className="flex flex-col gap-5">
+        {posts.map(post => (
+          <NewsPostCard key={post.id} post={post} />
+        ))}
+      </div>
+      {isFetchNextPageError && <p className="mt-4 text-sm text-destructive">{t('distillery.newsError')}</p>}
+      {hasNextPage && (
+        <div className="mt-5 flex justify-center">
+          <Button variant="outline" onClick={() => fetchNextPage()} disabled={isFetchingNextPage}>
+            {isFetchingNextPage ? t('catalog.loadingMore') : t('catalog.loadMore')}
+          </Button>
+        </div>
+      )}
+    </Section>
   )
 }
 
@@ -224,14 +390,18 @@ function DistilleryProducts({ distilleryId, sort }: { distilleryId: string; sort
 
 export default function DistilleryPage() {
   const { id = '' } = useParams()
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const { user } = useAuth()
+  const lang = i18n.language?.startsWith('bg') ? 'bg' : 'en'
   const [searchParams, setSearchParams] = useSearchParams()
   const sort = parseSort(searchParams.get('sort'))
   const productsRef = useRef<HTMLDivElement>(null)
+  const [editing, setEditing] = useState(false)
 
   const distilleryQuery = useQuery({
-    queryKey: ['distilleries', 'detail', id],
-    queryFn: () => getDistillery(id),
+    // The description comes in the page's language, so another language is another query (#142).
+    queryKey: ['distilleries', 'detail', id, lang],
+    queryFn: () => getDistillery(id, lang),
     // A missing distillery will not appear on a retry.
     retry: (failureCount, error) => !isNotFound(error) && failureCount < 3,
   })
@@ -286,7 +456,24 @@ export default function DistilleryPage() {
 
         {distillery && (
           <>
-            <DistilleryHeader distillery={distillery} />
+            <DistilleryHeader
+              distillery={distillery}
+              onEdit={user?.isAdmin === true ? () => setEditing(true) : undefined}
+            />
+
+            {/* The profile (#142): each section shows only when it has something, so a distillery without a profile
+                looks as it did before. */}
+            {distillery.about && <About key={`${distillery.id}-${lang}`} about={distillery.about} />}
+
+            {distillery.photos.some(p => !p.isPrimary) && (
+              <Photos name={distillery.name} photos={distillery.photos.filter(p => !p.isPrimary)} />
+            )}
+
+            <News key={distillery.id} distilleryId={distillery.id} lang={lang} />
+
+            {user?.isAdmin === true && (
+              <DistilleryProfileDialog distillery={distillery} open={editing} onOpenChange={setEditing} />
+            )}
 
             <Section title={t('distillery.community')}>
               <ReviewsAggregate

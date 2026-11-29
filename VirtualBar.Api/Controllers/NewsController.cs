@@ -15,17 +15,20 @@ public sealed class NewsController(INewsService newsService, IWebHostEnvironment
     /// <param name="skip">Number of posts to skip.</param>
     /// <param name="take">Number of posts to return (max 100).</param>
     /// <param name="lang">Language code for translated content (defaults to "bg").</param>
+    /// <param name="distilleryId">Optional distillery: only the posts that name it, for the distillery page.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <response code="200">List of news posts.</response>
+    /// <response code="404">The distillery is unknown or deleted.</response>
     [HttpGet]
     [AllowAnonymous]
     public async Task<IActionResult> GetAll(
         [FromQuery] int skip = 0,
         [FromQuery] int take = 20,
         [FromQuery] string lang = "bg",
+        [FromQuery] Guid? distilleryId = null,
         CancellationToken cancellationToken = default)
     {
-        var result = await newsService.GetAllAsync(skip, take, lang, cancellationToken);
+        var result = await newsService.GetAllAsync(skip, take, lang, distilleryId, cancellationToken);
         return result.Success 
             ? Ok(result.Data) 
             : result.ToActionResult(this);

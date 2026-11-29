@@ -1,15 +1,18 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { getDistilleries } from '@/api/distilleriesApi'
 import { getFeed } from '@/api/feedApi'
+import { createNewsPost } from '@/api/newsApi'
 import { getNotifications } from '@/api/notificationsApi'
 import i18n from '@/i18n'
 import bg from '@/i18n/bg.json'
 import HomePage from '@/pages/HomePage'
 import type { FeedItem } from '@/types'
 import { reviewedItem } from '../fixtures/feed'
-import { renderWithProviders, signIn } from '../testUtils'
+import { renderWithProviders, signedInUser, signIn } from '../testUtils'
 
+vi.mock('@/api/distilleriesApi')
 vi.mock('@/api/feedApi')
 vi.mock('@/api/newsApi')
 vi.mock('@/api/notificationsApi')
@@ -155,5 +158,77 @@ describe('HomePage — "Покажи още" pages the feed (#127)', () => {
     await vi.waitFor(() => expect(shownBottles()).toHaveLength(30))
     expect(screen.getAllByRole('link', { name: 'Bottle 20' })).toHaveLength(1)
     expect(shownBottles().slice(18, 22)).toEqual(['Bottle 19', 'Bottle 20', 'Bottle 21', 'Bottle 22'])
+  })
+})
+
+describe('HomePage — news about distilleries (#142)', () => {
+  const ARDBEG = { id: '00000000-0000-4000-a000-000000000001', name: 'Ardbeg', country: 'Scotland', region: 'Islay', categories: ['Whisky'] }
+  const LAGAVULIN = { id: '00000000-0000-4000-a000-000000000002', name: 'Lagavulin', country: 'Scotland', region: 'Islay', categories: ['Whisky'] }
+
+  // The distillery picker and the sheet are Radix components; jsdom has no layout or pointer capture.
+  beforeEach(() => {
+    globalThis.ResizeObserver ??= class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    Element.prototype.scrollIntoView ??= () => {}
+    Element.prototype.hasPointerCapture ??= () => false
+  })
+
+  const newsItem = (overrides: Partial<FeedItem> = {}): FeedItem => ({
+    type: 'News',
+    timestamp: '2026-11-20T10:00:00Z',
+    postId: '00000000-0000-4000-b000-000000000001',
+    postTitle: 'Ardbeg Day',
+    postContent: 'A new release.',
+    postAuthorDisplayName: 'Barman',
+    ...overrides,
+  })
+
+  it("names the distilleries a news item is about, each linked to its page", async () => {
+    renderFeed(newsItem({ postDistilleries: [{ id: ARDBEG.id, name: 'Ardbeg' }, { id: LAGAVULIN.id, name: 'Lagavulin' }] }))
+
+    expect(await screen.findByRole('link', { name: 'Ardbeg' })).toHaveAttribute('href', `/distillery/${ARDBEG.id}`)
+    expect(screen.getByRole('link', { name: 'Lagavulin' })).toHaveAttribute('href', `/distillery/${LAGAVULIN.id}`)
+  })
+
+  it('names no distillery on a news item that is about none', async () => {
+    renderFeed(newsItem({ postDistilleries: [] }))
+
+    expect(await screen.findByRole('heading', { name: 'Ardbeg Day' })).toBeInTheDocument()
+    expect(screen.queryAllByRole('link').filter(l => l.getAttribute('href')?.startsWith('/distillery/'))).toHaveLength(0)
+  })
+
+  it('lets an admin pick the distilleries of a new post one at a time, remove one, and sends the rest', async () => {
+    signIn({ ...signedInUser, isAdmin: true })
+    vi.mocked(getNotifications).mockResolvedValue({ notifications: [], unreadCount: 0 })
+    vi.mocked(getFeed).mockResolvedValue([])
+    vi.mocked(getDistilleries).mockResolvedValue([ARDBEG, LAGAVULIN])
+    vi.mocked(createNewsPost).mockImplementation(async payload => ({
+      id: 'new', title: '', content: '', authorId: '', authorDisplayName: '', createdAt: '', updatedAt: '',
+      translations: payload.translations,
+    }))
+    renderWithProviders(<HomePage />)
+
+    await userEvent.click(await screen.findByRole('button', { name: bg.home.newPost }))
+    await userEvent.type(screen.getAllByPlaceholderText(bg.home.postTitlePlaceholder)[0], 'Islay festival')
+
+    const pick = async (name: string) => {
+      // A combobox takes no accessible name from its text, so the picker is found by its placeholder.
+      await userEvent.click(screen.getByText(bg.home.addPostDistillery).closest('button')!)
+      await userEvent.click(await screen.findByRole('option', { name: new RegExp(name) }))
+    }
+    await pick('Ardbeg')
+    await pick('Lagavulin')
+
+    const chosen = screen.getByRole('list', { name: bg.home.postDistilleriesLabel })
+    expect(within(chosen).getAllByRole('listitem').map(item => item.textContent)).toEqual(['Ardbeg', 'Lagavulin'])
+    await userEvent.click(screen.getByRole('button', { name: i18n.t('home.removePostDistillery', { name: 'Lagavulin' }) }))
+
+    await userEvent.click(screen.getByRole('button', { name: bg.home.submitPost }))
+
+    await waitFor(() => expect(createNewsPost).toHaveBeenCalledTimes(1))
+    expect(vi.mocked(createNewsPost).mock.calls[0][0]).toMatchObject({ distilleryIds: [ARDBEG.id] })
   })
 })

@@ -14,7 +14,7 @@ public sealed class NewsValidationDecorator(
     AppDbContext db,
     ICurrentUser currentUser) : INewsService
 {
-    public async Task<Result<List<NewsPostDto>>> GetAllAsync(int skip, int take, string lang, CancellationToken cancellationToken)
+    public async Task<Result<List<NewsPostDto>>> GetAllAsync(int skip, int take, string lang, Guid? distilleryId, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -22,7 +22,12 @@ public sealed class NewsValidationDecorator(
         if (take < 1 || take > 100) take = 20;
         if (string.IsNullOrWhiteSpace(lang)) lang = "bg";
 
-        return await inner.GetAllAsync(skip, take, lang, cancellationToken);
+        // A distillery's news: an unknown distillery is a missing page, not an empty list (#142).
+        if (distilleryId is Guid id
+            && !await db.Distilleries.AnyAsync(d => d.Id == id && !d.IsDeleted, cancellationToken))
+            return Result<List<NewsPostDto>>.NotFound("Distillery not found.");
+
+        return await inner.GetAllAsync(skip, take, lang, distilleryId, cancellationToken);
     }
 
     public async Task<Result<NewsPostDto>> GetByIdAsync(Guid id, string lang, CancellationToken cancellationToken)
@@ -66,6 +71,11 @@ public sealed class NewsValidationDecorator(
                 return Result<NewsPostDto>.Fail("Content is required.");
         }
 
+        var distilleries = await DistilleryTagsAsync(request.DistilleryIds, cancellationToken);
+        if (distilleries.Problem is not null)
+            return Result<NewsPostDto>.Fail(distilleries.Problem);
+        request.DistilleryIds = distilleries.Ids;
+
         return await inner.CreateAsync(request, cancellationToken);
     }
 
@@ -98,7 +108,28 @@ public sealed class NewsValidationDecorator(
                 return Result<NewsPostDto>.Fail("Content is required.");
         }
 
+        var distilleries = await DistilleryTagsAsync(request.DistilleryIds, cancellationToken);
+        if (distilleries.Problem is not null)
+            return Result<NewsPostDto>.Fail(distilleries.Problem);
+        request.DistilleryIds = distilleries.Ids;
+
         return await inner.UpdateAsync(id, request, cancellationToken);
+    }
+
+    /// <summary>
+    /// The distilleries a post names (#142), repeats dropped; a problem when there are more than
+    /// <see cref="DistilleryProfileLimits.MaxNewsDistilleries"/> or one is unknown or deleted.
+    /// </summary>
+    private async Task<(List<Guid> Ids, string? Problem)> DistilleryTagsAsync(List<Guid>? requested, CancellationToken cancellationToken)
+    {
+        // A JSON null binds to a null list: no tags.
+        var ids = (requested ?? []).Distinct().ToList();
+
+        if (ids.Count > DistilleryProfileLimits.MaxNewsDistilleries)
+            return (ids, $"A post can name at most {DistilleryProfileLimits.MaxNewsDistilleries} distilleries.");
+
+        var known = await db.Distilleries.CountAsync(d => ids.Contains(d.Id) && !d.IsDeleted, cancellationToken);
+        return known == ids.Count ? (ids, null) : (ids, "Distillery not found.");
     }
 
     public async Task<Result<bool>> DeleteAsync(Guid id, CancellationToken cancellationToken)

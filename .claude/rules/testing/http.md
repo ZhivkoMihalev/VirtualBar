@@ -54,11 +54,11 @@ codes, JWT validation and the startup guards. They are not a place for branch co
   framework 404/403 cannot pass for it. A new mutating action on a user-owned resource gets a test here. A success or a
   500 is a bug: file it (`bug-issues.md`), never adjust the test to it.
 - **Admin-only actions** (`Access/AdminTests.cs`): each one twice, 403 for a collector and success for an admin.
-- **Uploads** (`Uploads/UploadTests.cs`): one theory per case over the four upload endpoints. A PNG sent under an
+- **Uploads** (`Uploads/UploadTests.cs`): one theory per case over the five upload endpoints. A PNG sent under an
   `.html` file name is saved as `.png` in the temporary web root and served under `/uploads`, since the extension comes
   from the checked content type, never the file name. An SVG, or a file one byte over the endpoint's limit (10 MB for
-  bottle images and news covers, 5 MB for avatars and wishes), answers 400 and leaves no file behind. A new upload
-  endpoint joins the `Endpoint` enum.
+  bottle images, news covers and distillery photos, 5 MB for avatars and wishes), answers 400 and leaves no file
+  behind. A new upload endpoint joins the `Endpoint` enum.
 - **Flows** (`Flows/`): a chain across users and services end to end over HTTP, one token per collector, like
   `VirtualBar.Tests/Integration` at service level. `MarketplaceFlowTests` lists a bottle, makes an offer, accepts it
   (the bottle is reserved and off sale) and has the buyer confirm receipt: the bottle moves to the buyer's bar, and both
@@ -68,8 +68,8 @@ codes, JWT validation and the startup guards. They are not a place for branch co
 
 ## Folders
 - `Support/`: test host, shared throwaway database, email pickup reader, `[SqlServerFact]`/`[SqlServerTheory]`,
-  collectors + admins, setup calls, catalog products with an image (`CatalogData`, written to the database since no
-  endpoint creates a product outside the admin request flow)
+  collectors + admins, setup calls, catalog products with an image and distilleries of their own (`CatalogData`,
+  written to the database since no endpoint creates a product outside the admin request flow, nor any distillery)
 - `Access/`: access matrix (anonymous list, 401 without a token), other collectors' resources, admin-only actions
 - `Auth/`: email confirmation, email failure, error reasons, JWT + logout, password reset (#81)
 - `Bottles/`: bottle routes: an image is deleted only through its own bottle's route (#72); linking takes a catalog
@@ -86,6 +86,10 @@ codes, JWT validation and the startup guards. They are not a place for branch co
   - `DistilleryPageTests` (#129): the distillery page gives a visitor and a collector the same JSON, counting a bottle
     linked to its product and one typed by hand; the browse with `distilleryId` lists only its products in every order;
     an unknown distillery answers 404 on both.
-- `Uploads/`: the four multipart upload endpoints: saved + served, wrong type and oversized refused
+  - It also covers the profile (#142): an English page with only a Bulgarian description shows it, with the year, the
+    website and the photos, the header first. A news post tagged with two distilleries lists on each one's page and in
+    the feed, naming both; an unknown distillery answers 404 on the news filter and 400 on a new post.
+  - The profile and photo endpoints, each twice, are in `Access/AdminTests.cs`.
+- `Uploads/`: the five multipart upload endpoints: saved + served, wrong type and oversized refused
 - `Flows/`: cross-user flows end to end (offer → accept → confirm receipt or cancel → notifications + badges)
 - `Startup/`: configuration Program.cs refuses to start with

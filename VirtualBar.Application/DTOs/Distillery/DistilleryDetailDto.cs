@@ -21,6 +21,16 @@ public sealed class DistilleryDetailDto
     /// <summary>The categories the distillery makes, in enum order.</summary>
     public List<SpiritCategory> Categories { get; set; } = [];
 
+    /// <summary>The description and history in the asked language, else Bulgarian, else null (#142).</summary>
+    public string? About { get; set; }
+
+    public int? FoundedYear { get; set; }
+
+    public string? WebsiteUrl { get; set; }
+
+    /// <summary>The live photos, the primary (the header) first, then by sort order (#142).</summary>
+    public List<DistilleryPhotoDto> Photos { get; set; } = [];
+
     /// <summary>Its non-deleted catalog products.</summary>
     public int ProductsCount { get; set; }
 

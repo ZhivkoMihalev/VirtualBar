@@ -37,9 +37,12 @@ paths:
 | `Messages` | Direct messages between users |
 | `NewsPosts` | Admin-authored news articles (multilingual via `NewsPostTranslations`) |
 | `NewsPostTranslations` | Per-language title + content for a `NewsPost` |
+| `NewsPostDistilleries` | Junction: news post → a distillery it is about (composite PK; #142) |
 | `Notifications` | In-app notifications for users |
 | `Distilleries` | Master list of distilleries (seeded on startup via `DistillerySeeder`) |
 | `DistilleryCategories` | Junction: distillery → spirit category (composite PK; one distillery can have multiple categories) |
+| `DistilleryTranslations` | Per-language description and history of a distillery, admin-written (composite PK; #142) |
+| `DistilleryPhotos` | Photos of a distillery an admin uploaded; the primary one is its page's header (#142) |
 | `WishListItems` | A collector's desired bottle criteria — matched against listings |
 | `Offers` | Purchase offers from one user to another on a specific bottle |
 | `PriceSnapshots` | Read-through cache of indicative per-product price estimates (5-day TTL) — powers Collection Value |
@@ -52,9 +55,11 @@ paths:
 
 ## BaseEntity and soft delete
 - All entities extend `BaseEntity` which adds `Id (Guid)`, `CreatedAt`, `UpdatedAt`, `IsDeleted`, `DeletedAt`.
-- `BottleLike`, `UserFollow`, `DistilleryCategory`, `BottleReviewFlavor`, and `UserBadge` are junction tables with
-  composite PKs — no `BaseEntity`.
+- `BottleLike`, `UserFollow`, `DistilleryCategory`, `BottleReviewFlavor`, `UserBadge` and `NewsPostDistillery` are
+  junction tables with composite PKs — no `BaseEntity`. So are the translation tables `NewsPostTranslation` and
+  `DistilleryTranslation`.
 - **Soft delete:** an entity that extends `BaseEntity` is deleted by setting `IsDeleted = true` and `DeletedAt`, and
   every query filters `!IsDeleted`.
-- Only junction rows without `BaseEntity` are removed physically: unlike and unfollow delete their row, and a review
-  update replaces its flavor rows.
+- Only rows without `BaseEntity` are removed physically: unlike and unfollow delete their row, a review update replaces
+  its flavor rows, a news update replaces its distillery tags, and a distillery profile update removes a language it
+  leaves out (#142).

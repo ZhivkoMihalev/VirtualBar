@@ -34,4 +34,31 @@ internal static class CatalogData
 
         return product.Id;
     }
+
+    /// <summary>
+    /// A new distillery of its own, so its profile, photos and news belong to one test (#142). It goes straight into the
+    /// app's database: the seeder is the only source of distilleries.
+    /// </summary>
+    public static async Task<(Guid Id, string Name)> SeedDistilleryAsync(ApiFactory api)
+    {
+        var distillery = new Distillery
+        {
+            Name = CollectorApi.UniqueName("distillery"),
+            Country = "Scotland",
+            Region = "Islay",
+            Categories = [new DistilleryCategory { Category = SpiritCategory.Whisky }],
+        };
+
+        await using var scope = api.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        db.Distilleries.Add(distillery);
+        await db.SaveChangesAsync();
+
+        return (distillery.Id, distillery.Name);
+    }
+
+    /// <summary>Uploads a PNG as a photo of the distillery and returns its id (#142).</summary>
+    public static async Task<Guid> AddDistilleryPhotoAsync(Collector admin, Guid distilleryId) =>
+        await CollectorApi.IdAsync(await admin.Client.PostAsync(
+            $"/api/distilleries/{distilleryId}/photos", CollectorApi.ImageForm(CollectorApi.Png)));
 }

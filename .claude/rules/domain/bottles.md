@@ -181,6 +181,8 @@ goes last in the gallery (`SortOrder`).
   - The file goes too, but only when the `Url` names a file inside the bottle uploads folder
     (`BottleUploads.FilePathOf`) and no other live image and no catalog product, deleted or not, has the same `Url`
     (#134). A bottle linked from the catalog, or the product itself, can show the very same upload.
+  - `BottleUploads.FilePathOf` goes through `UploadFolder.FilePathOf`, which the distillery photos use too
+    (`.claude/rules/domain/distilleries.md`).
 - **Data fix (#131, approved by the owner):** the migration `HideBottleImagesWithArbitraryUrls` soft-deletes every live
   image whose `Url` is neither a file straight under `/uploads/bottles/` nor a product's `ImageUrl`. Where it hid a
   cover, the bottle's next remaining image becomes the cover, since the feed shows only a primary image.

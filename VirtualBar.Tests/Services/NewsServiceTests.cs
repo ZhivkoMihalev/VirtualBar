@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Moq;
+using VirtualBar.Application.Common;
 using VirtualBar.Application.DTOs.News;
 using VirtualBar.Application.Interfaces;
 using VirtualBar.Domain.Entities;
@@ -79,7 +80,7 @@ public sealed class NewsServiceTests
         SeedPost(db, author.Id);
         var service = CreateNewsService(db);
 
-        var result = await service.GetAllAsync(-5, 10, "bg", CancellationToken.None);
+        var result = await service.GetAllAsync(-5, 10, "bg", null, CancellationToken.None);
 
         Assert.True(result.Success);
         Assert.Single(result.Data!);
@@ -93,7 +94,7 @@ public sealed class NewsServiceTests
         SeedPost(db, author.Id);
         var service = CreateNewsService(db);
 
-        var result = await service.GetAllAsync(0, 0, "bg", CancellationToken.None);
+        var result = await service.GetAllAsync(0, 0, "bg", null, CancellationToken.None);
 
         Assert.True(result.Success);
         Assert.Single(result.Data!);
@@ -107,7 +108,7 @@ public sealed class NewsServiceTests
         SeedPost(db, author.Id);
         var service = CreateNewsService(db);
 
-        var result = await service.GetAllAsync(0, 500, "bg", CancellationToken.None);
+        var result = await service.GetAllAsync(0, 500, "bg", null, CancellationToken.None);
 
         Assert.True(result.Success);
         Assert.Single(result.Data!);
@@ -121,7 +122,7 @@ public sealed class NewsServiceTests
         SeedPost(db, author.Id, "bg", "BG Title");
         var service = CreateNewsService(db);
 
-        var result = await service.GetAllAsync(0, 10, "  ", CancellationToken.None);
+        var result = await service.GetAllAsync(0, 10, "  ", null, CancellationToken.None);
 
         Assert.True(result.Success);
         Assert.Equal("BG Title", result.Data!.Single().Title);
@@ -136,7 +137,7 @@ public sealed class NewsServiceTests
         cts.Cancel();
 
         await Assert.ThrowsAsync<OperationCanceledException>(
-            () => service.GetAllAsync(0, 10, "bg", cts.Token));
+            () => service.GetAllAsync(0, 10, "bg", null, cts.Token));
     }
 
     #endregion
@@ -661,6 +662,256 @@ public sealed class NewsServiceTests
 
         await Assert.ThrowsAsync<OperationCanceledException>(
             () => service.UploadCoverAsync(CreateFormFile(), Path.GetTempPath(), cts.Token));
+    }
+
+    #endregion
+
+    #region Distilleries a post is about (#142)
+
+    private static Distillery SeedDistillery(AppDbContext db, string name, bool isDeleted = false)
+    {
+        var distillery = new Distillery { Name = name, IsDeleted = isDeleted, DeletedAt = isDeleted ? DateTime.UtcNow : null };
+        db.Distilleries.Add(distillery);
+        db.SaveChanges();
+        return distillery;
+    }
+
+    private static void Tag(AppDbContext db, NewsPost post, params Distillery[] distilleries)
+    {
+        foreach (var distillery in distilleries)
+            db.NewsPostDistilleries.Add(new NewsPostDistillery { PostId = post.Id, DistilleryId = distillery.Id });
+        db.SaveChanges();
+    }
+
+    private static CreateNewsPostRequest CreateRequest(params Guid[] distilleryIds) => new()
+    {
+        Translations = ValidTranslations(),
+        DistilleryIds = [.. distilleryIds]
+    };
+
+    private static UpdateNewsPostRequest UpdateRequest(params Guid[] distilleryIds) => new()
+    {
+        Translations = ValidTranslations(),
+        DistilleryIds = [.. distilleryIds]
+    };
+
+    [Fact]
+    public async Task GetAllAsync_WhenDistilleryUnknownOrDeleted_ReturnsNotFound()
+    {
+        var db = CreateDbContext();
+        var closed = SeedDistillery(db, "Closed", isDeleted: true);
+        var service = CreateNewsService(db);
+
+        var unknown = await service.GetAllAsync(0, 20, "bg", Guid.NewGuid(), CancellationToken.None);
+        var deleted = await service.GetAllAsync(0, 20, "bg", closed.Id, CancellationToken.None);
+
+        Assert.Equal(ErrorCode.NotFound, unknown.ErrorCode);
+        Assert.Equal("Distillery not found.", unknown.Error);
+        Assert.Equal(ErrorCode.NotFound, deleted.ErrorCode);
+    }
+
+    [Fact]
+    public async Task GetAllAsync_WithDistillery_ReturnsOnlyTheLivePostsThatNameIt_NewestFirst()
+    {
+        var db = CreateDbContext();
+        var author = SeedUser(db);
+        var ardbeg = SeedDistillery(db, "Ardbeg");
+        var lagavulin = SeedDistillery(db, "Lagavulin");
+        var older = SeedPost(db, author.Id, title: "Older");
+        older.CreatedAt = DateTime.UtcNow.AddDays(-2);
+        var newer = SeedPost(db, author.Id, title: "Newer");
+        var elsewhere = SeedPost(db, author.Id, title: "Elsewhere");
+        var deleted = SeedPost(db, author.Id, title: "Deleted");
+        deleted.IsDeleted = true;
+        SeedPost(db, author.Id, title: "Untagged");
+        db.SaveChanges();
+        Tag(db, older, ardbeg);
+        Tag(db, newer, ardbeg, lagavulin);
+        Tag(db, elsewhere, lagavulin);
+        Tag(db, deleted, ardbeg);
+        var service = CreateNewsService(db);
+
+        var result = await service.GetAllAsync(0, 20, "bg", ardbeg.Id, CancellationToken.None);
+
+        Assert.Equal(new[] { "Newer", "Older" }, result.Data!.Select(p => p.Title));
+        Assert.Equal(new[] { "Ardbeg", "Lagavulin" }, result.Data[0].Distilleries.Select(d => d.Name));
+    }
+
+    [Fact]
+    public async Task CreateAsync_WithDistilleries_TagsThePost_AndReturnsThemByName_RepeatsDropped()
+    {
+        var db = CreateDbContext();
+        var author = SeedUser(db, "Admin");
+        var lagavulin = SeedDistillery(db, "Lagavulin");
+        var ardbeg = SeedDistillery(db, "Ardbeg");
+        var service = CreateNewsService(db, author.Id);
+
+        var result = await service.CreateAsync(CreateRequest(lagavulin.Id, ardbeg.Id, lagavulin.Id), CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.Equal(new[] { (ardbeg.Id, "Ardbeg"), (lagavulin.Id, "Lagavulin") }, result.Data!.Distilleries.Select(d => (d.Id, d.Name)));
+        Assert.Equal(2, db.NewsPostDistilleries.Count(t => t.PostId == result.Data.Id));
+    }
+
+    [Fact]
+    public async Task CreateAsync_WhenTheDistilleriesAreNull_TagsNothing()
+    {
+        var db = CreateDbContext();
+        var author = SeedUser(db, "Admin");
+        var service = CreateNewsService(db, author.Id);
+
+        var result = await service.CreateAsync(
+            new CreateNewsPostRequest { Translations = ValidTranslations(), DistilleryIds = null! }, CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.Empty(result.Data!.Distilleries);
+        Assert.Empty(db.NewsPostDistilleries);
+    }
+
+    [Fact]
+    public async Task CreateAsync_WhenADistilleryIsUnknownOrDeleted_ReturnsFail_AndCreatesNothing()
+    {
+        var db = CreateDbContext();
+        var ardbeg = SeedDistillery(db, "Ardbeg");
+        var closed = SeedDistillery(db, "Closed", isDeleted: true);
+        var service = CreateNewsService(db, isAdmin: true);
+
+        var unknown = await service.CreateAsync(CreateRequest(ardbeg.Id, Guid.NewGuid()), CancellationToken.None);
+        var deleted = await service.CreateAsync(CreateRequest(ardbeg.Id, closed.Id), CancellationToken.None);
+
+        Assert.Equal(ErrorCode.Validation, unknown.ErrorCode);
+        Assert.Equal("Distillery not found.", unknown.Error);
+        Assert.Equal("Distillery not found.", deleted.Error);
+        Assert.Empty(db.NewsPosts);
+    }
+
+    [Fact]
+    public async Task CreateAsync_WhenMoreThanTenDistilleries_ReturnsFail()
+    {
+        var db = CreateDbContext();
+        var ids = Enumerable.Range(0, DistilleryProfileLimits.MaxNewsDistilleries + 1)
+            .Select(i => SeedDistillery(db, $"Distillery {i}").Id)
+            .ToArray();
+        var service = CreateNewsService(db, isAdmin: true);
+
+        var result = await service.CreateAsync(CreateRequest(ids), CancellationToken.None);
+
+        Assert.Equal("A post can name at most 10 distilleries.", result.Error);
+    }
+
+    [Fact]
+    public async Task CreateAsync_WithExactlyTenDistilleries_TagsThemAll()
+    {
+        var db = CreateDbContext();
+        var author = SeedUser(db, "Admin");
+        var ids = Enumerable.Range(0, DistilleryProfileLimits.MaxNewsDistilleries)
+            .Select(i => SeedDistillery(db, $"Distillery {i}").Id)
+            .ToArray();
+        var service = CreateNewsService(db, author.Id);
+
+        var result = await service.CreateAsync(CreateRequest(ids), CancellationToken.None);
+
+        Assert.Equal(DistilleryProfileLimits.MaxNewsDistilleries, result.Data!.Distilleries.Count);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_ReplacesTheTags_KeepingOne_RemovingOne_AddingOne()
+    {
+        var db = CreateDbContext();
+        var author = SeedUser(db);
+        var kept = SeedDistillery(db, "Kept");
+        var removed = SeedDistillery(db, "Removed");
+        var added = SeedDistillery(db, "Added");
+        var post = SeedPost(db, author.Id);
+        Tag(db, post, kept, removed);
+        var service = CreateNewsService(db, isAdmin: true);
+
+        var result = await service.UpdateAsync(post.Id, UpdateRequest(kept.Id, added.Id), CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.Equal(new[] { "Added", "Kept" }, result.Data!.Distilleries.Select(d => d.Name));
+        Assert.Equal(
+            new[] { added.Id, kept.Id }.Order(),
+            db.NewsPostDistilleries.AsNoTracking().Where(t => t.PostId == post.Id).Select(t => t.DistilleryId).AsEnumerable().Order());
+    }
+
+    [Fact]
+    public async Task UpdateAsync_WithNoDistilleries_RemovesEveryTag()
+    {
+        var db = CreateDbContext();
+        var author = SeedUser(db);
+        var ardbeg = SeedDistillery(db, "Ardbeg");
+        var post = SeedPost(db, author.Id);
+        Tag(db, post, ardbeg);
+        var service = CreateNewsService(db, isAdmin: true);
+
+        var result = await service.UpdateAsync(post.Id, UpdateRequest(), CancellationToken.None);
+
+        Assert.Empty(result.Data!.Distilleries);
+        Assert.Empty(db.NewsPostDistilleries);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_WhenADistilleryIsUnknown_ReturnsFail_AndKeepsTheTags()
+    {
+        var db = CreateDbContext();
+        var author = SeedUser(db);
+        var ardbeg = SeedDistillery(db, "Ardbeg");
+        var post = SeedPost(db, author.Id);
+        Tag(db, post, ardbeg);
+        var service = CreateNewsService(db, isAdmin: true);
+
+        var result = await service.UpdateAsync(post.Id, UpdateRequest(Guid.NewGuid()), CancellationToken.None);
+
+        Assert.Equal("Distillery not found.", result.Error);
+        Assert.Single(db.NewsPostDistilleries);
+    }
+
+    [Fact]
+    public async Task GetByIdAsync_NamesOnlyTheLiveDistilleries()
+    {
+        var db = CreateDbContext();
+        var author = SeedUser(db);
+        var ardbeg = SeedDistillery(db, "Ardbeg");
+        var closed = SeedDistillery(db, "Closed", isDeleted: true);
+        var post = SeedPost(db, author.Id);
+        Tag(db, post, ardbeg, closed);
+        var service = CreateNewsService(db);
+
+        var result = await service.GetByIdAsync(post.Id, "bg", CancellationToken.None);
+
+        Assert.Equal("Ardbeg", Assert.Single(result.Data!.Distilleries).Name);
+    }
+
+    #endregion
+
+    #region Language fallback
+
+    [Fact]
+    public async Task GetByIdAsync_WhenTheLanguageHasNoTranslation_FallsBackToBulgarian()
+    {
+        var db = CreateDbContext();
+        var author = SeedUser(db);
+        var post = SeedPost(db, author.Id, "bg", "BG Title");
+        var service = CreateNewsService(db);
+
+        var result = await service.GetByIdAsync(post.Id, "en", CancellationToken.None);
+
+        Assert.Equal("BG Title", result.Data!.Title);
+    }
+
+    [Fact]
+    public async Task GetByIdAsync_WhenThePostHasNeitherTheLanguageNorBulgarian_ReturnsEmptyText()
+    {
+        var db = CreateDbContext();
+        var author = SeedUser(db);
+        var post = SeedPost(db, author.Id, "en", "EN Title");
+        var service = CreateNewsService(db);
+
+        var result = await service.GetByIdAsync(post.Id, "de", CancellationToken.None);
+
+        Assert.Equal(string.Empty, result.Data!.Title);
+        Assert.Equal(string.Empty, result.Data.Content);
     }
 
     #endregion

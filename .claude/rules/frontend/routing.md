@@ -84,9 +84,21 @@ paths:
   count. The line itself comes from the API (`.claude/rules/domain/catalog.md`, Years).
 
 ## Distillery page (`/distillery/:id`)
-The public page of a distillery (#129), from `GET /api/distilleries/{id}` (`.claude/rules/domain/distilleries.md`).
-- The header: the name, region and country, the category badges, and three numbers: catalog products, collectors and
-  bottles for sale (`distillery.productsStat`, `ownersStat`, `listingsStat`).
+The public page of a distillery (#129), from `GET /api/distilleries/{id}?lang=` (`.claude/rules/domain/distilleries.md`).
+The query key carries the page's language (`['distilleries', 'detail', id, lang]`), so the description follows it.
+- The header: the primary photo as a wide banner (#142), the name, region and country, "Основана през 1815 г."
+  (`distillery.founded`), a "Уебсайт" link (`distillery.website`, a new tab with `rel="noopener noreferrer"`), the
+  category badges, and three numbers: catalog products, collectors and bottles for sale (`distillery.productsStat`,
+  `ownersStat`, `listingsStat`).
+- **The profile (#142)**, each section shown only when it has something, so a distillery without one looks as before:
+  - "За дестилерията" (`distillery.about`): the text with its paragraphs, cut after about 600 characters with
+    "Покажи още" / "Покажи по-малко";
+  - "Снимки" (`distillery.photos`): the photos after the header as thumbnails; one opens full size in a dialog with
+    previous/next, the arrow keys and Escape;
+  - "Новини" (`distillery.news`): the posts that name it (`GET /api/news?distilleryId=`), as `NewsPostCard`s, three at a
+    time with "Покажи още"; each request asks for one more than a page, so a fourth post means there is more.
+- **An admin** gets "Редактирай профила" (`distillery.editProfile`), which opens `DistilleryProfileDialog`
+  (`.claude/rules/frontend/shared-components.md`).
 - "Оценка на общността" (`ReviewsAggregate`) and "Колекционери" (`OwnerChip`, with "and N more"), as on the product
   page.
 - "За продан" gives everyone only the count (`distillery.listingsCount_one`/`_other`); the sellers and prices are on the

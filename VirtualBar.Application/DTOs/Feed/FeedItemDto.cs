@@ -1,3 +1,4 @@
+using VirtualBar.Application.DTOs.Distillery;
 using VirtualBar.Domain.Enums;
 
 namespace VirtualBar.Application.DTOs.Feed;
@@ -17,6 +18,9 @@ public sealed class FeedItemDto
     public string? PostCoverImageUrl { get; set; }
 
     public string? PostAuthorDisplayName { get; set; }
+
+    /// <summary>The live distilleries a news item is about, by name (#142); null on the other item types.</summary>
+    public List<DistilleryLinkDto>? PostDistilleries { get; set; }
 
     public Guid? BottleId { get; set; }
 

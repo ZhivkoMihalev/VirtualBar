@@ -67,7 +67,8 @@ Current translation namespaces:
 - `confirmEmail`: the "check your email" screen, the `/confirm-email` page and the "send a new link" button
 - `catalog`: the `/catalog` page; `owners`/`forSale`/`reviews` are `_one`/`_other` plurals
 - `product`: the `/product/:id` page
-- `distillery`: the `/distillery/:id` page (#129); `listingsCount`/`andMore` are `_one`/`_other` plurals
+- `distillery`: the `/distillery/:id` page (#129), its profile and the admin's editor (#142); `listingsCount`/`andMore`
+  are `_one`/`_other` plurals
 - `products`: the product picker `ProductSelect` and product links
 - `productRequests`: the admin queue at `/admin/product-requests` and a collector's own requests on the profile
 - `productBarcodes`: the admin list at `/admin/barcodes`; `collectors` is a `_one`/`_other` plural

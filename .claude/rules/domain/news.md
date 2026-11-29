@@ -14,7 +14,34 @@ paths:
 | `CoverImageUrl` | `string?` | Optional cover image (shared across languages) |
 | `AuthorId` | `Guid` | FK → AppUser |
 
-Has `ICollection<NewsPostTranslation> Translations`. The flat `Title`/`Excerpt`/`Content` columns were removed by migration — all text is in the translations table. Admin-only write (`IsAdmin` check in `NewsValidationDecorator`). Public read via `GET /api/news?lang=bg` and `GET /api/feed?lang=bg`.
+- Has `ICollection<NewsPostTranslation> Translations` and `ICollection<NewsPostDistillery> Distilleries` (#142).
+- The flat `Title`/`Excerpt`/`Content` columns were removed by migration — all text is in the translations table.
+- Admin-only write (`IsAdmin` check in `NewsValidationDecorator`). Public read via `GET /api/news?lang=bg` and
+  `GET /api/feed?lang=bg`.
+
+## NewsPostDistillery (#142)
+A distillery a post is about: the post also shows on that distillery's page. Composite PK: `(PostId, DistilleryId)`.
+No `BaseEntity`. Cascade delete from `NewsPost`, `Restrict` to `Distillery`, index on `DistilleryId`.
+| Property | Type |
+|---|---|
+| `PostId` | `Guid` |
+| `DistilleryId` | `Guid` |
+
+- A post names any number of distilleries, at most 10 (`DistilleryProfileLimits.MaxNewsDistilleries`); the owner chose
+  tags on the existing posts over a separate kind of post, and several distilleries per post (2026-11-29, #142).
+- `CreateNewsPostRequest` and `UpdateNewsPostRequest` carry `DistilleryIds`. `NewsValidationDecorator` drops repeats
+  and answers `400` for more than 10 or for an unknown or deleted distillery ("Distillery not found."). A JSON null is
+  no tags.
+- An update replaces the tags like the cover: the ones it leaves out are removed physically, so a client echoes them.
+- `NewsPostDto.Distilleries` and the feed's `FeedItemDto.PostDistilleries` are the live distilleries by name
+  (`DistilleryLinkDto`: `Id`, `Name`), from the one projection `NewsService.DistilleryLinks`.
+
+## API endpoints (`/api/news`)
+- `GET /api/news?skip=&take=&lang=&distilleryId=` — `[AllowAnonymous]`; newest first. `distilleryId` (#142) keeps the
+  posts that name that distillery, for its page; an unknown or deleted one → `404`.
+- `GET /api/news/{id}?lang=` — `[AllowAnonymous]`; `404` unknown or deleted.
+- `POST /api/news`, `PUT /api/news/{id}`, `DELETE /api/news/{id}` and `POST /api/news/upload-cover` — admin only (`403`
+  for a collector).
 
 ## NewsPostTranslation
 Composite PK: `(PostId, LanguageCode)`. Cascade delete from `NewsPost`.
@@ -39,7 +66,13 @@ Composite PK: `(PostId, LanguageCode)`. Cascade delete from `NewsPost`.
   - A failed next page shows `home.errorLoading` under the list and keeps the button; the items already loaded stay.
 - `FeedValidationDecorator`: a negative `skip` becomes 0, a `take` outside 1–100 becomes 20, a blank `lang` becomes `bg`.
 - `FeedItemType` (append-only): `News`, `NewBottle`, `ForSale`, `Reviewed`.
-- **News:** non-deleted posts, translated like `NewsService.Resolve` (`lang`, falling back to `bg`).
+- **News:** non-deleted posts, translated like `NewsService.Resolve` (`lang`, falling back to `bg`), with the
+  distilleries each one names (`PostDistilleries`, #142).
+- **The news card** is `NewsPostCard` (`.claude/rules/frontend/shared-components.md`), shared with the distillery page.
+  It names a post's distilleries, each linked to `/distillery/:id`. Edit and delete are passed only for an admin.
+- **The admin's form** (`PostFormSheetBody` in `HomePage`) has a "Дестилерии" field (`home.postDistilleriesLabel`):
+  `DistillerySelect` adds one distillery at a time as a removable chip, up to 10, and the form sends them as
+  `distilleryIds` on create and update.
 - **Followed activity**, only for a logged-in collector who follows someone:
   - `NewBottle`: a followed collector's non-deleted bottle, at its `CreatedAt`;
   - `ForSale`: their listed bottle, at its `ForSaleAt`;
@@ -66,3 +99,4 @@ Composite PK: `(PostId, LanguageCode)`. Cascade delete from `NewsPost`.
 - The feed also shows the new bottles and listings of followed collectors (`.claude/rules/domain/bottles.md`,
   `.claude/rules/domain/follows.md`) and their reviews (`.claude/rules/domain/reviews.md`).
 - A review of a linked bottle links to its product page (`.claude/rules/domain/catalog.md`).
+- A post's distilleries, and the distillery page that lists their news (`.claude/rules/domain/distilleries.md`).

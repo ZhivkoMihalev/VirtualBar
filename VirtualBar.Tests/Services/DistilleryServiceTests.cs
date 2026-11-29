@@ -1,5 +1,12 @@
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using Moq;
 using VirtualBar.Application.Common;
+using VirtualBar.Application.DTOs.Distillery;
+using VirtualBar.Application.Interfaces;
 using VirtualBar.Domain.Entities;
 using VirtualBar.Domain.Enums;
 using VirtualBar.Infrastructure.Decorators;
@@ -18,13 +25,40 @@ public sealed class DistilleryServiceTests
         return new AppDbContext(options);
     }
 
-    private static DistilleryService CreateService(AppDbContext db) => new(db);
+    /// <summary>A web root of its own under the temp folder, so photo files never meet another test's.</summary>
+    private static string NewWebRoot() => Path.Combine(Path.GetTempPath(), "VirtualBarTests", Guid.NewGuid().ToString("N"));
 
-    private static DistilleryValidationDecorator CreateDecorator(AppDbContext db)
+    private static IWebHostEnvironment Env(string? webRoot, string? contentRoot = null)
     {
-        var inner = new DistilleryService(db);
-        return new DistilleryValidationDecorator(inner, db);
+        var env = new Mock<IWebHostEnvironment>();
+        // With a content root given and no web root, the server has no wwwroot yet: uploads go to <content root>/wwwroot.
+        env.Setup(e => e.WebRootPath).Returns(contentRoot is null ? webRoot ?? NewWebRoot() : null!);
+        env.Setup(e => e.ContentRootPath).Returns(contentRoot ?? Path.GetTempPath());
+        return env.Object;
     }
+
+    private static DistilleryService CreateService(AppDbContext db, string? webRoot = null) => new(db, Env(webRoot));
+
+    private static DistilleryValidationDecorator CreateDecorator(
+        AppDbContext db,
+        bool isAdmin = false,
+        string? webRoot = null,
+        IDistilleryService? inner = null,
+        ILogger<DistilleryValidationDecorator>? logger = null)
+    {
+        var currentUser = new Mock<ICurrentUser>();
+        currentUser.Setup(u => u.IsAdmin).Returns(isAdmin);
+        currentUser.Setup(u => u.IsAuthenticated).Returns(true);
+        currentUser.Setup(u => u.UserId).Returns(Guid.NewGuid());
+        return new DistilleryValidationDecorator(
+            inner ?? new DistilleryService(db, Env(webRoot)),
+            db,
+            currentUser.Object,
+            logger ?? NullLogger<DistilleryValidationDecorator>.Instance);
+    }
+
+    private static DistilleryValidationDecorator CreateAdminDecorator(AppDbContext db, string? webRoot = null) =>
+        CreateDecorator(db, isAdmin: true, webRoot: webRoot);
 
     private static async Task<Distillery> SeedDistillery(
         AppDbContext db,
@@ -237,7 +271,7 @@ public sealed class DistilleryServiceTests
         cts.Cancel();
 
         await Assert.ThrowsAsync<OperationCanceledException>(
-            () => decorator.GetDistilleryAsync(Guid.NewGuid(), cts.Token));
+            () => decorator.GetDistilleryAsync(Guid.NewGuid(), "bg", cts.Token));
     }
 
     [Fact]
@@ -247,7 +281,7 @@ public sealed class DistilleryServiceTests
         await SeedDistillery(db, "Ardbeg");
         var decorator = CreateDecorator(db);
 
-        var result = await decorator.GetDistilleryAsync(Guid.NewGuid(), CancellationToken.None);
+        var result = await decorator.GetDistilleryAsync(Guid.NewGuid(), "bg", CancellationToken.None);
 
         Assert.False(result.Success);
         Assert.Equal(ErrorCode.NotFound, result.ErrorCode);
@@ -261,7 +295,7 @@ public sealed class DistilleryServiceTests
         var closed = await SeedDistillery(db, "Closed Distillery", isDeleted: true);
         var decorator = CreateDecorator(db);
 
-        var result = await decorator.GetDistilleryAsync(closed.Id, CancellationToken.None);
+        var result = await decorator.GetDistilleryAsync(closed.Id, "bg", CancellationToken.None);
 
         Assert.False(result.Success);
         Assert.Equal(ErrorCode.NotFound, result.ErrorCode);
@@ -274,7 +308,7 @@ public sealed class DistilleryServiceTests
         var ardbeg = await SeedDistillery(db, "Ardbeg");
         var decorator = CreateDecorator(db);
 
-        var result = await decorator.GetDistilleryAsync(ardbeg.Id, CancellationToken.None);
+        var result = await decorator.GetDistilleryAsync(ardbeg.Id, "bg", CancellationToken.None);
 
         Assert.True(result.Success);
         Assert.Equal("Ardbeg", result.Data!.Name);
@@ -291,7 +325,7 @@ public sealed class DistilleryServiceTests
         var ardbeg = await SeedDistillery(db, "Ardbeg", false, SpiritCategory.Gin, SpiritCategory.Whisky);
         var service = CreateService(db);
 
-        var result = await service.GetDistilleryAsync(ardbeg.Id, CancellationToken.None);
+        var result = await service.GetDistilleryAsync(ardbeg.Id, "bg", CancellationToken.None);
 
         Assert.True(result.Success);
         var dto = result.Data!;
@@ -308,6 +342,10 @@ public sealed class DistilleryServiceTests
         Assert.Equal(0, dto.OwnersCount);
         Assert.Empty(dto.Owners);
         Assert.Equal(0, dto.ListingsCount);
+        Assert.Null(dto.About);
+        Assert.Null(dto.FoundedYear);
+        Assert.Null(dto.WebsiteUrl);
+        Assert.Empty(dto.Photos);
     }
 
     [Fact]
@@ -323,7 +361,7 @@ public sealed class DistilleryServiceTests
         SeedProduct(db, null);
         var service = CreateService(db);
 
-        var result = await service.GetDistilleryAsync(ardbeg.Id, CancellationToken.None);
+        var result = await service.GetDistilleryAsync(ardbeg.Id, "bg", CancellationToken.None);
 
         Assert.Equal(2, result.Data!.ProductsCount);
     }
@@ -354,7 +392,7 @@ public sealed class DistilleryServiceTests
         SeedReview(db, linkedWithoutDistillery.Id, bob.Id, score: 1, flavors: [FlavorTag.Leather]);
         var service = CreateService(db);
 
-        var result = await service.GetDistilleryAsync(ardbeg.Id, CancellationToken.None);
+        var result = await service.GetDistilleryAsync(ardbeg.Id, "bg", CancellationToken.None);
 
         Assert.Equal(3, result.Data!.ReviewsCount);
         Assert.Equal(86.7, result.Data.AverageScore);
@@ -376,7 +414,7 @@ public sealed class DistilleryServiceTests
         SeedReview(db, second.Id, SeedUser(db).Id, flavors: [FlavorTag.Vanilla, FlavorTag.Smoky]);
         var service = CreateService(db);
 
-        var result = await service.GetDistilleryAsync(ardbeg.Id, CancellationToken.None);
+        var result = await service.GetDistilleryAsync(ardbeg.Id, "bg", CancellationToken.None);
 
         Assert.Equal(new[] { FlavorTag.Vanilla, FlavorTag.Smoky, FlavorTag.Peaty }, result.Data!.TopFlavors);
     }
@@ -400,7 +438,7 @@ public sealed class DistilleryServiceTests
         SeedBottle(db, other.Id, gone.Id, quantity: 5);
         var service = CreateService(db);
 
-        var result = await service.GetDistilleryAsync(ardbeg.Id, CancellationToken.None);
+        var result = await service.GetDistilleryAsync(ardbeg.Id, "bg", CancellationToken.None);
 
         Assert.Equal(3, result.Data!.OwnersCount);
         Assert.Equal(
@@ -419,7 +457,7 @@ public sealed class DistilleryServiceTests
             SeedBottle(db, ardbeg.Id, SeedUser(db, $"Collector {i:00}").Id, quantity: i == 20 ? 2 : 1);
         var service = CreateService(db);
 
-        var result = await service.GetDistilleryAsync(ardbeg.Id, CancellationToken.None);
+        var result = await service.GetDistilleryAsync(ardbeg.Id, "bg", CancellationToken.None);
 
         Assert.Equal(21, result.Data!.OwnersCount);
         Assert.Equal(20, result.Data.Owners.Count);
@@ -441,9 +479,753 @@ public sealed class DistilleryServiceTests
         SeedBottle(db, other.Id, seller.Id, isForSale: true);
         var service = CreateService(db);
 
-        var result = await service.GetDistilleryAsync(ardbeg.Id, CancellationToken.None);
+        var result = await service.GetDistilleryAsync(ardbeg.Id, "bg", CancellationToken.None);
 
         Assert.Equal(2, result.Data!.ListingsCount);
+    }
+
+    #endregion
+
+    #region Profile seed helpers (#142)
+
+    private static void SeedTranslation(AppDbContext db, Guid distilleryId, string languageCode, string about)
+    {
+        db.DistilleryTranslations.Add(new DistilleryTranslation
+        {
+            DistilleryId = distilleryId,
+            LanguageCode = languageCode,
+            About = about
+        });
+        db.SaveChanges();
+    }
+
+    private static DistilleryPhoto SeedPhoto(
+        AppDbContext db,
+        Guid distilleryId,
+        int sortOrder,
+        bool isPrimary = false,
+        bool isDeleted = false,
+        string? url = null)
+    {
+        var photo = new DistilleryPhoto
+        {
+            DistilleryId = distilleryId,
+            Url = url ?? $"/uploads/distilleries/{Guid.NewGuid():N}.png",
+            SortOrder = sortOrder,
+            IsPrimary = isPrimary,
+            IsDeleted = isDeleted,
+            DeletedAt = isDeleted ? DateTime.UtcNow : null
+        };
+        db.DistilleryPhotos.Add(photo);
+        db.SaveChanges();
+        return photo;
+    }
+
+    private static string FilePathOf(string webRoot, string url) =>
+        Path.Combine(webRoot, url.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
+
+    /// <summary>Writes the photo's file under the web root, where the service keeps it.</summary>
+    private static string WritePhotoFile(string webRoot, DistilleryPhoto photo)
+    {
+        var path = FilePathOf(webRoot, photo.Url);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllBytes(path, [1, 2, 3]);
+        return path;
+    }
+
+    private static readonly byte[] PngBytes = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
+
+    private static IFormFile CreateFormFile(string contentType = "image/png", long? length = null, string fileName = "photo.html")
+    {
+        var file = new Mock<IFormFile>();
+        file.Setup(f => f.FileName).Returns(fileName);
+        file.Setup(f => f.ContentType).Returns(contentType);
+        file.Setup(f => f.Length).Returns(length ?? PngBytes.Length);
+        file.Setup(f => f.CopyToAsync(It.IsAny<Stream>(), It.IsAny<CancellationToken>()))
+            .Returns<Stream, CancellationToken>((stream, cancellationToken) => stream.WriteAsync(PngBytes, cancellationToken).AsTask());
+        return file.Object;
+    }
+
+    private static UpdateDistilleryProfileRequest Profile(
+        int? foundedYear = null,
+        string? websiteUrl = null,
+        params (string LanguageCode, string? About)[] translations) => new()
+    {
+        FoundedYear = foundedYear,
+        WebsiteUrl = websiteUrl,
+        Translations = translations
+            .Select(t => new DistilleryTranslationDto { LanguageCode = t.LanguageCode, About = t.About! })
+            .ToList()
+    };
+
+    #endregion
+
+    #region GetDistilleryAsync — the profile (#142)
+
+    [Fact]
+    public async Task GetDistilleryAsync_ReturnsTheDescriptionInTheAskedLanguage_AndTheFacts()
+    {
+        var db = CreateDb();
+        var ardbeg = await SeedDistillery(db, "Ardbeg");
+        ardbeg.FoundedYear = 1815;
+        ardbeg.WebsiteUrl = "https://www.ardbeg.com";
+        db.SaveChanges();
+        SeedTranslation(db, ardbeg.Id, "bg", "Дестилерия на Айла.");
+        SeedTranslation(db, ardbeg.Id, "en", "An Islay distillery.");
+
+        var result = await CreateService(db).GetDistilleryAsync(ardbeg.Id, "en", CancellationToken.None);
+
+        Assert.Equal("An Islay distillery.", result.Data!.About);
+        Assert.Equal(1815, result.Data.FoundedYear);
+        Assert.Equal("https://www.ardbeg.com", result.Data.WebsiteUrl);
+    }
+
+    [Fact]
+    public async Task GetDistilleryAsync_WhenTheLanguageHasNoText_FallsBackToBulgarian()
+    {
+        var db = CreateDb();
+        var ardbeg = await SeedDistillery(db, "Ardbeg");
+        SeedTranslation(db, ardbeg.Id, "bg", "Дестилерия на Айла.");
+
+        var result = await CreateService(db).GetDistilleryAsync(ardbeg.Id, "en", CancellationToken.None);
+
+        Assert.Equal("Дестилерия на Айла.", result.Data!.About);
+    }
+
+    [Fact]
+    public async Task GetDistilleryAsync_WhenTheLanguageIsBlank_AsksForBulgarian()
+    {
+        var db = CreateDb();
+        var ardbeg = await SeedDistillery(db, "Ardbeg");
+        SeedTranslation(db, ardbeg.Id, "bg", "Дестилерия на Айла.");
+        SeedTranslation(db, ardbeg.Id, "en", "An Islay distillery.");
+
+        var result = await CreateDecorator(db).GetDistilleryAsync(ardbeg.Id, "  ", CancellationToken.None);
+
+        Assert.Equal("Дестилерия на Айла.", result.Data!.About);
+    }
+
+    [Fact]
+    public async Task GetDistilleryAsync_ReturnsTheLivePhotos_ThePrimaryFirst_ThenInGalleryOrder()
+    {
+        var db = CreateDb();
+        var ardbeg = await SeedDistillery(db, "Ardbeg");
+        var other = await SeedDistillery(db, "Lagavulin");
+        var third = SeedPhoto(db, ardbeg.Id, sortOrder: 2);
+        var primary = SeedPhoto(db, ardbeg.Id, sortOrder: 3, isPrimary: true);
+        var second = SeedPhoto(db, ardbeg.Id, sortOrder: 1);
+        SeedPhoto(db, ardbeg.Id, sortOrder: 0, isDeleted: true);
+        SeedPhoto(db, other.Id, sortOrder: 0, isPrimary: true);
+
+        var result = await CreateService(db).GetDistilleryAsync(ardbeg.Id, "bg", CancellationToken.None);
+
+        Assert.Equal(new[] { primary.Id, second.Id, third.Id }, result.Data!.Photos.Select(p => p.Id));
+        Assert.True(result.Data.Photos[0].IsPrimary);
+        Assert.Equal(primary.Url, result.Data.Photos[0].Url);
+        Assert.Equal(3, result.Data.Photos[0].SortOrder);
+    }
+
+    #endregion
+
+    #region GetProfileAsync (#142)
+
+    [Fact]
+    public async Task GetProfileAsync_WithCancelledToken_Throws()
+    {
+        var decorator = CreateAdminDecorator(CreateDb());
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(
+            () => decorator.GetProfileAsync(Guid.NewGuid(), cts.Token));
+    }
+
+    [Fact]
+    public async Task GetProfileAsync_WhenNotAdmin_ReturnsForbidden()
+    {
+        var db = CreateDb();
+        var ardbeg = await SeedDistillery(db, "Ardbeg");
+
+        var result = await CreateDecorator(db).GetProfileAsync(ardbeg.Id, CancellationToken.None);
+
+        Assert.Equal(ErrorCode.Forbidden, result.ErrorCode);
+    }
+
+    [Fact]
+    public async Task GetProfileAsync_WhenDistilleryUnknownOrDeleted_ReturnsNotFound()
+    {
+        var db = CreateDb();
+        var closed = await SeedDistillery(db, "Closed", isDeleted: true);
+        var decorator = CreateAdminDecorator(db);
+
+        Assert.Equal(ErrorCode.NotFound, (await decorator.GetProfileAsync(Guid.NewGuid(), CancellationToken.None)).ErrorCode);
+        Assert.Equal(ErrorCode.NotFound, (await decorator.GetProfileAsync(closed.Id, CancellationToken.None)).ErrorCode);
+    }
+
+    [Fact]
+    public async Task GetProfileAsync_ReturnsEveryTranslation_BulgarianFirst_AndTheFacts()
+    {
+        var db = CreateDb();
+        var ardbeg = await SeedDistillery(db, "Ardbeg");
+        ardbeg.FoundedYear = 1815;
+        ardbeg.WebsiteUrl = "https://www.ardbeg.com";
+        db.SaveChanges();
+        SeedTranslation(db, ardbeg.Id, "en", "An Islay distillery.");
+        SeedTranslation(db, ardbeg.Id, "bg", "Дестилерия на Айла.");
+
+        var result = await CreateAdminDecorator(db).GetProfileAsync(ardbeg.Id, CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.Equal(1815, result.Data!.FoundedYear);
+        Assert.Equal("https://www.ardbeg.com", result.Data.WebsiteUrl);
+        Assert.Equal(
+            new[] { ("bg", "Дестилерия на Айла."), ("en", "An Islay distillery.") },
+            result.Data.Translations.Select(t => (t.LanguageCode, t.About)));
+    }
+
+    #endregion
+
+    #region UpdateProfileAsync — decorator (#142)
+
+    [Fact]
+    public async Task UpdateProfileAsync_WithCancelledToken_Throws()
+    {
+        var decorator = CreateAdminDecorator(CreateDb());
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(
+            () => decorator.UpdateProfileAsync(Guid.NewGuid(), Profile(), cts.Token));
+    }
+
+    [Fact]
+    public async Task UpdateProfileAsync_WhenNotAdmin_ReturnsForbidden_AndChangesNothing()
+    {
+        var db = CreateDb();
+        var ardbeg = await SeedDistillery(db, "Ardbeg");
+
+        var result = await CreateDecorator(db).UpdateProfileAsync(
+            ardbeg.Id, Profile(1815, null, ("bg", "Текст")), CancellationToken.None);
+
+        Assert.Equal(ErrorCode.Forbidden, result.ErrorCode);
+        Assert.Empty(db.DistilleryTranslations);
+    }
+
+    [Fact]
+    public async Task UpdateProfileAsync_WhenDistilleryUnknownOrDeleted_ReturnsNotFound()
+    {
+        var db = CreateDb();
+        var closed = await SeedDistillery(db, "Closed", isDeleted: true);
+        var decorator = CreateAdminDecorator(db);
+
+        Assert.Equal(ErrorCode.NotFound, (await decorator.UpdateProfileAsync(Guid.NewGuid(), Profile(), CancellationToken.None)).ErrorCode);
+        Assert.Equal(ErrorCode.NotFound, (await decorator.UpdateProfileAsync(closed.Id, Profile(), CancellationToken.None)).ErrorCode);
+    }
+
+    public static TheoryData<UpdateDistilleryProfileRequest, string> InvalidProfiles => new()
+    {
+        { Profile(null, null, ("fr", "Texte")), "Only Bulgarian (bg) and English (en) descriptions are supported." },
+        { Profile(null, null, ("bg", "Едно"), ("bg", "Две")), "Each language can be given only once." },
+        { Profile(null, null, ("bg", new string('а', DistilleryProfileLimits.MaxAboutLength + 1))), "A description can be at most 10000 characters." },
+        { Profile(null, null, ("en", "Only English")), "The Bulgarian description is required." },
+        { Profile(null, null, ("bg", "   "), ("en", "Only English")), "The Bulgarian description is required." },
+        { Profile(DistilleryProfileLimits.MinFoundedYear - 1), "The founding year must be between 1500 and this year." },
+        { Profile(DateTime.UtcNow.Year + 1), "The founding year must be between 1500 and this year." },
+        { Profile(null, "http://www.ardbeg.com"), "The website must be an https:// address." },
+        { Profile(null, "javascript:alert(1)"), "The website must be an https:// address." },
+        { Profile(null, "/distillery/ardbeg"), "The website must be an https:// address." },
+        { Profile(null, "https://www.ardbeg.com/" + new string('a', DistilleryProfileLimits.MaxWebsiteUrlLength)), "The website must be an https:// address." },
+    };
+
+    [Theory]
+    [MemberData(nameof(InvalidProfiles))]
+    public async Task UpdateProfileAsync_WhenAFieldIsInvalid_ReturnsFail_AndChangesNothing(UpdateDistilleryProfileRequest request, string error)
+    {
+        var db = CreateDb();
+        var ardbeg = await SeedDistillery(db, "Ardbeg");
+
+        var result = await CreateAdminDecorator(db).UpdateProfileAsync(ardbeg.Id, request, CancellationToken.None);
+
+        Assert.Equal(ErrorCode.Validation, result.ErrorCode);
+        Assert.Equal(error, result.Error);
+        Assert.Empty(db.DistilleryTranslations);
+    }
+
+    [Fact]
+    public async Task UpdateProfileAsync_AcceptsTheBoundaryYears()
+    {
+        var db = CreateDb();
+        var ardbeg = await SeedDistillery(db, "Ardbeg");
+        var decorator = CreateAdminDecorator(db);
+
+        Assert.True((await decorator.UpdateProfileAsync(ardbeg.Id, Profile(DistilleryProfileLimits.MinFoundedYear), CancellationToken.None)).Success);
+        Assert.True((await decorator.UpdateProfileAsync(ardbeg.Id, Profile(DateTime.UtcNow.Year), CancellationToken.None)).Success);
+    }
+
+    [Fact]
+    public async Task UpdateProfileAsync_TrimsTheText_DropsBlankDescriptions_AndClearsABlankWebsite()
+    {
+        var db = CreateDb();
+        var ardbeg = await SeedDistillery(db, "Ardbeg");
+        ardbeg.WebsiteUrl = "https://old.example.com";
+        db.SaveChanges();
+
+        var result = await CreateAdminDecorator(db).UpdateProfileAsync(
+            ardbeg.Id,
+            Profile(1815, "   ", ("bg", "  Дестилерия на Айла.  "), ("en", null)),
+            CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.Null(result.Data!.WebsiteUrl);
+        var translation = Assert.Single(result.Data.Translations);
+        Assert.Equal(("bg", "Дестилерия на Айла."), (translation.LanguageCode, translation.About));
+        Assert.Null(db.Distilleries.AsNoTracking().Single(d => d.Id == ardbeg.Id).WebsiteUrl);
+    }
+
+    [Fact]
+    public async Task UpdateProfileAsync_TrimsTheWebsite()
+    {
+        var db = CreateDb();
+        var ardbeg = await SeedDistillery(db, "Ardbeg");
+
+        var result = await CreateAdminDecorator(db).UpdateProfileAsync(
+            ardbeg.Id, Profile(null, "  https://www.ardbeg.com  "), CancellationToken.None);
+
+        Assert.Equal("https://www.ardbeg.com", result.Data!.WebsiteUrl);
+    }
+
+    [Fact]
+    public async Task UpdateProfileAsync_WhenTheTranslationsAreNull_ClearsTheDescription()
+    {
+        var db = CreateDb();
+        var ardbeg = await SeedDistillery(db, "Ardbeg");
+        SeedTranslation(db, ardbeg.Id, "bg", "Стар текст.");
+
+        var result = await CreateAdminDecorator(db).UpdateProfileAsync(
+            ardbeg.Id, new UpdateDistilleryProfileRequest { Translations = null! }, CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.Empty(result.Data!.Translations);
+        Assert.Empty(db.DistilleryTranslations);
+    }
+
+    #endregion
+
+    #region UpdateProfileAsync — service (#142)
+
+    [Fact]
+    public async Task UpdateProfileAsync_AddsNewTranslations_AndSetsTheFacts()
+    {
+        var db = CreateDb();
+        var ardbeg = await SeedDistillery(db, "Ardbeg");
+
+        var result = await CreateService(db).UpdateProfileAsync(
+            ardbeg.Id,
+            Profile(1815, "https://www.ardbeg.com", ("bg", "Дестилерия на Айла."), ("en", "An Islay distillery.")),
+            CancellationToken.None);
+
+        Assert.True(result.Success);
+        var stored = db.Distilleries.AsNoTracking().Include(d => d.Translations).Single(d => d.Id == ardbeg.Id);
+        Assert.Equal(1815, stored.FoundedYear);
+        Assert.Equal("https://www.ardbeg.com", stored.WebsiteUrl);
+        Assert.Equal(2, stored.Translations.Count);
+        Assert.Equal(new[] { "bg", "en" }, result.Data!.Translations.Select(t => t.LanguageCode));
+    }
+
+    [Fact]
+    public async Task UpdateProfileAsync_UpdatesAKeptLanguage_AndRemovesAnOmittedOne()
+    {
+        var db = CreateDb();
+        var ardbeg = await SeedDistillery(db, "Ardbeg");
+        SeedTranslation(db, ardbeg.Id, "bg", "Стар текст.");
+        SeedTranslation(db, ardbeg.Id, "en", "Old text.");
+
+        var result = await CreateService(db).UpdateProfileAsync(
+            ardbeg.Id, Profile(null, null, ("bg", "Нов текст.")), CancellationToken.None);
+
+        var translation = Assert.Single(db.DistilleryTranslations.AsNoTracking());
+        Assert.Equal(("bg", "Нов текст."), (translation.LanguageCode, translation.About));
+        Assert.Equal("Нов текст.", Assert.Single(result.Data!.Translations).About);
+    }
+
+    #endregion
+
+    #region AddPhotoAsync (#142)
+
+    [Fact]
+    public async Task AddPhotoAsync_WithCancelledToken_Throws()
+    {
+        var decorator = CreateAdminDecorator(CreateDb());
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(
+            () => decorator.AddPhotoAsync(Guid.NewGuid(), CreateFormFile(), cts.Token));
+    }
+
+    [Fact]
+    public async Task AddPhotoAsync_WhenNotAdmin_ReturnsForbidden()
+    {
+        var db = CreateDb();
+        var ardbeg = await SeedDistillery(db, "Ardbeg");
+
+        var result = await CreateDecorator(db).AddPhotoAsync(ardbeg.Id, CreateFormFile(), CancellationToken.None);
+
+        Assert.Equal(ErrorCode.Forbidden, result.ErrorCode);
+    }
+
+    public static TheoryData<string?, long, string> InvalidFiles => new()
+    {
+        { null, 0, "No file provided." },
+        { "image/png", 0, "No file provided." },
+        { "image/png", DistilleryProfileLimits.MaxPhotoBytes + 1, "File must be under 10 MB." },
+        { "image/svg+xml", 100, "Only JPEG, PNG and WebP images are allowed." },
+    };
+
+    [Theory]
+    [MemberData(nameof(InvalidFiles))]
+    public async Task AddPhotoAsync_WhenTheFileIsMissingTooBigOrNotAnImage_ReturnsFail(string? contentType, long length, string error)
+    {
+        var db = CreateDb();
+        var ardbeg = await SeedDistillery(db, "Ardbeg");
+        var file = contentType is null ? null! : CreateFormFile(contentType, length);
+
+        var result = await CreateAdminDecorator(db).AddPhotoAsync(ardbeg.Id, file, CancellationToken.None);
+
+        Assert.Equal(ErrorCode.Validation, result.ErrorCode);
+        Assert.Equal(error, result.Error);
+        Assert.Empty(db.DistilleryPhotos);
+    }
+
+    [Fact]
+    public async Task AddPhotoAsync_WhenDistilleryUnknownOrDeleted_ReturnsNotFound()
+    {
+        var db = CreateDb();
+        var closed = await SeedDistillery(db, "Closed", isDeleted: true);
+        var decorator = CreateAdminDecorator(db);
+
+        Assert.Equal(ErrorCode.NotFound, (await decorator.AddPhotoAsync(Guid.NewGuid(), CreateFormFile(), CancellationToken.None)).ErrorCode);
+        Assert.Equal(ErrorCode.NotFound, (await decorator.AddPhotoAsync(closed.Id, CreateFormFile(), CancellationToken.None)).ErrorCode);
+    }
+
+    [Fact]
+    public async Task AddPhotoAsync_WhenTheDistilleryHasTwentyLivePhotos_ReturnsFail()
+    {
+        var db = CreateDb();
+        var ardbeg = await SeedDistillery(db, "Ardbeg");
+        for (var i = 0; i < DistilleryProfileLimits.MaxPhotos; i++)
+            SeedPhoto(db, ardbeg.Id, i, isPrimary: i == 0);
+        SeedPhoto(db, ardbeg.Id, 99, isDeleted: true);
+
+        var result = await CreateAdminDecorator(db).AddPhotoAsync(ardbeg.Id, CreateFormFile(), CancellationToken.None);
+
+        Assert.Equal("A distillery can have at most 20 photos.", result.Error);
+    }
+
+    [Fact]
+    public async Task AddPhotoAsync_WithNineteenLivePhotosAndDeletedOnes_AddsTheTwentieth()
+    {
+        var db = CreateDb();
+        var ardbeg = await SeedDistillery(db, "Ardbeg");
+        for (var i = 0; i < DistilleryProfileLimits.MaxPhotos - 1; i++)
+            SeedPhoto(db, ardbeg.Id, i, isPrimary: i == 0);
+        SeedPhoto(db, ardbeg.Id, 99, isDeleted: true);
+
+        var result = await CreateAdminDecorator(db).AddPhotoAsync(ardbeg.Id, CreateFormFile(), CancellationToken.None);
+
+        Assert.True(result.Success);
+    }
+
+    [Fact]
+    public async Task AddPhotoAsync_SavesTheFileUnderTheDistilleryFolder_WithTheExtensionOfItsType_AsThePrimary()
+    {
+        var db = CreateDb();
+        var ardbeg = await SeedDistillery(db, "Ardbeg");
+        var webRoot = NewWebRoot();
+
+        // The file name claims .html: the stored extension comes from the checked content type, never from it.
+        var result = await CreateAdminDecorator(db, webRoot).AddPhotoAsync(ardbeg.Id, CreateFormFile(), CancellationToken.None);
+
+        Assert.True(result.Success);
+        var photo = result.Data!;
+        Assert.StartsWith("/uploads/distilleries/", photo.Url);
+        Assert.EndsWith(".png", photo.Url);
+        Assert.True(photo.IsPrimary);
+        Assert.Equal(0, photo.SortOrder);
+        Assert.Equal(PngBytes, await File.ReadAllBytesAsync(FilePathOf(webRoot, photo.Url)));
+    }
+
+    [Fact]
+    public async Task AddPhotoAsync_WhenTheServerHasNoWebRoot_SavesUnderTheContentRootsWwwroot()
+    {
+        var db = CreateDb();
+        var ardbeg = await SeedDistillery(db, "Ardbeg");
+        var contentRoot = NewWebRoot();
+        var service = new DistilleryService(db, Env(webRoot: null, contentRoot: contentRoot));
+
+        var result = await service.AddPhotoAsync(ardbeg.Id, CreateFormFile(), CancellationToken.None);
+
+        Assert.True(File.Exists(FilePathOf(Path.Combine(contentRoot, "wwwroot"), result.Data!.Url)));
+    }
+
+    [Fact]
+    public async Task AddPhotoAsync_AddsALaterPhotoLast_AfterTheHighestLiveOrder_AndNotAsPrimary()
+    {
+        var db = CreateDb();
+        var ardbeg = await SeedDistillery(db, "Ardbeg");
+        SeedPhoto(db, ardbeg.Id, 0, isPrimary: true);
+        SeedPhoto(db, ardbeg.Id, 3);
+        SeedPhoto(db, ardbeg.Id, 7, isDeleted: true);
+
+        var result = await CreateService(db).AddPhotoAsync(ardbeg.Id, CreateFormFile("image/webp"), CancellationToken.None);
+
+        Assert.False(result.Data!.IsPrimary);
+        Assert.Equal(4, result.Data.SortOrder);
+        Assert.EndsWith(".webp", result.Data.Url);
+    }
+
+    #endregion
+
+    #region DeletePhotoAsync (#142)
+
+    [Fact]
+    public async Task DeletePhotoAsync_WithCancelledToken_Throws()
+    {
+        var decorator = CreateAdminDecorator(CreateDb());
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(
+            () => decorator.DeletePhotoAsync(Guid.NewGuid(), Guid.NewGuid(), cts.Token));
+    }
+
+    [Fact]
+    public async Task DeletePhotoAsync_WhenNotAdmin_ReturnsForbidden_AndKeepsThePhoto()
+    {
+        var db = CreateDb();
+        var ardbeg = await SeedDistillery(db, "Ardbeg");
+        var photo = SeedPhoto(db, ardbeg.Id, 0, isPrimary: true);
+
+        var result = await CreateDecorator(db).DeletePhotoAsync(ardbeg.Id, photo.Id, CancellationToken.None);
+
+        Assert.Equal(ErrorCode.Forbidden, result.ErrorCode);
+        Assert.False(db.DistilleryPhotos.AsNoTracking().Single().IsDeleted);
+    }
+
+    [Fact]
+    public async Task DeletePhotoAsync_WhenThePhotoIsNotALivePhotoOfThisDistillery_ReturnsNotFound()
+    {
+        var db = CreateDb();
+        var ardbeg = await SeedDistillery(db, "Ardbeg");
+        var other = await SeedDistillery(db, "Lagavulin");
+        var closed = await SeedDistillery(db, "Closed", isDeleted: true);
+        var othersPhoto = SeedPhoto(db, other.Id, 0, isPrimary: true);
+        var deletedPhoto = SeedPhoto(db, ardbeg.Id, 0, isDeleted: true);
+        var closedPhoto = SeedPhoto(db, closed.Id, 0, isPrimary: true);
+        var decorator = CreateAdminDecorator(db);
+
+        Assert.Equal(ErrorCode.NotFound, (await decorator.DeletePhotoAsync(ardbeg.Id, Guid.NewGuid(), CancellationToken.None)).ErrorCode);
+        Assert.Equal(ErrorCode.NotFound, (await decorator.DeletePhotoAsync(ardbeg.Id, othersPhoto.Id, CancellationToken.None)).ErrorCode);
+        Assert.Equal(ErrorCode.NotFound, (await decorator.DeletePhotoAsync(ardbeg.Id, deletedPhoto.Id, CancellationToken.None)).ErrorCode);
+        Assert.Equal(ErrorCode.NotFound, (await decorator.DeletePhotoAsync(closed.Id, closedPhoto.Id, CancellationToken.None)).ErrorCode);
+        Assert.False(db.DistilleryPhotos.AsNoTracking().Single(p => p.Id == othersPhoto.Id).IsDeleted);
+    }
+
+    [Fact]
+    public async Task DeletePhotoAsync_WhenItIsThePrimary_MakesTheNextPhotoThePrimary_AndRemovesTheFile()
+    {
+        var db = CreateDb();
+        var ardbeg = await SeedDistillery(db, "Ardbeg");
+        var webRoot = NewWebRoot();
+        var primary = SeedPhoto(db, ardbeg.Id, 0, isPrimary: true);
+        var later = SeedPhoto(db, ardbeg.Id, 5);
+        var next = SeedPhoto(db, ardbeg.Id, 2);
+        var file = WritePhotoFile(webRoot, primary);
+
+        var result = await CreateAdminDecorator(db, webRoot).DeletePhotoAsync(ardbeg.Id, primary.Id, CancellationToken.None);
+
+        Assert.True(result.Success);
+        var photos = db.DistilleryPhotos.AsNoTracking().ToDictionary(p => p.Id);
+        Assert.True(photos[primary.Id].IsDeleted);
+        Assert.NotNull(photos[primary.Id].DeletedAt);
+        Assert.False(photos[primary.Id].IsPrimary);
+        Assert.True(photos[next.Id].IsPrimary);
+        Assert.False(photos[later.Id].IsPrimary);
+        Assert.False(File.Exists(file));
+    }
+
+    [Fact]
+    public async Task DeletePhotoAsync_WhenItIsNotThePrimary_KeepsThePrimary()
+    {
+        var db = CreateDb();
+        var ardbeg = await SeedDistillery(db, "Ardbeg");
+        var primary = SeedPhoto(db, ardbeg.Id, 0, isPrimary: true);
+        var other = SeedPhoto(db, ardbeg.Id, 1);
+
+        var result = await CreateService(db).DeletePhotoAsync(ardbeg.Id, other.Id, CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.True(db.DistilleryPhotos.AsNoTracking().Single(p => p.Id == primary.Id).IsPrimary);
+    }
+
+    [Fact]
+    public async Task DeletePhotoAsync_WhenItIsTheLastPhoto_LeavesNoPrimary()
+    {
+        var db = CreateDb();
+        var ardbeg = await SeedDistillery(db, "Ardbeg");
+        var only = SeedPhoto(db, ardbeg.Id, 0, isPrimary: true);
+
+        var result = await CreateService(db).DeletePhotoAsync(ardbeg.Id, only.Id, CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.DoesNotContain(db.DistilleryPhotos.AsNoTracking(), p => p.IsPrimary);
+    }
+
+    [Fact]
+    public async Task DeletePhotoAsync_WhenTheUrlIsNotInTheDistilleryFolder_TouchesNoFile()
+    {
+        var db = CreateDb();
+        var ardbeg = await SeedDistillery(db, "Ardbeg");
+        var webRoot = NewWebRoot();
+        var outside = SeedPhoto(db, ardbeg.Id, 0, isPrimary: true, url: "/uploads/bottles/shared.png");
+        var file = WritePhotoFile(webRoot, outside);
+
+        var result = await CreateService(db, webRoot).DeletePhotoAsync(ardbeg.Id, outside.Id, CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.True(File.Exists(file));
+    }
+
+    [Theory]
+    [InlineData(typeof(IOException))]
+    [InlineData(typeof(UnauthorizedAccessException))]
+    public async Task DeletePhotoAsync_WhenTheFileCannotBeRemoved_LogsIt_AndAnswersSuccess(Type exceptionType)
+    {
+        var db = CreateDb();
+        var ardbeg = await SeedDistillery(db, "Ardbeg");
+        var photo = SeedPhoto(db, ardbeg.Id, 0, isPrimary: true);
+        var inner = new Mock<IDistilleryService>();
+        inner.Setup(s => s.DeletePhotoAsync(ardbeg.Id, photo.Id, It.IsAny<CancellationToken>()))
+            .ThrowsAsync((Exception)Activator.CreateInstance(exceptionType)!);
+        var logger = new Mock<ILogger<DistilleryValidationDecorator>>();
+
+        var result = await CreateDecorator(db, isAdmin: true, inner: inner.Object, logger: logger.Object)
+            .DeletePhotoAsync(ardbeg.Id, photo.Id, CancellationToken.None);
+
+        Assert.True(result.Success);
+        logger.Verify(
+            l => l.Log(LogLevel.Warning, It.IsAny<EventId>(), It.IsAny<It.IsAnyType>(), It.IsAny<Exception>(),
+                It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task DeletePhotoAsync_WhenAnotherErrorHappens_LetsItThrough()
+    {
+        var db = CreateDb();
+        var ardbeg = await SeedDistillery(db, "Ardbeg");
+        var photo = SeedPhoto(db, ardbeg.Id, 0, isPrimary: true);
+        var inner = new Mock<IDistilleryService>();
+        inner.Setup(s => s.DeletePhotoAsync(ardbeg.Id, photo.Id, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("Not a file problem."));
+
+        await Assert.ThrowsAsync<InvalidOperationException>(
+            () => CreateDecorator(db, isAdmin: true, inner: inner.Object).DeletePhotoAsync(ardbeg.Id, photo.Id, CancellationToken.None));
+    }
+
+    #endregion
+
+    #region ReorderPhotosAsync (#142)
+
+    [Fact]
+    public async Task ReorderPhotosAsync_WithCancelledToken_Throws()
+    {
+        var decorator = CreateAdminDecorator(CreateDb());
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(
+            () => decorator.ReorderPhotosAsync(Guid.NewGuid(), new ReorderDistilleryPhotosRequest(), cts.Token));
+    }
+
+    [Fact]
+    public async Task ReorderPhotosAsync_WhenNotAdmin_ReturnsForbidden()
+    {
+        var db = CreateDb();
+        var ardbeg = await SeedDistillery(db, "Ardbeg");
+
+        var result = await CreateDecorator(db).ReorderPhotosAsync(ardbeg.Id, new ReorderDistilleryPhotosRequest(), CancellationToken.None);
+
+        Assert.Equal(ErrorCode.Forbidden, result.ErrorCode);
+    }
+
+    [Fact]
+    public async Task ReorderPhotosAsync_WhenDistilleryUnknownOrDeleted_ReturnsNotFound()
+    {
+        var db = CreateDb();
+        var closed = await SeedDistillery(db, "Closed", isDeleted: true);
+        var decorator = CreateAdminDecorator(db);
+
+        Assert.Equal(ErrorCode.NotFound, (await decorator.ReorderPhotosAsync(Guid.NewGuid(), new ReorderDistilleryPhotosRequest(), CancellationToken.None)).ErrorCode);
+        Assert.Equal(ErrorCode.NotFound, (await decorator.ReorderPhotosAsync(closed.Id, new ReorderDistilleryPhotosRequest(), CancellationToken.None)).ErrorCode);
+    }
+
+    [Fact]
+    public async Task ReorderPhotosAsync_WhenTheIdsAreNotExactlyTheLivePhotos_ReturnsFail()
+    {
+        var db = CreateDb();
+        var ardbeg = await SeedDistillery(db, "Ardbeg");
+        var first = SeedPhoto(db, ardbeg.Id, 0, isPrimary: true);
+        var second = SeedPhoto(db, ardbeg.Id, 1);
+        var deleted = SeedPhoto(db, ardbeg.Id, 2, isDeleted: true);
+        var decorator = CreateAdminDecorator(db);
+
+        List<Guid>?[] wrong =
+        [
+            null,
+            [first.Id],
+            [first.Id, second.Id, deleted.Id],
+            [first.Id, first.Id],
+            [first.Id, Guid.NewGuid()],
+        ];
+
+        foreach (var ids in wrong)
+        {
+            var result = await decorator.ReorderPhotosAsync(ardbeg.Id, new ReorderDistilleryPhotosRequest { PhotoIds = ids! }, CancellationToken.None);
+            Assert.Equal("Send every photo of the distillery exactly once.", result.Error);
+        }
+    }
+
+    [Fact]
+    public async Task ReorderPhotosAsync_PutsThePhotosInTheGivenOrder_AndMakesTheFirstThePrimary()
+    {
+        var db = CreateDb();
+        var ardbeg = await SeedDistillery(db, "Ardbeg");
+        var first = SeedPhoto(db, ardbeg.Id, 0, isPrimary: true);
+        var second = SeedPhoto(db, ardbeg.Id, 1);
+        var third = SeedPhoto(db, ardbeg.Id, 2);
+
+        var result = await CreateAdminDecorator(db).ReorderPhotosAsync(
+            ardbeg.Id, new ReorderDistilleryPhotosRequest { PhotoIds = [third.Id, first.Id, second.Id] }, CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.Equal(new[] { third.Id, first.Id, second.Id }, result.Data!.Select(p => p.Id));
+        var photos = db.DistilleryPhotos.AsNoTracking().ToDictionary(p => p.Id);
+        Assert.Equal((0, true), (photos[third.Id].SortOrder, photos[third.Id].IsPrimary));
+        Assert.Equal((1, false), (photos[first.Id].SortOrder, photos[first.Id].IsPrimary));
+        Assert.Equal((2, false), (photos[second.Id].SortOrder, photos[second.Id].IsPrimary));
+    }
+
+    [Fact]
+    public async Task ReorderPhotosAsync_WithNoPhotos_AcceptsAnEmptyOrder()
+    {
+        var db = CreateDb();
+        var ardbeg = await SeedDistillery(db, "Ardbeg");
+
+        var result = await CreateAdminDecorator(db).ReorderPhotosAsync(ardbeg.Id, new ReorderDistilleryPhotosRequest(), CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.Empty(result.Data!);
     }
 
     #endregion

@@ -36,6 +36,40 @@ export interface DistilleryDetail {
   owners: ProductOwner[]
   /** How many of its bottles are for sale now; the listings themselves are on the products' pages. */
   listingsCount: number
+  /** The admin-written description in the asked language, else Bulgarian, else null (#142). */
+  about: string | null
+  foundedYear: number | null
+  /** An absolute `https://` address. */
+  websiteUrl: string | null
+  /** The live photos, the primary (the header) first, then in gallery order. */
+  photos: DistilleryPhoto[]
+}
+
+/** A photo of a distillery (#142); the primary one is the page's header. */
+export interface DistilleryPhoto {
+  id: string
+  url: string
+  isPrimary: boolean
+  sortOrder: number
+}
+
+/** A distillery's description in one language, as the admin's form reads and sends it (#142). */
+export interface DistilleryTranslation {
+  languageCode: 'bg' | 'en'
+  about: string
+}
+
+/** The admin-written profile with every translation (#142); the PUT sends the same shape and replaces it whole. */
+export interface DistilleryProfile {
+  foundedYear: number | null
+  websiteUrl: string | null
+  translations: DistilleryTranslation[]
+}
+
+/** A distillery a page links to by name, such as one a news post is about (#142). */
+export interface DistilleryLink {
+  id: string
+  name: string
 }
 
 export interface User {
@@ -218,6 +252,8 @@ export interface NewsPost {
   createdAt: string
   updatedAt: string
   translations: NewsPostTranslation[]
+  /** The live distilleries the post is about, by name (#142). */
+  distilleries?: DistilleryLink[]
 }
 
 export type FeedItemType = 'News' | 'NewBottle' | 'ForSale' | 'Reviewed'
@@ -230,6 +266,8 @@ export interface FeedItem {
   postContent?: string
   postCoverImageUrl?: string
   postAuthorDisplayName?: string
+  /** The live distilleries a news item is about (#142); null on the other item types. */
+  postDistilleries?: DistilleryLink[] | null
   bottleId?: string
   bottleName?: string
   bottleCategory?: string
@@ -515,6 +553,8 @@ export interface RejectProductRequestPayload {
 export interface CreateNewsPostPayload {
   coverImageUrl?: string
   translations: NewsPostTranslation[]
+  /** The distilleries the post is about (#142); an update replaces them, so the form always sends them. */
+  distilleryIds: string[]
 }
 
 export interface WishListItem {

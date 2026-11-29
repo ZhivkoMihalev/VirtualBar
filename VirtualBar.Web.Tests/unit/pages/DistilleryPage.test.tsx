@@ -1,7 +1,8 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { getDistillery } from '@/api/distilleriesApi'
+import { getDistillery, getDistilleryProfile } from '@/api/distilleriesApi'
+import { getDistilleryNews } from '@/api/newsApi'
 import { getNotifications } from '@/api/notificationsApi'
 import { browseProducts } from '@/api/productsApi'
 import { addWishListItem, getWishList } from '@/api/wishListApi'
@@ -9,13 +10,14 @@ import i18n from '@/i18n'
 import bg from '@/i18n/bg.json'
 import { CATEGORY_COLORS } from '@/lib/bottlePalette'
 import DistilleryPage from '@/pages/DistilleryPage'
-import type { DistilleryDetail } from '@/types'
+import type { DistilleryDetail, DistilleryPhoto, NewsPost } from '@/types'
 import { distilleryDetail } from '../fixtures/distilleries'
 import { owner, paged, productCard } from '../fixtures/products'
 import { wishListItem } from '../fixtures/wishList'
-import { apiError, renderWithProviders, signIn } from '../testUtils'
+import { apiError, renderWithProviders, signedInUser, signIn } from '../testUtils'
 
 vi.mock('@/api/distilleriesApi')
+vi.mock('@/api/newsApi')
 vi.mock('@/api/productsApi')
 vi.mock('@/api/notificationsApi')
 vi.mock('@/api/wishListApi')
@@ -50,6 +52,8 @@ describe('DistilleryPage (#129)', () => {
     Element.prototype.scrollIntoView ??= () => {}
     Element.prototype.hasPointerCapture ??= () => false
     Element.prototype.releasePointerCapture ??= () => {}
+    // The news section asks on every page; most tests are not about it.
+    vi.mocked(getDistilleryNews).mockResolvedValue([])
   })
 
   it('shows the distillery with its origin, categories and numbers', async () => {
@@ -199,7 +203,7 @@ describe('DistilleryPage (#129)', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: bg.distillery.notFound })).toBeInTheDocument()
     expect(screen.getByText(bg.distillery.notFoundHint)).toBeInTheDocument()
-    expect(getDistillery).toHaveBeenCalledExactlyOnceWith('missing')
+    expect(getDistillery).toHaveBeenCalledExactlyOnceWith('missing', 'bg')
   })
 
   it('retries any other error three times before saying the distillery could not load', async () => {
@@ -267,5 +271,166 @@ describe('DistilleryPage (#129)', () => {
       expect(await screen.findByText(bg.distillery.wantItError)).toBeInTheDocument()
       expect(screen.getByRole('button', { name: wantIt('Ardbeg') })).toBeEnabled()
     })
+  })
+})
+
+describe('DistilleryPage — the profile (#142)', () => {
+  beforeEach(() => {
+    vi.mocked(getDistilleryNews).mockResolvedValue([])
+  })
+
+  let photoSequence = 0
+  const photo = (overrides: Partial<DistilleryPhoto> = {}): DistilleryPhoto => ({
+    id: `00000000-0000-4000-c000-${String(++photoSequence).padStart(12, '0')}`,
+    url: `/uploads/distilleries/photo-${photoSequence}.png`,
+    isPrimary: false,
+    sortOrder: photoSequence,
+    ...overrides,
+  })
+
+  const newsPost = (title: string): NewsPost => ({
+    id: `post-${title}`,
+    title,
+    content: `${title} content`,
+    authorId: 'admin',
+    authorDisplayName: 'Barman',
+    createdAt: '2026-11-20T10:00:00Z',
+    updatedAt: '2026-11-20T10:00:00Z',
+    translations: [],
+    distilleries: [],
+  })
+
+  /** The titles of the news cards in a section, without the section's own title. */
+  const postTitles = (section: HTMLElement) =>
+    within(section)
+      .getAllByRole('heading', { level: 2 })
+      .map(h => h.textContent)
+      .filter(text => text !== bg.distillery.news)
+
+  it('shows the header photo, the founding year, the website and the description', async () => {
+    const header = photo({ isPrimary: true })
+    renderDistillery(
+      distilleryDetail({
+        name: 'Ardbeg',
+        photos: [header],
+        foundedYear: 1815,
+        websiteUrl: 'https://www.ardbeg.com',
+        about: 'A distillery on the south coast of Islay.',
+      }),
+    )
+
+    expect(await screen.findByRole('img', { name: 'Ardbeg' })).toHaveAttribute('src', header.url)
+    expect(screen.getByText(i18n.t('distillery.founded', { year: 1815 }))).toBeInTheDocument()
+    const website = screen.getByRole('link', { name: bg.distillery.website })
+    expect(website).toHaveAttribute('href', 'https://www.ardbeg.com')
+    expect(website).toHaveAttribute('target', '_blank')
+    expect(website).toHaveAttribute('rel', 'noopener noreferrer')
+    const about = (await screen.findByRole('heading', { level: 2, name: bg.distillery.about })).closest('section')!
+    expect(about).toHaveTextContent('A distillery on the south coast of Islay.')
+  })
+
+  it('cuts a long description after about 600 characters, with show more and show less', async () => {
+    const about = `${'word '.repeat(150)}THE END`
+    renderDistillery(distilleryDetail({ about }))
+
+    expect(await screen.findByText(/…$/)).toBeInTheDocument()
+    expect(screen.queryByText(/THE END/)).not.toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: bg.distillery.readMore }))
+    expect(screen.getByText(/THE END/)).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: bg.distillery.readLess }))
+    expect(screen.queryByText(/THE END/)).not.toBeInTheDocument()
+  })
+
+  it('shows the other photos as thumbnails that open full size, with previous, next and the arrow keys', async () => {
+    renderDistillery(
+      distilleryDetail({ name: 'Ardbeg', photos: [photo({ isPrimary: true }), photo(), photo()] }),
+    )
+    const alt = (number: number) => i18n.t('distillery.photoAlt', { name: 'Ardbeg', number })
+    const counter = (number: number) => i18n.t('distillery.photoCounter', { number, count: 2 })
+
+    const gallery = (await screen.findByRole('heading', { level: 2, name: bg.distillery.photos })).closest('section')!
+    expect(within(gallery).getAllByRole('img').map(img => img.getAttribute('alt'))).toEqual([alt(1), alt(2)])
+
+    await userEvent.click(within(gallery).getByRole('button', { name: alt(1) }))
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByRole('img', { name: alt(1) })).toBeInTheDocument()
+    expect(dialog).toHaveTextContent(counter(1))
+
+    await userEvent.click(within(dialog).getByRole('button', { name: bg.distillery.nextPhoto }))
+    expect(within(dialog).getByRole('img', { name: alt(2) })).toBeInTheDocument()
+
+    await userEvent.keyboard('{ArrowRight}')
+    expect(within(dialog).getByRole('img', { name: alt(1) })).toBeInTheDocument()
+
+    await userEvent.keyboard('{ArrowLeft}')
+    expect(within(dialog).getByRole('img', { name: alt(2) })).toBeInTheDocument()
+
+    await userEvent.click(within(dialog).getByRole('button', { name: bg.distillery.previousPhoto }))
+    expect(within(dialog).getByRole('img', { name: alt(1) })).toBeInTheDocument()
+
+    await userEvent.keyboard('{Escape}')
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  })
+
+  it('shows none of the profile sections for a distillery without a profile', async () => {
+    renderDistillery(distilleryDetail({ name: 'Ardbeg' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Ardbeg' })).toBeInTheDocument()
+    await waitFor(() => expect(getDistilleryNews).toHaveBeenCalled())
+    for (const title of [bg.distillery.about, bg.distillery.photos, bg.distillery.news])
+      expect(screen.queryByRole('heading', { level: 2, name: title })).not.toBeInTheDocument()
+    expect(screen.queryByRole('img')).not.toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: bg.distillery.website })).not.toBeInTheDocument()
+  })
+
+  it("lists the distillery's news three at a time, asking for one more to know there is a next page", async () => {
+    const detail = distilleryDetail()
+    vi.mocked(getDistilleryNews)
+      .mockResolvedValueOnce([newsPost('One'), newsPost('Two'), newsPost('Three'), newsPost('Four')])
+      .mockResolvedValueOnce([newsPost('Four')])
+    renderDistillery(detail)
+
+    const news = (await screen.findByRole('heading', { level: 2, name: bg.distillery.news })).closest('section')!
+    expect(postTitles(news)).toEqual(['One', 'Two', 'Three'])
+    expect(getDistilleryNews).toHaveBeenCalledWith(detail.id, 'bg', 0, 4)
+
+    await userEvent.click(within(news).getByRole('button', { name: bg.catalog.loadMore }))
+
+    await waitFor(() =>
+      expect(postTitles(news)).toEqual(['One', 'Two', 'Three', 'Four']),
+    )
+    expect(getDistilleryNews).toHaveBeenLastCalledWith(detail.id, 'bg', 3, 4)
+    expect(within(news).queryByRole('button', { name: bg.catalog.loadMore })).not.toBeInTheDocument()
+  })
+
+  it('asks for the description in English when the page is in English', async () => {
+    await i18n.changeLanguage('en')
+    try {
+      renderDistillery(distilleryDetail({ id: 'english' }))
+      await waitFor(() => expect(getDistillery).toHaveBeenCalledWith('english', 'en'))
+    } finally {
+      await i18n.changeLanguage('bg')
+    }
+  })
+
+  it('offers "edit the profile" to an admin only, and opens the editor', async () => {
+    signIn()
+    vi.mocked(getNotifications).mockResolvedValue({ notifications: [], unreadCount: 0 })
+    vi.mocked(getWishList).mockResolvedValue([])
+    const { unmount } = renderDistillery(distilleryDetail({ name: 'Ardbeg' }))
+    expect(await screen.findByRole('heading', { level: 1, name: 'Ardbeg' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: bg.distillery.editProfile })).not.toBeInTheDocument()
+    unmount()
+
+    signIn({ ...signedInUser, isAdmin: true })
+    vi.mocked(getDistilleryProfile).mockResolvedValue({ foundedYear: null, websiteUrl: null, translations: [] })
+    renderDistillery(distilleryDetail({ name: 'Ardbeg' }))
+    await userEvent.click(await screen.findByRole('button', { name: bg.distillery.editProfile }))
+
+    expect(
+      await screen.findByRole('dialog', { name: i18n.t('distillery.profileTitle', { name: 'Ardbeg' }) }),
+    ).toBeInTheDocument()
   })
 })

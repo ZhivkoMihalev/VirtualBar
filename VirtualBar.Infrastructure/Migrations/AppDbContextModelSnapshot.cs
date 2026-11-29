@@ -17,7 +17,7 @@ namespace VirtualBar.Infrastructure.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "9.0.22")
+                .HasAnnotation("ProductVersion", "9.0.23")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -525,6 +525,9 @@ namespace VirtualBar.Infrastructure.Migrations
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<int?>("FoundedYear")
+                        .HasColumnType("int");
+
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
@@ -537,6 +540,10 @@ namespace VirtualBar.Infrastructure.Migrations
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<string>("WebsiteUrl")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
 
                     b.HasKey("Id");
 
@@ -557,6 +564,62 @@ namespace VirtualBar.Infrastructure.Migrations
                     b.HasKey("DistilleryId", "Category");
 
                     b.ToTable("DistilleryCategories");
+                });
+
+            modelBuilder.Entity("VirtualBar.Domain.Entities.DistilleryPhoto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("DistilleryId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsPrimary")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Url")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("DistilleryId", "IsDeleted");
+
+                    b.ToTable("DistilleryPhotos");
+                });
+
+            modelBuilder.Entity("VirtualBar.Domain.Entities.DistilleryTranslation", b =>
+                {
+                    b.Property<Guid>("DistilleryId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("LanguageCode")
+                        .HasMaxLength(8)
+                        .HasColumnType("nvarchar(8)");
+
+                    b.Property<string>("About")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("DistilleryId", "LanguageCode");
+
+                    b.ToTable("DistilleryTranslations");
                 });
 
             modelBuilder.Entity("VirtualBar.Domain.Entities.Message", b =>
@@ -628,6 +691,21 @@ namespace VirtualBar.Infrastructure.Migrations
                     b.HasIndex("AuthorId");
 
                     b.ToTable("NewsPosts");
+                });
+
+            modelBuilder.Entity("VirtualBar.Domain.Entities.NewsPostDistillery", b =>
+                {
+                    b.Property<Guid>("PostId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("DistilleryId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("PostId", "DistilleryId");
+
+                    b.HasIndex("DistilleryId");
+
+                    b.ToTable("NewsPostDistilleries");
                 });
 
             modelBuilder.Entity("VirtualBar.Domain.Entities.NewsPostTranslation", b =>
@@ -1318,6 +1396,28 @@ namespace VirtualBar.Infrastructure.Migrations
                     b.Navigation("Distillery");
                 });
 
+            modelBuilder.Entity("VirtualBar.Domain.Entities.DistilleryPhoto", b =>
+                {
+                    b.HasOne("VirtualBar.Domain.Entities.Distillery", "Distillery")
+                        .WithMany("Photos")
+                        .HasForeignKey("DistilleryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Distillery");
+                });
+
+            modelBuilder.Entity("VirtualBar.Domain.Entities.DistilleryTranslation", b =>
+                {
+                    b.HasOne("VirtualBar.Domain.Entities.Distillery", "Distillery")
+                        .WithMany("Translations")
+                        .HasForeignKey("DistilleryId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Distillery");
+                });
+
             modelBuilder.Entity("VirtualBar.Domain.Entities.Message", b =>
                 {
                     b.HasOne("VirtualBar.Domain.Entities.AppUser", "Receiver")
@@ -1346,6 +1446,25 @@ namespace VirtualBar.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Author");
+                });
+
+            modelBuilder.Entity("VirtualBar.Domain.Entities.NewsPostDistillery", b =>
+                {
+                    b.HasOne("VirtualBar.Domain.Entities.Distillery", "Distillery")
+                        .WithMany()
+                        .HasForeignKey("DistilleryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("VirtualBar.Domain.Entities.NewsPost", "Post")
+                        .WithMany("Distilleries")
+                        .HasForeignKey("PostId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Distillery");
+
+                    b.Navigation("Post");
                 });
 
             modelBuilder.Entity("VirtualBar.Domain.Entities.NewsPostTranslation", b =>
@@ -1559,10 +1678,16 @@ namespace VirtualBar.Infrastructure.Migrations
                     b.Navigation("Bottles");
 
                     b.Navigation("Categories");
+
+                    b.Navigation("Photos");
+
+                    b.Navigation("Translations");
                 });
 
             modelBuilder.Entity("VirtualBar.Domain.Entities.NewsPost", b =>
                 {
+                    b.Navigation("Distilleries");
+
                     b.Navigation("Translations");
                 });
 

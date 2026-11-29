@@ -22,6 +22,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<WishListItem> WishListItems => Set<WishListItem>();
     public DbSet<Distillery> Distilleries => Set<Distillery>();
     public DbSet<DistilleryCategory> DistilleryCategories => Set<DistilleryCategory>();
+    public DbSet<DistilleryTranslation> DistilleryTranslations => Set<DistilleryTranslation>();
+    public DbSet<DistilleryPhoto> DistilleryPhotos => Set<DistilleryPhoto>();
+    public DbSet<NewsPostDistillery> NewsPostDistilleries => Set<NewsPostDistillery>();
     public DbSet<Offer> Offers => Set<Offer>();
     public DbSet<PriceSnapshot> PriceSnapshots => Set<PriceSnapshot>();
     public DbSet<BottleReview> BottleReviews => Set<BottleReview>();
@@ -187,6 +190,44 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             .WithMany(d => d.Categories)
             .HasForeignKey(dc => dc.DistilleryId)
             .OnDelete(DeleteBehavior.Cascade);
+
+        // The admin-written profile (#142). The seeder never writes these columns and tables, so a restart keeps them.
+        builder.Entity<Distillery>()
+            .Property(d => d.WebsiteUrl)
+            .HasMaxLength(DistilleryProfileLimits.MaxWebsiteUrlLength);
+
+        builder.Entity<DistilleryTranslation>(e =>
+        {
+            e.HasKey(t => new { t.DistilleryId, t.LanguageCode });
+            e.Property(t => t.LanguageCode).HasMaxLength(8);
+            e.HasOne(t => t.Distillery)
+                .WithMany(d => d.Translations)
+                .HasForeignKey(t => t.DistilleryId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        builder.Entity<DistilleryPhoto>(e =>
+        {
+            e.HasOne(p => p.Distillery)
+                .WithMany(d => d.Photos)
+                .HasForeignKey(p => p.DistilleryId)
+                .OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(p => new { p.DistilleryId, p.IsDeleted });
+        });
+
+        builder.Entity<NewsPostDistillery>(e =>
+        {
+            e.HasKey(t => new { t.PostId, t.DistilleryId });
+            e.HasOne(t => t.Post)
+                .WithMany(p => p.Distilleries)
+                .HasForeignKey(t => t.PostId)
+                .OnDelete(DeleteBehavior.Cascade);
+            e.HasOne(t => t.Distillery)
+                .WithMany()
+                .HasForeignKey(t => t.DistilleryId)
+                .OnDelete(DeleteBehavior.Restrict);
+            e.HasIndex(t => t.DistilleryId);
+        });
 
         builder.Entity<Offer>(e =>
         {

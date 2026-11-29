@@ -6,7 +6,7 @@ using VirtualBar.HttpTests.Support;
 namespace VirtualBar.HttpTests.Uploads;
 
 /// <summary>
-/// The four upload endpoints (#68), sent multipart as the frontend sends them. A valid image is saved in the web root
+/// The upload endpoints (#68, #142, #126), sent multipart as the frontend sends them. A valid image is saved in the web root
 /// (a temporary folder, <see cref="ApiFactory.WebRoot"/>) and served under <c>/uploads</c>. An SVG, or a file one byte
 /// over the endpoint's limit, is refused with 400 and leaves no file behind.
 /// </summary>
@@ -20,6 +20,7 @@ public sealed class UploadTests(ApiHosts hosts)
         NewsCover,
         WishListImage,
         DistilleryPhoto,
+        ProductImage,
     }
 
     private const int Megabyte = 1024 * 1024;
@@ -36,6 +37,7 @@ public sealed class UploadTests(ApiHosts hosts)
     [InlineData(Endpoint.NewsCover)]
     [InlineData(Endpoint.WishListImage)]
     [InlineData(Endpoint.DistilleryPhoto)]
+    [InlineData(Endpoint.ProductImage)]
     public async Task Upload_WhenTheFileIsAPngImage_SavesItAndServesItUnderUploads(Endpoint endpoint)
     {
         // The file name claims .html: the stored extension has to come from the checked content type, never from it.
@@ -59,6 +61,7 @@ public sealed class UploadTests(ApiHosts hosts)
     [InlineData(Endpoint.NewsCover)]
     [InlineData(Endpoint.WishListImage)]
     [InlineData(Endpoint.DistilleryPhoto)]
+    [InlineData(Endpoint.ProductImage)]
     public async Task Upload_WhenTheFileIsAnSvg_Returns400AndSavesNothing(Endpoint endpoint)
     {
         var filesBefore = FilesInWebRoot();
@@ -75,6 +78,7 @@ public sealed class UploadTests(ApiHosts hosts)
     [InlineData(Endpoint.NewsCover)]
     [InlineData(Endpoint.WishListImage)]
     [InlineData(Endpoint.DistilleryPhoto)]
+    [InlineData(Endpoint.ProductImage)]
     public async Task Upload_WhenTheFileIsOneByteOverTheLimit_Returns400AndSavesNothing(Endpoint endpoint)
     {
         var oversized = new byte[MaxBytes(endpoint) + 1];
@@ -105,19 +109,31 @@ public sealed class UploadTests(ApiHosts hosts)
                 var (distilleryId, _) = await CatalogData.SeedDistilleryAsync(Api);
                 var admin = await Collector.RegisterAdminAsync(Api, "admin");
                 return await admin.Client.PostAsync($"/api/distilleries/{distilleryId}/photos", form);
+            case Endpoint.ProductImage:
+                var productId = await CatalogData.SeedProductAsync(Api);
+                var productAdmin = await Collector.RegisterAdminAsync(Api, "admin");
+                return await productAdmin.Client.PostAsync($"/api/products/{productId}/image", form);
             default:
                 throw new ArgumentOutOfRangeException(nameof(endpoint), endpoint, null);
         }
     }
 
-    // The avatar endpoint answers with the updated profile; the others with the URL (the photos with the whole photo).
+    // The avatar endpoint answers with the updated profile, the product image with the product; the others with the URL
+    // (the photos with the whole photo).
     private static string UrlOf(Endpoint endpoint, JsonElement body) =>
-        body.GetProperty(endpoint == Endpoint.Avatar ? "avatarUrl" : "url").GetString()!;
+        body.GetProperty(endpoint switch
+        {
+            Endpoint.Avatar => "avatarUrl",
+            Endpoint.ProductImage => "imageUrl",
+            _ => "url"
+        }).GetString()!;
 
-    // The limits the endpoints document: 10 MB for bottle images, news covers and distillery photos, 5 MB for avatars
-    // and wishes.
+    // The limits the endpoints document: 10 MB for bottle images, news covers, distillery photos and product images,
+    // 5 MB for avatars and wishes.
     private static int MaxBytes(Endpoint endpoint) =>
-        endpoint is Endpoint.BottleImage or Endpoint.NewsCover or Endpoint.DistilleryPhoto ? 10 * Megabyte : 5 * Megabyte;
+        endpoint is Endpoint.BottleImage or Endpoint.NewsCover or Endpoint.DistilleryPhoto or Endpoint.ProductImage
+            ? 10 * Megabyte
+            : 5 * Megabyte;
 
     private List<string> FilesInWebRoot() =>
         Directory.GetFiles(Api.WebRoot, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal).ToList();

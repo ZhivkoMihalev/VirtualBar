@@ -68,7 +68,7 @@ Current translation namespaces:
 - `authErrors`: 4 keys = `AuthErrorReasons` values; login/register show these instead of the API's English `error` text
 - `confirmEmail`: the "check your email" screen, the `/confirm-email` page and the "send a new link" button
 - `catalog`: the `/catalog` page; `owners`/`forSale`/`reviews` are `_one`/`_other` plurals
-- `product`: the `/product/:id` page
+- `product`: the `/product/:id` page, and the admin's edit and merge dialogs (#126)
 - `distillery`: the `/distillery/:id` page (#129), its profile and the admin's editor (#142); `listingsCount`/`andMore`
   are `_one`/`_other` plurals
 - `products`: the product picker `ProductSelect` and product links

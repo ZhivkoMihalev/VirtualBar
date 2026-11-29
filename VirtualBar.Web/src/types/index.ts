@@ -422,6 +422,49 @@ export interface ProductYear {
   listingsCount: number
 }
 
+export type ProductOrigin = 'Seeded' | 'Approved'
+
+/**
+ * A catalog product's own fields as stored, for the admin's edit form (#126). `brand` does not fall back to the
+ * distillery, so saving the form never writes a brand nobody gave.
+ */
+export interface ProductEdit {
+  id: string
+  name: string
+  brand: string | null
+  distilleryId: string | null
+  distilleryName: string | null
+  category: SpiritCategory
+  country: string | null
+  region: string | null
+  age: number | null
+  vintageYear: number | null
+  releaseYear: number | null
+  abvPercent: number | null
+  volumeMl: number | null
+  barcode: string | null
+  imageUrl: string | null
+  description: string | null
+  origin: ProductOrigin
+  editedAt: string | null
+}
+
+/** Every editable field of a product (#126): the edit replaces them all, an empty one is cleared. The image has endpoints of its own. */
+export type UpdateProductPayload = Omit<ProductEdit, 'id' | 'distilleryName' | 'imageUrl' | 'origin' | 'editedAt'>
+
+/** What a merge moves from the duplicate to the product that stays (#126): would move on a dry run, moved otherwise. */
+export interface ProductMergeResult {
+  productId: string
+  targetProductId: string
+  dryRun: boolean
+  bottlesMoved: number
+  barcodesMoved: number
+  wishesMoved: number
+  /** Wishes removed because their collector already wishes for the product that stays. */
+  wishesRemoved: number
+  requestsMoved: number
+}
+
 export interface ProductDetail extends Product {
   /** The year of distillation of a vintage-dated product; never set together with `releaseYear` (#59). */
   vintageYear: number | null
@@ -544,7 +587,6 @@ export interface ApproveProductRequestPayload {
   barcode?: string | null
   country?: string | null
   region?: string | null
-  imageUrl?: string | null
   description?: string | null
   adminNote?: string | null
   useSourceBottleImage: boolean

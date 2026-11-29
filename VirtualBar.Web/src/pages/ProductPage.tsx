@@ -3,7 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { isAxiosError } from 'axios'
-import { Check, Heart, Lock } from 'lucide-react'
+import { Check, Heart, Lock, Merge, Pencil } from 'lucide-react'
 import { getProduct, getProductReviews } from '../api/productsApi'
 import { getProductEstimate } from '../api/pricesApi'
 import { getBottle } from '../api/bottlesApi'
@@ -17,6 +17,8 @@ import OwnerChip from '../components/OwnerChip'
 import Section from '../components/PageSection'
 import RatingSummaryBadge from '../components/ratings/RatingSummaryBadge'
 import BottleDetailPanel from '../components/BottleDetailPanel'
+import ProductEditDialog from '../components/ProductEditDialog'
+import ProductMergeDialog from '../components/ProductMergeDialog'
 import PriceEstimateView from '../components/PriceEstimateView'
 import ReviewsAggregate from '../components/reviews/ReviewsAggregate'
 import ReviewCard from '../components/reviews/ReviewCard'
@@ -354,6 +356,10 @@ export default function ProductPage() {
   const { user, isAuthenticated } = useAuth()
   const queryClient = useQueryClient()
   const [openBottle, setOpenBottle] = useState<OpenBottle | null>(null)
+  // The admin's tools (#126): only an admin gets the buttons, and the API refuses everyone else anyway.
+  const isAdmin = user?.isAdmin === true
+  const [editing, setEditing] = useState(false)
+  const [merging, setMerging] = useState(false)
 
   const productQuery = useQuery({
     queryKey: ['products', id],
@@ -420,6 +426,19 @@ export default function ProductPage() {
 
         {product && (
           <>
+            {isAdmin && (
+              <div className="mb-4 flex flex-wrap justify-end gap-2">
+                <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
+                  <Pencil className="size-3.5" />
+                  {t('product.edit')}
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => setMerging(true)}>
+                  <Merge className="size-3.5" />
+                  {t('product.merge')}
+                </Button>
+              </div>
+            )}
+
             <ProductHeader product={product} />
 
             <LineYears product={product} />
@@ -477,6 +496,29 @@ export default function ProductPage() {
             </Section>
 
             <ProductReviews key={product.id} product={product} />
+
+            {isAdmin && (
+              <>
+                <ProductEditDialog
+                  key={`edit-${product.id}`}
+                  productId={product.id}
+                  productName={product.name}
+                  open={editing}
+                  onOpenChange={setEditing}
+                  onMerge={() => {
+                    setEditing(false)
+                    setMerging(true)
+                  }}
+                />
+                <ProductMergeDialog
+                  key={`merge-${product.id}`}
+                  productId={product.id}
+                  productName={product.name}
+                  open={merging}
+                  onOpenChange={setMerging}
+                />
+              </>
+            )}
           </>
         )}
       </main>

@@ -5,6 +5,7 @@ using VirtualBar.Application.Interfaces;
 using VirtualBar.Domain.Enums;
 using VirtualBar.Infrastructure.Persistence;
 using VirtualBar.Infrastructure.Services;
+using VirtualBar.Infrastructure.Storage;
 
 namespace VirtualBar.Infrastructure.Decorators;
 
@@ -199,6 +200,11 @@ public sealed class ProductRequestValidationDecorator(
             if (ProductYears.Problem(name, vintageYear, releaseYear) is string yearProblem)
                 return Result<ProductRequestDto>.Fail(yearProblem);
 
+            // A product's image is the one address a bottle can take from the catalog (#131), so it must be a file
+            // uploaded here, never an address of the admin's choice (#126).
+            if (request.ImageUrl?.Trim() is { Length: > 0 } imageUrl && !IsUploadedImage(imageUrl))
+                return Result<ProductRequestDto>.Fail("The image must be an image uploaded to VirtualBar.");
+
             if (distilleryId is Guid effectiveDistilleryId)
             {
                 var distilleryExists = await db.Distilleries
@@ -211,6 +217,10 @@ public sealed class ProductRequestValidationDecorator(
 
         return await inner.ApproveAsync(requestId, request, cancellationToken);
     }
+
+    /// <summary>A bottle upload (the source bottle's picture) or a product upload, straight under its folder.</summary>
+    private static bool IsUploadedImage(string url) =>
+        UploadFolder.IsFileUrl("bottles", url) || UploadFolder.IsFileUrl(ProductAdminService.ImageFolder, url);
 
     public async Task<Result<ProductRequestDto>> RejectAsync(Guid requestId, RejectProductRequestRequest request, CancellationToken cancellationToken)
     {

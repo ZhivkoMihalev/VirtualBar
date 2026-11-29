@@ -70,6 +70,8 @@ fabricated number.
   - Claude then researches the **product's** fields (name, non-deleted distillery ?? brand, age, volume, no vintage,
     product barcode ?? bottle barcode).
 - Any other bottle keeps `ProductKey.For(bottle fields)`.
+- An admin's edit that changes a product's key, or a merge into another product (#126), moves its bottles to that
+  key's snapshot: the next estimate or pre-warm researches it once. The old snapshot is left to the prune below.
 - Never call `ProductKey.For` directly in pricing code: two paths computing the key differently means snapshots written
   by one are never read by the other.
 - Snapshots written under the old bottle keys before this rule are no longer read; the admin prune below removes them.

@@ -18,7 +18,7 @@ VirtualBar is a platform for collectors of premium spirits (whisky, rum, cognac,
     stays hidden until both have rated or the rating window closes (14 days by default), and only logged-in collectors
     see ratings.
 - Collectors earn **permanent achievement badges** for milestones (first bottle, 10 bottles, 5 categories, 50 likes received, first sale…) — shown with progress on the own profile and as an earned-only strip on the public bar.
-- The platform maintains an admin-curated **product catalog** of canonical spirits: adding a bottle links it to a catalog product (explicit pick or silent exact-match auto-link).
+- The platform maintains an admin-curated **product catalog** of canonical spirits: adding a bottle links it to a catalog product (explicit pick or silent exact-match auto-link). An admin corrects a product, or merges a duplicate into the right one, from its page.
 - A bottle can be added from its **barcode**, scanned with the camera or typed: the platform answers from barcodes its
   collectors saved, and learns a barcode it does not know when the collector picks the bottle from the catalog.
 - An unknown bottle silently files a **product request** the admin approves (creating the product and retro-linking identical bottles) or rejects — the add flow is never blocked.

@@ -3,21 +3,23 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { getNotifications } from '@/api/notificationsApi'
 import { getProductEstimate } from '@/api/pricesApi'
-import { getProduct, getProductReviews } from '@/api/productsApi'
+import { getDistilleries } from '@/api/distilleriesApi'
+import { getProduct, getProductForEdit, getProductReviews, mergeProduct, searchProducts } from '@/api/productsApi'
 import { addWishListItem, getWishList } from '@/api/wishListApi'
 import i18n from '@/i18n'
 import bg from '@/i18n/bg.json'
 import ProductPage from '@/pages/ProductPage'
 import type { ProductDetail } from '@/types'
-import { listing, owner, paged, productDetail, review } from '../fixtures/products'
+import { listing, owner, paged, productDetail, productEdit, review } from '../fixtures/products'
 import { wishListItem } from '../fixtures/wishList'
-import { apiError, deferred, renderWithProviders, signIn } from '../testUtils'
+import { apiError, deferred, fill, renderWithProviders, signedInUser, signIn } from '../testUtils'
 
 vi.mock('@/api/productsApi')
 vi.mock('@/api/pricesApi')
 vi.mock('@/api/notificationsApi')
 vi.mock('@/api/bottlesApi')
 vi.mock('@/api/wishListApi')
+vi.mock('@/api/distilleriesApi')
 
 function renderProduct(detail: ProductDetail) {
   vi.mocked(getProduct).mockResolvedValue(detail)
@@ -369,5 +371,86 @@ describe('ProductPage', () => {
     expect(await screen.findByText(bg.product.error)).toBeInTheDocument()
     expect(screen.queryByRole('heading', { level: 1, name: bg.product.notFound })).not.toBeInTheDocument()
     expect(getProduct).toHaveBeenCalledTimes(4)
+  })
+
+  describe("the admin's tools (#126)", () => {
+    const editButton = () => screen.queryByRole('button', { name: bg.product.edit })
+    const mergeButton = () => screen.queryByRole('button', { name: bg.product.merge })
+
+    it('gives an admin the edit and merge buttons, which open their dialogs', async () => {
+      signInCollector()
+      signIn({ ...signedInUser, isAdmin: true })
+      const detail = productDetail({ name: 'Uigedail' })
+      vi.mocked(getProductForEdit).mockResolvedValue(productEdit({ id: detail.id, name: 'Uigedail' }))
+      vi.mocked(getDistilleries).mockResolvedValue([])
+      renderProduct(detail)
+      await screen.findByRole('heading', { level: 1, name: 'Uigedail' })
+
+      await userEvent.click(editButton()!)
+      expect(await screen.findByRole('dialog', { name: i18n.t('product.editTitle', { name: 'Uigedail' }) })).toBeInTheDocument()
+      expect(getProductForEdit).toHaveBeenCalledWith(detail.id)
+
+      await userEvent.keyboard('{Escape}')
+      await userEvent.click(mergeButton()!)
+      expect(await screen.findByRole('dialog', { name: i18n.t('product.mergeTitle', { name: 'Uigedail' }) })).toBeInTheDocument()
+    })
+
+    /** After the merge the duplicate is gone: the page opens the product that stays and never asks for the duplicate again. */
+    it('opens the product that stays after a merge, without asking for the merged duplicate again', async () => {
+      globalThis.ResizeObserver ??= class {
+        observe() {}
+        unobserve() {}
+        disconnect() {}
+      }
+      Element.prototype.scrollIntoView ??= () => {}
+      Element.prototype.hasPointerCapture ??= () => false
+      signInCollector()
+      signIn({ ...signedInUser, isAdmin: true })
+      const duplicate = productDetail({ name: 'Uigedail' })
+      const kept = productDetail({ name: 'Uigeadail' })
+      vi.mocked(getProduct).mockImplementation(async id => (id === kept.id ? kept : duplicate))
+      vi.mocked(searchProducts).mockResolvedValue([kept])
+      vi.mocked(mergeProduct).mockImplementation(async (id, targetProductId, dryRun) => ({
+        productId: id,
+        targetProductId,
+        dryRun,
+        bottlesMoved: 1,
+        barcodesMoved: 0,
+        wishesMoved: 0,
+        requestsMoved: 0,
+        wishesRemoved: 0,
+      }))
+      const { location } = renderWithProviders(<ProductPage />, { route: `/product/${duplicate.id}`, path: '/product/:id' })
+      await screen.findByRole('heading', { level: 1, name: 'Uigedail' })
+
+      await userEvent.click(mergeButton()!)
+      const dialog = await screen.findByRole('dialog')
+      await userEvent.click(within(dialog).getByRole('combobox', { name: bg.products.searchLabel }))
+      await fill(await screen.findByPlaceholderText(bg.products.searchPlaceholder), 'Uig')
+      await userEvent.click(await screen.findByRole('option', { name: /Uigeadail/ }))
+      await within(dialog).findByText(bg.product.mergeSummary)
+      await userEvent.click(within(dialog).getByRole('button', { name: bg.product.mergeConfirm }))
+
+      expect(await screen.findByRole('heading', { level: 1, name: 'Uigeadail' })).toBeInTheDocument()
+      expect(location()).toBe(`/product/${kept.id}`)
+      expect(vi.mocked(getProduct).mock.calls.filter(([id]) => id === duplicate.id)).toHaveLength(1)
+    })
+
+    it('gives a collector neither button', async () => {
+      signInCollector()
+      renderProduct(productDetail({ name: 'Uigedail' }))
+      await screen.findByRole('heading', { level: 1, name: 'Uigedail' })
+
+      expect(editButton()).not.toBeInTheDocument()
+      expect(mergeButton()).not.toBeInTheDocument()
+    })
+
+    it('gives a visitor neither button', async () => {
+      renderProduct(productDetail({ name: 'Uigedail' }))
+      await screen.findByRole('heading', { level: 1, name: 'Uigedail' })
+
+      expect(editButton()).not.toBeInTheDocument()
+      expect(mergeButton()).not.toBeInTheDocument()
+    })
   })
 })

@@ -92,6 +92,12 @@ public static class DependencyInjection
             sp.GetRequiredService<AppDbContext>(),
             sp.GetRequiredService<ICurrentUser>()));
 
+        services.AddScoped<ProductAdminService>();
+        services.AddScoped<IProductAdminService>(sp => new ProductAdminValidationDecorator(
+            sp.GetRequiredService<ProductAdminService>(),
+            sp.GetRequiredService<AppDbContext>(),
+            sp.GetRequiredService<ICurrentUser>()));
+
         services.AddScoped<ProductRequestService>();
         services.AddScoped<IProductRequestService>(sp => new ProductRequestValidationDecorator(
             sp.GetRequiredService<ProductRequestService>(),

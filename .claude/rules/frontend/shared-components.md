@@ -74,6 +74,22 @@ paths:
     заглавна" (the order request with that photo first), and delete after an `AlertDialog`.
   - Photo errors show inside the dialog, since a toast would sit behind its overlay. Every change invalidates the page's
     query, which holds the photos.
+- `src/components/ProductEditDialog.tsx` — the admin's editor of a catalog product (#126), opened from the product page.
+  - The form loads `GET /api/products/{id}/edit` (query `['products', 'edit', id]`): every field, the distillery with
+    `DistillerySelect`, the category and the kind of year ("Без година", "Реколта", "Издание") as selects.
+  - `src/lib/productEdit.ts` turns the stored product into the form (`valuesOf`), checks it with the API's bounds before
+    sending (`editProblem`, so the message is in the page's language; the form is `noValidate`), and builds the request
+    (`payloadOf`: trimmed, a blank field null, a decimal comma read as a point).
+  - A save invalidates `['products']` (the page, the catalog and the search) and closes. A `409` with reason
+    `DuplicateProduct` says the product already exists and offers "Слей с другия продукт" (`product.mergeInstead`),
+    which opens the merge dialog instead.
+  - The image: upload one in place of the current one, or remove it; errors show inside the dialog.
+- `src/components/ProductMergeDialog.tsx` — the admin's merge of a duplicate into the product that stays (#126).
+  - The product that stays is picked with `ProductSelect`; the product itself is refused (`product.mergeSelf`).
+  - The pick runs the dry run as a query (`['productMerge', id, targetId]`, outside `['products']`, so the merge's
+    invalidation does not run it again) and lists what would move.
+  - "Слей" (`product.mergeConfirm`) merges, invalidates `['products']` but the duplicate's own queries (it answers 404
+    now), and opens the product that stays. Closing forgets the pick.
 - `src/components/ratings/` — the deal ratings (#128, `.claude/rules/domain/deal-ratings.md`):
   - `Stars` (read out as "4 of 5 stars") and `StarInput` (a radio group, one radio per star) in `Stars.tsx`;
   - `RatingSummaryBadge`: "★ 4,8 (12 оценки)", on the marketplace card, the product page's listings and the panel;

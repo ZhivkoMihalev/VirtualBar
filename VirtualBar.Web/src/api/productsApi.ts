@@ -5,8 +5,11 @@ import type {
   Product,
   ProductCard,
   ProductDetail,
+  ProductEdit,
+  ProductMergeResult,
   ProductSort,
   SpiritCategory,
+  UpdateProductPayload,
 } from '../types'
 
 export async function searchProducts(
@@ -67,3 +70,36 @@ export async function getProductReviews(
   const { data } = await client.get<PagedResult<BottleReview>>(`/products/${id}/reviews`, { params })
   return data
 }
+
+/** The product's own fields as stored, for the admin's edit form (#126). Admin only. */
+export const getProductForEdit = (id: string) =>
+  client.get<ProductEdit>(`/products/${id}/edit`).then(r => r.data)
+
+/**
+ * Replaces the product's fields (#126). Admin only. A 409 with reason `DuplicateProduct` means another product already
+ * has these fields: the two are one bottle, to be merged instead.
+ */
+export const updateProduct = (id: string, payload: UpdateProductPayload) =>
+  client.put<ProductEdit>(`/products/${id}`, payload).then(r => r.data)
+
+/** Uploads a JPEG, PNG or WebP (≤ 10 MB) as the product's image, in place of the one it had (#126). Admin only. */
+export function uploadProductImage(id: string, file: File): Promise<ProductEdit> {
+  const formData = new FormData()
+  formData.append('file', file)
+  return client
+    .post<ProductEdit>(`/products/${id}/image`, formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    })
+    .then(r => r.data)
+}
+
+/** Takes the image off the product; bottles that linked it keep showing it (#126). Admin only. */
+export const removeProductImage = (id: string) =>
+  client.delete<ProductEdit>(`/products/${id}/image`).then(r => r.data)
+
+/**
+ * Merges the product (a duplicate) into `targetProductId`, the one that stays (#126). A dry run only counts what would
+ * move. Admin only.
+ */
+export const mergeProduct = (id: string, targetProductId: string, dryRun: boolean) =>
+  client.post<ProductMergeResult>(`/products/${id}/merge`, { targetProductId, dryRun }).then(r => r.data)

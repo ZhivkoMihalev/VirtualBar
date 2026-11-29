@@ -26,10 +26,11 @@ Canonical catalog entry for a spirits product. Not user-owned.
 | `AbvPercent` | `double?` | |
 | `VolumeMl` | `int?` | |
 | `Barcode` | `string?` | The product's own EAN/UPC (seed or approved request); a barcode lookup tries it first |
-| `ImageUrl` | `string?` | Set by an admin (seed rows have none); the only image a bottle can link (#131) |
+| `ImageUrl` | `string?` | Set by an admin (seed rows have none): an upload, or the source bottle's picture at an approval (#126); the only image a bottle can link (#131) |
 | `Description` | `string?` | |
 | `CanonicalKey` | `string` | `ProductKey.For(distilleryName ?? brand, name, category, age, null, volumeMl)` — **filtered unique index** `WHERE [IsDeleted] = 0` |
 | `Origin` | `ProductOrigin` | `Seeded` / `Approved` (append-only enum) |
+| `EditedAt` | `DateTime?` | When an admin last edited its fields (#126); the seeder leaves an edited product alone |
 
 - **`Brand` is independent of `DistilleryId`, not an alternative to it.** Every seeded row carries one, and it may differ
   from the distillery (Caorunn @ Balmenach, Meikle Toir @ GlenAllachie, The One @ Lakes Distillery). It is nullable
@@ -68,11 +69,14 @@ Canonical catalog entry for a spirits product. Not user-owned.
   matching manifest resource in ordinal order, so adding a new category file needs no code change. Each row still
   carries its own `category` field.
 - It inserts only rows whose `CanonicalKey` is not yet present and never re-inserts existing rows (soft-deleted
-  included).
+  included, so a merged duplicate never comes back).
+  - A key an admin edit retired counts as present too (`ProductRetiredKeys`, #126): the original row of a corrected
+    product is never inserted again as a duplicate of it.
 - **The one update (#59, approved by the owner):** a seed row may carry `vintageYear` or `releaseYear`, and an existing
   live product with neither year gets that year and nothing else (`ProductSeeder.FillYearsAsync`). Rows seeded before the
   years existed would otherwise never get one. A product that already has a year, or is soft-deleted, is left as it is,
   so a later change of a year in a seed file does not reach an existing product.
+  - So is a product an admin edited (`EditedAt` set, #126): a year the admin removed never comes back.
 - `ProductSeedDataTests.EverySeedYear_IsAYearTheNameShows_AndOnlyOneKindIsSet` pins that a seeded year is one of the
   years in the name (1800 to next year), never both kinds.
 - Rows with unparseable categories are skipped, in-file duplicate keys collapse to the first, and distillery names
@@ -189,6 +193,8 @@ Canonical catalog entry for a spirits product. Not user-owned.
 - `GET /api/products/{id}/reviews?page=&pageSize=` — `[AllowAnonymous]`; the rest of the product's reviews, newest
   first → `PagedResult<BottleReviewDto>`; `pageSize` clamped 1–50 (default 10); `404` unknown/deleted product.
 
+- The admin's corrections (edit, image, merge) are under `/api/products` too: see Admin corrections below.
+
 All three are **computed on read** (no stored aggregates, no migration) and use `pageSize + 1` for `HasMore` instead of
 a count query. Reviews on the product page are mapped through the same `ReviewMapping.ToDto` as the bottle reviews, so
 the two cannot drift.
@@ -225,6 +231,73 @@ A barcode a collector gave a catalog product (#49): they saved a bottle with tha
 - `DELETE /api/product-barcodes/{id}` → `204`; `404` no live pair has the id.
 - Both `403` for a collector who is not an admin.
 
+## Admin corrections (#126)
+An admin edits a product, its image, and merges a duplicate into the product that stays (`ProductAdminService` behind
+`ProductAdminValidationDecorator`). The owner approved the design on 2026-11-29; the issue records it.
+
+### ProductRetiredKey
+A canonical key a product had before an edit changed it. `BaseEntity`; index `(ProductId, CanonicalKey)`.
+| Property | Type | Notes |
+|---|---|---|
+| `ProductId` | `Guid` | FK → Product (`Restrict`) |
+| `CanonicalKey` | `string` | `nvarchar(450)`, as `Product.CanonicalKey` |
+
+- Only the seeder reads it (see Seeding). It never links a bottle: the old fields may have been a real mistake, not
+  another spelling of the product.
+
+### Edit
+- `UpdateAsync` replaces every editable field (`UpdateProductRequest`): `Name`, `Brand`, `DistilleryId`, `Category`,
+  `Country`, `Region`, `Age`, `VintageYear`, `ReleaseYear`, `AbvPercent`, `VolumeMl`, `Barcode`, `Description`.
+  - The decorator trims every text and makes a blank one null. Bounds (`ProductEditLimits`): name required and ≤ 200,
+    brand ≤ 200, country and region ≤ 100, description ≤ 4,000; age 1–100, ABV 1–96, volume 20–6000; barcode 8–14
+    digits; the years through `ProductYears.Problem`; a defined `Category`; a live distillery (`400` otherwise).
+  - `CanonicalKey` is recomputed with the live distillery's name, else the brand. A changed key retires the old one
+    (once per product and key).
+  - Another live product with the new key → `409` with reason `ProductErrorReasons.DuplicateProduct`: the two are one
+    bottle, so the admin merges them instead. The decorator checks first; the service maps a lost race on the unique
+    index to the same answer.
+  - It sets `EditedAt`. Linked bottles keep their own fields; their price key follows the product's new key
+    (`.claude/rules/domain/pricing.md`).
+- `GetForEditAsync` gives the stored fields as `ProductEditDto`, with `Brand` as stored (no distillery fallback), so the
+  form never writes a brand nobody gave.
+- No plain delete: a wrong product is merged into the right one.
+- Name, distillery and the rest of a bottle's own fields are never changed to match an edited product.
+
+### Image
+- `SetImageAsync` saves the upload under `wwwroot/uploads/products/` (JPEG, PNG or WebP through `ImageUploadTypes`,
+  ≤ 10 MB, the extension from the checked content type) and makes it the product's `ImageUrl`.
+- `RemoveImageAsync` takes it off the product.
+- Neither removes the previous file: a bottle that linked the image shows the very same file.
+- An approval's explicit `ImageUrl` must be a file straight under `/uploads/bottles/` or `/uploads/products/`
+  (`UploadFolder.IsFileUrl`), else `400`; the admin page no longer offers the field (see ProductRequest → Design).
+
+### Merge
+`MergeAsync` merges the product in the route (the duplicate) into `MergeProductRequest.TargetProductId`.
+- **A dry run by default** (`DryRun = true`): it makes the same changes in memory, throws them away and returns the
+  counts (`ProductMergeDto`), so the preview and the merge cannot disagree.
+- Otherwise, in one save:
+  - the duplicate's live bottles move to the target (their own fields unchanged; reviews and prices follow them);
+  - its live barcode pairs move, unless the target knows the barcode in any form (a pair, removed or not, or its own
+    barcode): that pair is removed instead. Its own `Barcode` becomes the target's when the target has none, else a
+    pair recorded by the admin, unless already known;
+  - its live wishes move; a collector who already wishes for the target keeps one wish, the other is removed;
+  - approved requests with `ResolvedProductId` of the duplicate point to the target;
+  - the duplicate is soft-deleted with its key, so its page answers `404` and the seeder never inserts it again.
+- Silent: no notifications. A pair the admin removed from the duplicate stays with it.
+- Guards: the target is another live product (`400` otherwise); the duplicate is live (`404`).
+- Nothing redirects from a merged product: a bottle typed later with the duplicate's fields files a request, which the
+  admin links to the existing product (the owner's decision, 2026-11-29).
+
+### API endpoints (`/api/products`, `ProductAdminController`, `[Authorize]`, admin only)
+Every one answers `403` for a collector who is not an admin, then `404` for an unknown or deleted product.
+- `GET /api/products/{id}/edit` → `ProductEditDto`.
+- `PUT /api/products/{id}` (`UpdateProductRequest`) → the saved `ProductEditDto`; `400` a field out of bounds; `409`
+  `DuplicateProduct`.
+- `POST /api/products/{id}/image` (multipart `file`) → `ProductEditDto`; `400` no file, another type, over 10 MB.
+- `DELETE /api/products/{id}/image` → `ProductEditDto`.
+- `POST /api/products/{id}/merge` (`MergeProductRequest`) → `ProductMergeDto`; `400` the target is the same product,
+  or unknown or deleted.
+
 ## ProductRequest
 A user's request to add a missing product to the catalog.
 
@@ -258,6 +331,8 @@ A user's request to add a missing product to the catalog.
   - optional field overrides (`override ?? request value`) or `ExistingProductId` (link instead of create);
   - `UseSourceBottleImage` copies the source bottle's primary image URL (explicit `ImageUrl` override wins; ignored on
     the `ExistingProductId` path; missing bottle/images → null, never an error);
+  - an explicit `ImageUrl` must be an upload of this site (see Admin corrections → Image), else `400`; the admin page
+    sends none and says the image is uploaded on the product page (`productRequests.imageHint`);
   - creates the `Product` (`Origin = Approved`, key recomputed from effective values), marks the request, and links
     the source bottle if still unlinked;
   - then **retro-links** identical unlinked bottles (SQL pre-filter on `Category`/`Age`/`VolumeMl`, in-memory exact
@@ -285,7 +360,12 @@ A user's request to add a missing product to the catalog.
   (`.claude/rules/domain/bottles.md`, Image endpoints).
 - Approve and reject send `ProductRequestApproved` / `ProductRequestRejected` (`.claude/rules/domain/notifications.md`);
   approve evaluates the requester's badges (`FirstCatalogProduct`, `.claude/rules/domain/badges.md`).
-- `CanonicalKey` is the price key of every linked bottle (`.claude/rules/domain/pricing.md`, Price key rule).
+- `CanonicalKey` is the price key of every linked bottle (`.claude/rules/domain/pricing.md`, Price key rule), so an edit
+  that changes it, or a merge, moves those bottles to another snapshot.
+- A merge moves bottles (`Bottle.ProductId`, `.claude/rules/domain/bottles.md`) and wishes (`WishListItem.ProductId`,
+  `.claude/rules/domain/wish-list.md`) to the product that stays.
+- The edit and merge dialogs on `/product/:id`: `.claude/rules/frontend/routing.md`,
+  `.claude/rules/frontend/shared-components.md`.
 - The `/catalog` and `/product/:id` pages: `.claude/rules/frontend/routing.md`.
 - The home feed links a followed collector's review of a linked bottle to its product page
   (`.claude/rules/domain/news.md`).

@@ -54,11 +54,11 @@ codes, JWT validation and the startup guards. They are not a place for branch co
   framework 404/403 cannot pass for it. A new mutating action on a user-owned resource gets a test here. A success or a
   500 is a bug: file it (`bug-issues.md`), never adjust the test to it.
 - **Admin-only actions** (`Access/AdminTests.cs`): each one twice, 403 for a collector and success for an admin.
-- **Uploads** (`Uploads/UploadTests.cs`): one theory per case over the five upload endpoints. A PNG sent under an
+- **Uploads** (`Uploads/UploadTests.cs`): one theory per case over the six upload endpoints. A PNG sent under an
   `.html` file name is saved as `.png` in the temporary web root and served under `/uploads`, since the extension comes
   from the checked content type, never the file name. An SVG, or a file one byte over the endpoint's limit (10 MB for
-  bottle images, news covers and distillery photos, 5 MB for avatars and wishes), answers 400 and leaves no file
-  behind. A new upload endpoint joins the `Endpoint` enum.
+  bottle images, news covers, distillery photos and product images, 5 MB for avatars and wishes), answers 400 and
+  leaves no file behind. A new upload endpoint joins the `Endpoint` enum.
 - **Flows** (`Flows/`): a chain across users and services end to end over HTTP, one token per collector, like
   `VirtualBar.Tests/Integration` at service level. `MarketplaceFlowTests` lists a bottle, makes an offer, accepts it
   (the bottle is reserved and off sale) and has the buyer confirm receipt: the bottle moves to the buyer's bar, and both
@@ -93,7 +93,11 @@ codes, JWT validation and the startup guards. They are not a place for branch co
     website and the photos, the header first. A news post tagged with two distilleries lists on each one's page and in
     the feed, naming both; an unknown distillery answers 404 on the news filter and 400 on a new post.
   - The profile and photo endpoints, each twice, are in `Access/AdminTests.cs`.
-- `Uploads/`: the five multipart upload endpoints: saved + served, wrong type and oversized refused
+  - `ProductEditTests` (#126): an edit that gives a product another live product's fields answers 409 with
+    `{ error, reason: "DuplicateProduct" }`, and a merge request without `dryRun` only counts and moves nothing. Each
+    admin endpoint (edit form, edit, image, image removal, merge), twice, is in `Access/AdminTests.cs`; the merge there
+    moves a collector's bottle and its barcode to the product that stays.
+- `Uploads/`: the six multipart upload endpoints: saved + served, wrong type and oversized refused
 - `Flows/`: cross-user flows end to end (offer → accept → confirm receipt or cancel → notifications + badges; deal
   ratings)
 - `Startup/`: configuration Program.cs refuses to start with

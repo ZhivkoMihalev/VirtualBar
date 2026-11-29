@@ -135,7 +135,9 @@ describe('OffersPage — rating a deal (#128)', () => {
     await userEvent.click(screen.getByRole('button', { name: bg.ratings.rate }))
 
     const dialog = await screen.findByRole('dialog', { name: i18n.t('ratings.rateTitle', { name: 'Buyer' }) })
-    expect(within(dialog).getByText(i18n.t('ratings.rateExplanation', { name: 'Buyer' }))).toBeInTheDocument()
+    expect(
+      within(dialog).getByText(i18n.t('ratings.rateExplanation', { name: 'Buyer', date: formatted(OPEN) })),
+    ).toBeInTheDocument()
     const save = within(dialog).getByRole('button', { name: bg.ratings.save })
     expect(save).toBeDisabled()
     await userEvent.click(within(dialog).getByRole('radio', { name: i18n.t('ratings.star', { count: 4 }) }))
@@ -202,7 +204,7 @@ describe('OffersPage — rating a deal (#128)', () => {
     expect(screen.queryByRole('button', { name: bg.ratings.edit })).not.toBeInTheDocument()
   })
 
-  it('offers no rating once the fourteen days have passed, nor for an offer that never became a deal', async () => {
+  it('offers no rating once the rating window has closed, nor for an offer that never became a deal', async () => {
     vi.mocked(getReceivedOffers).mockResolvedValue([
       offer({ status: 'Accepted', ratingClosesAt: CLOSED, bottleName: 'Old deal' }),
       offer({ status: 'Declined', bottleName: 'Declined offer' }),

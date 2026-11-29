@@ -837,7 +837,7 @@
     "rate": "Rate",
     "rateTitle": "Rate {{name}}",
     "rateHint": "You can rate {{name}} until {{date}}.",
-    "rateExplanation": "Your rating stays hidden until {{name}} rates you too or 14 days pass. Until then you can change it.",
+    "rateExplanation": "Your rating stays hidden until {{name}} rates you too, or until {{date}}. Until then you can change it.",
     "starsLabel": "Stars",
     "star_one": "{{count}} star",
     "star_other": "{{count}} stars",

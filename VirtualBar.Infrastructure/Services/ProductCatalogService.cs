@@ -1,15 +1,20 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using VirtualBar.Application.Common;
 using VirtualBar.Application.DTOs.Products;
 using VirtualBar.Application.DTOs.Reviews;
 using VirtualBar.Application.Interfaces;
+using VirtualBar.Application.Options;
 using VirtualBar.Domain.Entities;
 using VirtualBar.Domain.Enums;
 using VirtualBar.Infrastructure.Persistence;
 
 namespace VirtualBar.Infrastructure.Services;
 
-public sealed class ProductCatalogService(AppDbContext db, ICurrentUser currentUser) : IProductCatalogService
+public sealed class ProductCatalogService(
+    AppDbContext db,
+    ICurrentUser currentUser,
+    IOptions<DealRatingOptions> dealRatingOptions) : IProductCatalogService
 {
     public async Task<Result<List<ProductDto>>> SearchAsync(string search, SpiritCategory? category, int limit, CancellationToken cancellationToken)
     {
@@ -219,7 +224,7 @@ public sealed class ProductCatalogService(AppDbContext db, ICurrentUser currentU
             .ToListAsync(cancellationToken);
 
         var ratings = await DealRatingQueries.SummariesAsync(
-            db, listings.Select(l => l.SellerId).Distinct().ToList(), cancellationToken);
+            db, listings.Select(l => l.SellerId).Distinct().ToList(), dealRatingOptions.Value.RatingWindow, cancellationToken);
 
         foreach (var listing in listings)
             listing.SellerRating = ratings.GetValueOrDefault(listing.SellerId);

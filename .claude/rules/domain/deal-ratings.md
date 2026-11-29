@@ -30,10 +30,20 @@ One side's rating of the other. `BaseEntity` (soft delete).
 - **A deal that ended:** the buyer confirmed receipt (`Accepted`, `CompletedAt`) or one side cancelled it (`Cancelled`,
   `CancelledAt`), whoever cancelled (`.claude/rules/domain/offers.md`). A pending, declined, withdrawn or
   awaiting-receipt offer cannot be rated.
-- **Within 14 days** of that end (`DealRatingLimits.RatingWindow`). `DealRatingLimits.RatingClosesAt` gives the moment
-  the window closes, or null for an offer that has not ended and for one accepted before #130, which has no
-  `CompletedAt`.
+- **Within the rating window** after that end: `DealRatings:RatingWindowDays` days, 14 by default (see Settings).
+  `DealRatingLimits.RatingClosesAt` gives the moment the window closes, or null for an offer that has not ended and for
+  one accepted before #130, which has no `CompletedAt`.
 - A deal that waits for receipt and that nobody confirms or cancels stays unrated: nothing ends a deal by itself.
+
+## Settings
+- `DealRatings` — `RatingWindowDays`: how many days after a deal ends each side may rate it, and when a one-sided
+  rating shows at the latest (14 by default, the owner's decision in #128).
+  - Bound to `DealRatingOptions` (`IOptions`) and read by the service, the decorator, the offers lists and the
+    listings' summaries.
+  - `Program.cs` refuses to start with a value outside 1–90 days, or one that is not a number
+    (`StartupGuardTests`).
+  - A change reaches the deals that ended before it too: with a shorter window, an older deal's window closes at once
+    and its one-sided ratings show.
 
 ## Shown or hidden
 - **A rating is hidden** until the other side has rated the deal too, or its window has closed. Then both show. So
@@ -48,8 +58,8 @@ One side's rating of the other. `BaseEntity` (soft delete).
 ## API endpoints
 All `[Authorize]`: a visitor gets `401`, so the frontend never asks for ratings without a session.
 - `POST /api/offers/{id}/rating` (`RateDealRequest`: `Stars`, `Comment`) → the `DealRatingDto` as its rater sees it.
-  - `400` stars outside 1–5, a comment over 500 characters once trimmed, a deal that has not ended, or its 14 days
-    have passed; `403` neither buyer nor seller; `404` unknown or deleted offer; `409` already rated.
+  - `400` stars outside 1–5, a comment over 500 characters once trimmed, a deal that has not ended, or its rating
+    window has closed; `403` neither buyer nor seller; `404` unknown or deleted offer; `409` already rated.
 - `PUT /api/offers/{id}/rating` → the changed rating. `400` and `403` as above; `404` unknown offer, or the caller has
   not rated it; `409` the rating already shows.
 - `GET /api/users/{userId}/ratings?page=&pageSize=` → `UserRatingsDto`: over the shown ratings only, `Average` (one
@@ -69,8 +79,9 @@ All `[Authorize]`: a visitor gets `401`, so the frontend never asks for ratings 
   (`ResourceId` = the offer) but never the stars, since the rating may still be hidden from them.
 
 ## Frontend
-- **"ОФЕРТИ"** (`OffersPage`): a deal that ended shows "Оцени" while its 14 days last (`ratings.rateHint` names the last
-  day). `RateDealDialog` takes 1–5 stars and a comment of up to 500 characters, and says the rating stays hidden first.
+- **"ОФЕРТИ"** (`OffersPage`): a deal that ended shows "Оцени" while its window lasts (`ratings.rateHint` names the last
+  day). `RateDealDialog` takes 1–5 stars and a comment of up to 500 characters, and says first that the rating stays
+  hidden until that day (`ratings.rateExplanation`), never a number of days, which is a setting.
   - Once rated, the deal shows the stars given, "hidden until … rates you too or until <date>" (`ratings.hiddenUntil`)
     and "Промени оценката" while hidden, or that it shows and is final (`ratings.shown`).
   - A refusal shows `ratings.errorSave` and reloads the offers, since the deal may have moved on.

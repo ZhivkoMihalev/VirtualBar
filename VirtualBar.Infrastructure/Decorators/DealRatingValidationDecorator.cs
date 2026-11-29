@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using VirtualBar.Application.Common;
 using VirtualBar.Application.DTOs.Ratings;
 using VirtualBar.Application.Interfaces;
+using VirtualBar.Application.Options;
 using VirtualBar.Domain.Entities;
 using VirtualBar.Infrastructure.Persistence;
 using VirtualBar.Infrastructure.Services;
@@ -15,7 +17,8 @@ namespace VirtualBar.Infrastructure.Decorators;
 public sealed class DealRatingValidationDecorator(
     DealRatingService inner,
     AppDbContext db,
-    ICurrentUser currentUser) : IDealRatingService
+    ICurrentUser currentUser,
+    IOptions<DealRatingOptions> options) : IDealRatingService
 {
     public async Task<Result<DealRatingDto>> RateAsync(Guid offerId, RateDealRequest request, CancellationToken cancellationToken)
     {
@@ -32,7 +35,8 @@ public sealed class DealRatingValidationDecorator(
         if (!IsParty(offer))
             return Result<DealRatingDto>.Forbidden("Forbidden.");
 
-        var closesAt = DealRatingLimits.RatingClosesAt(offer.Status, offer.CompletedAt, offer.CancelledAt);
+        var closesAt = DealRatingLimits.RatingClosesAt(
+            offer.Status, offer.CompletedAt, offer.CancelledAt, options.Value.RatingWindow);
         if (closesAt is null)
             return Result<DealRatingDto>.Fail("Only a completed or cancelled deal can be rated.");
 
@@ -73,7 +77,8 @@ public sealed class DealRatingValidationDecorator(
         var otherSideRated = await db.DealRatings
             .AnyAsync(r => r.OfferId == offerId && r.RaterId != currentUser.UserId && !r.IsDeleted, cancellationToken);
 
-        var closesAt = DealRatingLimits.RatingClosesAt(offer.Status, offer.CompletedAt, offer.CancelledAt);
+        var closesAt = DealRatingLimits.RatingClosesAt(
+            offer.Status, offer.CompletedAt, offer.CancelledAt, options.Value.RatingWindow);
 
         if (otherSideRated || closesAt is null || DateTime.UtcNow >= closesAt.Value)
             return Result<DealRatingDto>.Conflict("A rating that already shows cannot be changed.");

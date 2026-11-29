@@ -1,10 +1,12 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using Moq;
 using VirtualBar.Application.Common;
 using VirtualBar.Application.DTOs.Bottles;
 using VirtualBar.Application.DTOs.ProductRequests;
 using VirtualBar.Application.Interfaces;
+using VirtualBar.Application.Options;
 using VirtualBar.Domain.Entities;
 using VirtualBar.Domain.Enums;
 using VirtualBar.Infrastructure.Decorators;
@@ -47,7 +49,8 @@ public sealed class BottleServiceTests
             notificationService ?? Mock.Of<INotificationService>(),
             badgeService ?? Mock.Of<IBadgeService>(),
             productRequestService ?? Mock.Of<IProductRequestService>(),
-            logger ?? Mock.Of<ILogger<BottleService>>());
+            logger ?? Mock.Of<ILogger<BottleService>>(),
+            Options.Create(new DealRatingOptions()));
         return new BottleValidationDecorator(inner, db, currentUser);
     }
 

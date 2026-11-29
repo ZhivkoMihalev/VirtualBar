@@ -34,7 +34,7 @@ export const confirmReceipt = (id: string) =>
 export const cancelDeal = (id: string) =>
   client.patch<Offer>(`/offers/${id}/cancel`).then(r => r.data)
 
-/** Rates the other side of a deal that ended, within 14 days (#128). */
+/** Rates the other side of a deal that ended, within its rating window (#128). */
 export const rateDeal = (id: string, data: RateDealPayload) =>
   client.post<DealRating>(`/offers/${id}/rating`, data).then(r => r.data)
 

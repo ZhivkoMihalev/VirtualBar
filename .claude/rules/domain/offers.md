@@ -80,7 +80,7 @@ either side may cancel while the deal waits, and nothing completes a deal by its
 - `PATCH /api/offers/{id}/cancel` — the buyer or the seller (`403` otherwise); `409` not awaiting receipt
 - `POST /api/offers/{id}/rating` and `PUT /api/offers/{id}/rating` — the buyer or the seller rates the other side of a
   deal that ended, or changes a hidden rating (#128); see `.claude/rules/domain/deal-ratings.md`.
-- The received and sent lists carry, for each offer, `RatingClosesAt` (14 days after the deal ended, null otherwise)
+- The received and sent lists carry, for each offer, `RatingClosesAt` (the rating window after the deal ended, null otherwise)
   and `MyRating`, the caller's own rating of the deal (#128).
 
 ## Frontend
@@ -98,5 +98,5 @@ either side may cancel while the deal waits, and nothing completes a deal by its
 - The reservation and the moved bottle: `ReservedQuantity` and `AcquiredFromOfferId` (`.claude/rules/domain/bottles.md`).
 - Completed deals feed the internal price estimate (`.claude/rules/domain/pricing.md`).
 - `CreateAsync` accepts only the supported currencies (`.claude/rules/domain/currencies.md`).
-- A deal that ended, completed or cancelled, can be rated by both sides for 14 days
+- A deal that ended, completed or cancelled, can be rated by both sides within the rating window, 14 days by default
   (`.claude/rules/domain/deal-ratings.md`).

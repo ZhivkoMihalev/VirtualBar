@@ -690,7 +690,7 @@ export interface Offer {
   completedAt: string | null
   cancelledAt: string | null
   createdAt: string
-  /** When the rating window of a deal that ended closes (#128): 14 days after receipt or cancellation; null otherwise. */
+  /** When the rating window of a deal that ended closes (#128), after receipt or cancellation; null otherwise. */
   ratingClosesAt: string | null
   /** The current collector's own rating of the deal; null when they have not rated it. */
   myRating: DealRating | null
@@ -700,8 +700,8 @@ export interface Offer {
 export type DealRole = 'Seller' | 'Buyer'
 
 /**
- * One side's rating of the other after a deal (#128). `isShown`: the other side has rated too, or the 14 days have
- * passed; until then only its rater sees it, and only until then can they change it.
+ * One side's rating of the other after a deal (#128). `isShown`: the other side has rated too, or the rating window has
+ * closed; until then only its rater sees it, and only until then can they change it.
  */
 export interface DealRating {
   id: string

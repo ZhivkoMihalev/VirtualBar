@@ -1,7 +1,9 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using VirtualBar.Application.Common;
 using VirtualBar.Application.DTOs.Ratings;
 using VirtualBar.Application.Interfaces;
+using VirtualBar.Application.Options;
 using VirtualBar.Domain.Entities;
 using VirtualBar.Domain.Enums;
 using VirtualBar.Infrastructure.Persistence;
@@ -15,7 +17,8 @@ namespace VirtualBar.Infrastructure.Services;
 public sealed class DealRatingService(
     AppDbContext db,
     ICurrentUser currentUser,
-    INotificationService notificationService) : IDealRatingService
+    INotificationService notificationService,
+    IOptions<DealRatingOptions> options) : IDealRatingService
 {
     public const string AlreadyRatedMessage = "You have already rated this deal.";
 
@@ -75,7 +78,7 @@ public sealed class DealRatingService(
     {
         var shown = DealRatingQueries.Rows(db)
             .Where(r => r.RatedUserId == userId)
-            .Where(DealRatingQueries.IsShown(DateTime.UtcNow));
+            .Where(DealRatingQueries.IsShown(DateTime.UtcNow, options.Value.RatingWindow));
 
         var counted = await shown
             .Select(r => new { r.RatedAs, r.Stars })
@@ -102,7 +105,8 @@ public sealed class DealRatingService(
     /// <summary>The current collector's rating of the deal, as they see it.</summary>
     private async Task<DealRatingDto> OwnRatingAsync(Guid offerId, CancellationToken cancellationToken)
     {
-        var ratings = await DealRatingQueries.OwnRatingsAsync(db, currentUser.UserId, [offerId], cancellationToken);
+        var ratings = await DealRatingQueries.OwnRatingsAsync(
+            db, currentUser.UserId, [offerId], options.Value.RatingWindow, cancellationToken);
         return ratings[offerId];
     }
 

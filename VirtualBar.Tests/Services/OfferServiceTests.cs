@@ -3,10 +3,12 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Moq;
 using VirtualBar.Application.Common;
 using VirtualBar.Application.DTOs.Offers;
 using VirtualBar.Application.Interfaces;
+using VirtualBar.Application.Options;
 using VirtualBar.Domain.Entities;
 using VirtualBar.Domain.Enums;
 using VirtualBar.Infrastructure.Decorators;
@@ -53,14 +55,16 @@ public sealed class OfferServiceTests
         INotificationService? notificationService = null,
         IBadgeService? badgeService = null,
         IWebHostEnvironment? env = null,
-        ILogger<OfferService>? logger = null) =>
+        ILogger<OfferService>? logger = null,
+        int ratingWindowDays = DealRatingOptions.DefaultRatingWindowDays) =>
         new(
             db,
             CreateCurrentUser(currentUserId),
             notificationService ?? Mock.Of<INotificationService>(),
             badgeService ?? Mock.Of<IBadgeService>(),
             env ?? Mock.Of<IWebHostEnvironment>(),
-            logger ?? NullLogger<OfferService>.Instance);
+            logger ?? NullLogger<OfferService>.Instance,
+            Options.Create(new DealRatingOptions { RatingWindowDays = ratingWindowDays }));
 
     private static IOfferService CreateOfferService(
         AppDbContext db,
@@ -665,6 +669,23 @@ public sealed class OfferServiceTests
         Assert.Equal(3, own.Stars);
         Assert.Equal(DealRole.Buyer, own.RatedAs);
         Assert.True(own.IsShown);
+    }
+
+    /// <summary>The window is a setting (`DealRatings:RatingWindowDays`), and the lists use the one configured.</summary>
+    [Fact]
+    public async Task GetSentAsync_WhenTheWindowIsConfigured_ClosesRatingAfterThatManyDays()
+    {
+        var db = CreateDbContext();
+        var seller = SeedUser(db, "Seller");
+        var buyer = SeedUser(db, "Buyer");
+        var completedAt = DateTime.UtcNow.AddDays(-2);
+        SeedEndedOffer(db, buyer.Id, seller.Id, OfferStatus.Accepted, completedAt);
+        var inner = CreateInnerOfferService(db, buyer.Id, ratingWindowDays: 7);
+        var service = new OfferValidationDecorator(inner, db, CreateCurrentUser(buyer.Id));
+
+        var result = await service.GetSentAsync(CancellationToken.None);
+
+        Assert.Equal(completedAt.AddDays(7), Assert.Single(result.Data!).RatingClosesAt);
     }
 
     [Fact]

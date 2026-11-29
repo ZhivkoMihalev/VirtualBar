@@ -9,6 +9,7 @@ using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
 using Serilog;
 using VirtualBar.Api.Middleware;
+using VirtualBar.Application.Options;
 using VirtualBar.Domain.Entities;
 using VirtualBar.Infrastructure;
 using VirtualBar.Infrastructure.Persistence;
@@ -55,6 +56,15 @@ if (Encoding.UTF8.GetByteCount(jwtKey) < 32 || jwtKey.Contains("CHANGE_THIS", St
 if (!builder.Environment.IsDevelopment() && !string.IsNullOrWhiteSpace(builder.Configuration["Email:PickupDirectory"]))
     throw new InvalidOperationException(
         "Email:PickupDirectory is for development only. Remove it to send emails over SMTP.");
+
+// A deal rating shows at the latest when its window closes (#128): 0 days would show every rating at once, and a
+// window of years would keep them hidden, so a mistyped value stops the app instead.
+var ratingWindowDays = builder.Configuration.GetValue<int?>($"{DealRatingOptions.SectionName}:RatingWindowDays")
+    ?? DealRatingOptions.DefaultRatingWindowDays;
+
+if (ratingWindowDays is < DealRatingOptions.MinRatingWindowDays or > DealRatingOptions.MaxRatingWindowDays)
+    throw new InvalidOperationException(
+        $"{DealRatingOptions.SectionName}:RatingWindowDays must be between {DealRatingOptions.MinRatingWindowDays} and {DealRatingOptions.MaxRatingWindowDays} days.");
 
 builder.Services.AddAuthentication(options =>
 {

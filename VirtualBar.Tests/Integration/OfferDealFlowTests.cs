@@ -3,9 +3,11 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Moq;
 using VirtualBar.Application.DTOs.Offers;
 using VirtualBar.Application.Interfaces;
+using VirtualBar.Application.Options;
 using VirtualBar.Domain.Entities;
 using VirtualBar.Domain.Enums;
 using VirtualBar.Infrastructure.Decorators;
@@ -56,7 +58,13 @@ public sealed class OfferDealFlowTests
 
         var offers = new OfferValidationDecorator(
             new OfferService(
-                db, currentUser, notifications, badges, Mock.Of<IWebHostEnvironment>(), NullLogger<OfferService>.Instance),
+                db,
+                currentUser,
+                notifications,
+                badges,
+                Mock.Of<IWebHostEnvironment>(),
+                NullLogger<OfferService>.Instance,
+                Options.Create(new DealRatingOptions())),
             db,
             currentUser);
 

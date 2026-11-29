@@ -1,9 +1,11 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Moq;
 using VirtualBar.Application.Common;
 using VirtualBar.Application.DTOs.Ratings;
 using VirtualBar.Application.Interfaces;
+using VirtualBar.Application.Options;
 using VirtualBar.Domain.Entities;
 using VirtualBar.Domain.Enums;
 using VirtualBar.Infrastructure.Decorators;
@@ -45,12 +47,17 @@ public sealed class DealRatingServiceTests
         return mock.Object;
     }
 
-    private static DealRatingService CreateInnerService(AppDbContext db, Guid currentUserId, INotificationService? notificationService = null) =>
-        new(db, CreateCurrentUser(currentUserId), notificationService ?? Mock.Of<INotificationService>());
+    private static IOptions<DealRatingOptions> Window(int days = DealRatingOptions.DefaultRatingWindowDays) =>
+        Options.Create(new DealRatingOptions { RatingWindowDays = days });
 
-    private static IDealRatingService CreateService(AppDbContext db, Guid currentUserId, INotificationService? notificationService = null) =>
+    private static DealRatingService CreateInnerService(
+        AppDbContext db, Guid currentUserId, INotificationService? notificationService = null, int windowDays = DealRatingOptions.DefaultRatingWindowDays) =>
+        new(db, CreateCurrentUser(currentUserId), notificationService ?? Mock.Of<INotificationService>(), Window(windowDays));
+
+    private static IDealRatingService CreateService(
+        AppDbContext db, Guid currentUserId, INotificationService? notificationService = null, int windowDays = DealRatingOptions.DefaultRatingWindowDays) =>
         new DealRatingValidationDecorator(
-            CreateInnerService(db, currentUserId, notificationService), db, CreateCurrentUser(currentUserId));
+            CreateInnerService(db, currentUserId, notificationService, windowDays), db, CreateCurrentUser(currentUserId), Window(windowDays));
 
     private static AppUser SeedUser(AppDbContext db, string displayName, string? avatarUrl = null)
     {
@@ -755,6 +762,65 @@ public sealed class DealRatingServiceTests
 
     #endregion
 
+    #region The configured window (DealRatings:RatingWindowDays)
+
+    [Fact]
+    public async Task RateAsync_WhenTheConfiguredWindowIsShorter_ClosesRatingSooner()
+    {
+        var db = CreateDbContext();
+        var deal = SeedDeal(db, endedDaysAgo: 8);
+        var service = CreateService(db, deal.Buyer.Id, windowDays: 7);
+
+        var result = await service.RateAsync(deal.Offer.Id, Rate(), CancellationToken.None);
+
+        Assert.Equal(ErrorCode.Validation, result.ErrorCode);
+        Assert.Equal("The time to rate this deal has passed.", result.Error);
+    }
+
+    [Fact]
+    public async Task RateAsync_WhenTheConfiguredWindowIsLonger_StillTakesTheRating()
+    {
+        var db = CreateDbContext();
+        var deal = SeedDeal(db, endedDaysAgo: 20);
+        var service = CreateService(db, deal.Buyer.Id, windowDays: 30);
+
+        var result = await service.RateAsync(deal.Offer.Id, Rate(), CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.False(result.Data!.IsShown);
+    }
+
+    [Fact]
+    public async Task GetUserRatingsAsync_WhenTheConfiguredWindowIsLonger_KeepsAOneSidedRatingHidden()
+    {
+        var db = CreateDbContext();
+        var collector = SeedUser(db, "Collector");
+        var deal = SeedDeal(db, endedDaysAgo: 20, seller: collector);
+        SeedRating(db, deal.Offer, deal.Buyer.Id);
+
+        var withDefault = await CreateService(db, Guid.NewGuid()).GetUserRatingsAsync(collector.Id, 1, 10, CancellationToken.None);
+        var withLonger = await CreateService(db, Guid.NewGuid(), windowDays: 30).GetUserRatingsAsync(collector.Id, 1, 10, CancellationToken.None);
+
+        Assert.Equal(1, withDefault.Data!.Count);
+        Assert.Equal(0, withLonger.Data!.Count);
+    }
+
+    [Fact]
+    public async Task UpdateRatingAsync_WhenTheConfiguredWindowIsLonger_StillChangesAOneSidedRating()
+    {
+        var db = CreateDbContext();
+        var deal = SeedDeal(db, endedDaysAgo: 20);
+        SeedRating(db, deal.Offer, deal.Buyer.Id, stars: 2);
+        var service = CreateService(db, deal.Buyer.Id, windowDays: 30);
+
+        var result = await service.UpdateRatingAsync(deal.Offer.Id, Rate(4), CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.Equal(4, result.Data!.Stars);
+    }
+
+    #endregion
+
     #region DealRatingQueries
 
     [Fact]
@@ -774,7 +840,7 @@ public sealed class DealRatingServiceTests
         SeedRating(db, open.Offer, open.Buyer.Id, stars: 1);
 
         var summaries = await DealRatingQueries.SummariesAsync(
-            db, [rated.Id, hiddenOnly.Id, unrated.Id], CancellationToken.None);
+            db, [rated.Id, hiddenOnly.Id, unrated.Id], TimeSpan.FromDays(14), CancellationToken.None);
 
         Assert.Equal(4.3, summaries[rated.Id].Average);
         Assert.Equal(3, summaries[rated.Id].Count);

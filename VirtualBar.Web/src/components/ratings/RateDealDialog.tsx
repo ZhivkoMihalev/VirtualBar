@@ -22,16 +22,20 @@ const MAX_COMMENT_LENGTH = 500
 
 /**
  * Rates the other side of a deal that ended, or changes one's own rating while it is hidden (#128). The rating stays
- * hidden until the other side rates too or 14 days pass, which the dialog says before anything is sent.
+ * hidden until the other side rates too or the deal's rating window closes on `closesOn`, which the dialog says before
+ * anything is sent.
  */
 export default function RateDealDialog({
   offer,
   counterpartyName,
+  closesOn,
   open,
   onOpenChange,
 }: {
   offer: Offer
   counterpartyName: string
+  /** The last day of the rating window, formatted for the page. */
+  closesOn: string
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
@@ -42,7 +46,7 @@ export default function RateDealDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>{t('ratings.rateTitle', { name: counterpartyName })}</DialogTitle>
-          <DialogDescription>{t('ratings.rateExplanation', { name: counterpartyName })}</DialogDescription>
+          <DialogDescription>{t('ratings.rateExplanation', { name: counterpartyName, date: closesOn })}</DialogDescription>
         </DialogHeader>
         {/* Mounted only while open, so every opening starts from the rating as it is saved. */}
         {open && <RateDealForm offer={offer} onDone={() => onOpenChange(false)} />}
@@ -58,7 +62,7 @@ function RateDealForm({ offer, onDone }: { offer: Offer; onDone: () => void }) {
   const [stars, setStars] = useState(rating?.stars ?? 0)
   const [comment, setComment] = useState(rating?.comment ?? '')
 
-  // A refusal means the deal moved on (the other side rated, the 14 days passed), so the page reloads what is true now.
+  // A refusal means the deal moved on (the other side rated, the window closed), so the page reloads what is true now.
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ['offers'] })
     queryClient.invalidateQueries({ queryKey: ['ratings'] })

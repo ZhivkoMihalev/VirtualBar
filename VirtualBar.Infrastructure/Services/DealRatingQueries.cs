@@ -65,22 +65,22 @@ public static class DealRatingQueries
             });
 
     /// <summary>
-    /// Whether a rating shows at <paramref name="now"/>. An expression, so the database filters by it, and the same
-    /// rule decides in memory once compiled.
+    /// Whether a rating shows at <paramref name="now"/>, with the deals' rating <paramref name="window"/>. An expression,
+    /// so the database filters by it, and the same rule decides in memory once compiled.
     /// </summary>
-    public static Expression<Func<Row, bool>> IsShown(DateTime now)
+    public static Expression<Func<Row, bool>> IsShown(DateTime now, TimeSpan window)
     {
-        var closedFrom = now - DealRatingLimits.RatingWindow;
+        var closedFrom = now - window;
         return r => r.OtherSideRated || r.DealEndedAt <= closedFrom;
     }
 
     /// <summary>The shown ratings' summary of each collector who has any; a collector with none is left out.</summary>
     public static async Task<Dictionary<Guid, RatingSummaryDto>> SummariesAsync(
-        AppDbContext db, List<Guid> userIds, CancellationToken cancellationToken)
+        AppDbContext db, List<Guid> userIds, TimeSpan window, CancellationToken cancellationToken)
     {
         var stars = await Rows(db)
             .Where(r => userIds.Contains(r.RatedUserId))
-            .Where(IsShown(DateTime.UtcNow))
+            .Where(IsShown(DateTime.UtcNow, window))
             .Select(r => new { r.RatedUserId, r.Stars })
             .ToListAsync(cancellationToken);
 
@@ -93,13 +93,13 @@ public static class DealRatingQueries
 
     /// <summary>The ratings <paramref name="raterId"/> gave the deals of <paramref name="offerIds"/>, by offer.</summary>
     public static async Task<Dictionary<Guid, DealRatingDto>> OwnRatingsAsync(
-        AppDbContext db, Guid raterId, List<Guid> offerIds, CancellationToken cancellationToken)
+        AppDbContext db, Guid raterId, List<Guid> offerIds, TimeSpan window, CancellationToken cancellationToken)
     {
         var rows = await Rows(db)
             .Where(r => r.RaterId == raterId && offerIds.Contains(r.OfferId))
             .ToListAsync(cancellationToken);
 
-        var isShown = IsShown(DateTime.UtcNow).Compile();
+        var isShown = IsShown(DateTime.UtcNow, window).Compile();
 
         return rows.ToDictionary(r => r.OfferId, r => ToDto(r, isShown(r)));
     }

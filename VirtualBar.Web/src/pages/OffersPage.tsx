@@ -86,7 +86,7 @@ function ratingOpen(offer: Offer): boolean {
 }
 
 /**
- * The rating of a deal that ended, completed or cancelled (#128): "Оцени" while the 14 days last, then the stars given,
+ * The rating of a deal that ended, completed or cancelled (#128): "Оцени" while its window lasts, then the stars given,
  * hidden until the other side rates too, and a way to change them until then.
  */
 function DealRatingSection({ offer, counterpartyName }: { offer: Offer; counterpartyName: string }) {
@@ -128,7 +128,13 @@ function DealRatingSection({ offer, counterpartyName }: { offer: Offer; counterp
           </Button>
         </>
       )}
-      <RateDealDialog offer={offer} counterpartyName={counterpartyName} open={open} onOpenChange={setOpen} />
+      <RateDealDialog
+        offer={offer}
+        counterpartyName={counterpartyName}
+        closesOn={closesOn}
+        open={open}
+        onOpenChange={setOpen}
+      />
     </div>
   )
 }

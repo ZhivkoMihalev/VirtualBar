@@ -1,8 +1,10 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Moq;
 using VirtualBar.Application.Common;
 using VirtualBar.Application.DTOs.Products;
 using VirtualBar.Application.Interfaces;
+using VirtualBar.Application.Options;
 using VirtualBar.Domain.Entities;
 using VirtualBar.Domain.Enums;
 using VirtualBar.Infrastructure.Decorators;
@@ -29,7 +31,8 @@ public sealed class ProductCatalogServiceTests
         var currentUser = new Mock<ICurrentUser>();
         currentUser.Setup(u => u.IsAuthenticated).Returns(isAuthenticated);
         currentUser.Setup(u => u.UserId).Returns(isAuthenticated ? Guid.NewGuid() : Guid.Empty);
-        return new ProductCatalogValidationDecorator(new ProductCatalogService(db, currentUser.Object), db);
+        return new ProductCatalogValidationDecorator(
+            new ProductCatalogService(db, currentUser.Object, Options.Create(new DealRatingOptions())), db);
     }
 
     private static Distillery SeedDistillery(AppDbContext db, string name = "Macallan", bool isDeleted = false)

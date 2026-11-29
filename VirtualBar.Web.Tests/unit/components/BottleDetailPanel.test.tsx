@@ -19,6 +19,7 @@ vi.mock('@/api/offersApi')
 vi.mock('@/api/pricesApi')
 vi.mock('@/api/reviewsApi')
 vi.mock('@zxing/browser', async () => (await import('../fakeCamera')).zxingBrowserMock())
+vi.mock('@zxing/library', async () => (await import('../fakeCamera')).zxingLibraryMock())
 
 /** Opens the panel on another collector's bottle, as a public bar does. */
 function renderPanel(shown: Bottle, currentUserId = '') {

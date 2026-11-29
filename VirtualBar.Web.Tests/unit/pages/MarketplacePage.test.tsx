@@ -11,7 +11,7 @@ import MarketplacePage from '@/pages/MarketplacePage'
 import type { PublicWishListItem } from '@/types'
 import { productCard } from '../fixtures/products'
 import { publicWishListItem, wishListItem } from '../fixtures/wishList'
-import { renderWithProviders, signIn } from '../testUtils'
+import { fill, renderWithProviders, signIn } from '../testUtils'
 
 vi.mock('@/api/bottlesApi')
 vi.mock('@/api/distilleriesApi')
@@ -130,7 +130,7 @@ describe('MarketplacePage — wish list by product (#51)', () => {
 
     async function pickProduct(dialog: HTMLElement) {
       await userEvent.click(within(dialog).getByRole('combobox', { name: bg.products.searchLabel }))
-      await userEvent.type(await screen.findByPlaceholderText(bg.products.searchPlaceholder), 'Laga')
+      await fill(await screen.findByPlaceholderText(bg.products.searchPlaceholder), 'Laga')
       await userEvent.click(await screen.findByRole('option', { name: /Lagavulin 16/ }))
     }
 

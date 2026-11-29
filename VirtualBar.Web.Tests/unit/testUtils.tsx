@@ -1,5 +1,6 @@
 import { useEffect, type ReactElement } from 'react'
 import { render } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { AxiosError, AxiosHeaders } from 'axios'
@@ -98,4 +99,15 @@ export function deferred<T>() {
     reject = rej
   })
   return { promise, resolve, reject }
+}
+
+/**
+ * Puts `text` in a field in one paste rather than key by key. Each typed key re-renders the page that holds the
+ * field's state, so typing a barcode or a sentence took seconds and, under a full run, went past Vitest's limits
+ * (#140). Use `userEvent.type` only where the typing itself is under test (a search that waits for the term to settle,
+ * a field that reacts to one more key).
+ */
+export async function fill(field: HTMLElement, text: string) {
+  await userEvent.click(field)
+  await userEvent.paste(text)
 }

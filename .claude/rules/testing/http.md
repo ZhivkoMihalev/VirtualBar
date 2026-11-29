@@ -64,6 +64,9 @@ codes, JWT validation and the startup guards. They are not a place for branch co
   (the bottle is reserved and off sale) and has the buyer confirm receipt: the bottle moves to the buyer's bar, and both
   collectors get their notifications and their `FirstSale` / `FirstPurchase` badges. It also cancels a deal, and checks
   that a sold-out bottle declines the other offers and refuses new ones (#130).
+  - `DealRatingFlowTests` (#128): both sides rate a completed deal, each rating hidden (from the summary and the
+    marketplace card too) until the other has rated, then final; a rating shows once the window has closed (the test
+    moves the deal back in the app's own database); a cancelled deal can be rated, one awaiting receipt cannot.
 - Method naming as in the service tests: `<Endpoint>_When<Condition>_<ExpectedOutcome>`.
 
 ## Folders
@@ -91,5 +94,6 @@ codes, JWT validation and the startup guards. They are not a place for branch co
     the feed, naming both; an unknown distillery answers 404 on the news filter and 400 on a new post.
   - The profile and photo endpoints, each twice, are in `Access/AdminTests.cs`.
 - `Uploads/`: the five multipart upload endpoints: saved + served, wrong type and oversized refused
-- `Flows/`: cross-user flows end to end (offer → accept → confirm receipt or cancel → notifications + badges)
+- `Flows/`: cross-user flows end to end (offer → accept → confirm receipt or cancel → notifications + badges; deal
+  ratings)
 - `Startup/`: configuration Program.cs refuses to start with

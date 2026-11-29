@@ -1,5 +1,5 @@
 import { client } from './client'
-import type { Offer } from '../types'
+import type { DealRating, Offer, RateDealPayload } from '../types'
 
 export interface CreateOfferRequest {
   bottleId: string
@@ -33,3 +33,11 @@ export const confirmReceipt = (id: string) =>
 /** Either side ends an accepted deal before the buyer confirmed receiving the bottle (#130). */
 export const cancelDeal = (id: string) =>
   client.patch<Offer>(`/offers/${id}/cancel`).then(r => r.data)
+
+/** Rates the other side of a deal that ended, within its rating window (#128). */
+export const rateDeal = (id: string, data: RateDealPayload) =>
+  client.post<DealRating>(`/offers/${id}/rating`, data).then(r => r.data)
+
+/** Changes one's own rating of a deal while it is still hidden (#128). */
+export const updateDealRating = (id: string, data: RateDealPayload) =>
+  client.put<DealRating>(`/offers/${id}/rating`, data).then(r => r.data)

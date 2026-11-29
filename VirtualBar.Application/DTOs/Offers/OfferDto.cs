@@ -1,3 +1,4 @@
+using VirtualBar.Application.DTOs.Ratings;
 using VirtualBar.Domain.Enums;
 
 namespace VirtualBar.Application.DTOs.Offers;
@@ -33,4 +34,13 @@ public sealed class OfferDto
     public DateTime? CancelledAt { get; set; }
 
     public DateTime CreatedAt { get; set; }
+
+    /// <summary>
+    /// When the rating window of a deal that ended closes (#128): 14 days after receipt or cancellation. Null for an offer
+    /// that has not ended, and for one accepted before #130.
+    /// </summary>
+    public DateTime? RatingClosesAt { get; set; }
+
+    /// <summary>The current collector's own rating of the deal, in the offers lists only; null when they have not rated it.</summary>
+    public DealRatingDto? MyRating { get; set; }
 }

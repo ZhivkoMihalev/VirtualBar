@@ -457,7 +457,9 @@
     "saleCompleted": "потвърди, че получи {{bottle}}",
     "saleCompletedNoName": "потвърди, че получи бутилката",
     "dealCancelled": "отказа сделката за {{bottle}}",
-    "dealCancelledNoName": "отказа сделката"
+    "dealCancelledNoName": "отказа сделката",
+    "dealRated": "оцени сделката ви за {{bottle}}",
+    "dealRatedNoName": "оцени сделката ви"
   },
   "wishList": {
     "title": "Списък с желания",
@@ -830,5 +832,41 @@
     "removed": "Баркодът {{barcode}} е премахнат.",
     "cancel": "Отказ",
     "showMore": "Покажи още"
+  },
+  "ratings": {
+    "rate": "Оцени",
+    "rateTitle": "Оцени {{name}}",
+    "rateHint": "Можеш да оцениш {{name}} до {{date}}.",
+    "rateExplanation": "Оценката ти остава скрита, докато {{name}} не те оцени или до {{date}}. Дотогава можеш да я промениш.",
+    "starsLabel": "Звезди",
+    "star_one": "{{count}} звезда",
+    "star_other": "{{count}} звезди",
+    "starsOutOf": "{{stars}} от 5 звезди",
+    "commentLabel": "Коментар (незадължително)",
+    "commentPlaceholder": "Как мина сделката?",
+    "commentLength": "{{length}}/{{max}}",
+    "save": "Запази оценката",
+    "saving": "Записване…",
+    "edit": "Промени оценката",
+    "cancel": "Отказ",
+    "yourRating": "Твоята оценка",
+    "hiddenUntil": "Скрита, докато {{name}} не те оцени или до {{date}}.",
+    "shown": "Оценката се вижда и вече не може да се променя.",
+    "errorSave": "Оценката не беше записана. Опитай отново.",
+    "count_one": "{{count}} оценка",
+    "count_other": "{{count}} оценки",
+    "summaryAria": "Средна оценка {{average}} от 5, {{ratings}}",
+    "noRatings": "Още няма оценки от сделки",
+    "listTitle": "Оценки от сделки",
+    "listDescription": "Какво казват купувачите и продавачите от сделките с {{name}}.",
+    "asSellerCount": "като продавач: {{count}}",
+    "asBuyerCount": "като купувач: {{count}}",
+    "asSeller": "като продавач",
+    "asBuyer": "като купувач",
+    "dealCompleted": "завършена сделка",
+    "dealCancelled": "отказана сделка",
+    "showMore": "Покажи още",
+    "loading": "Зареждане…",
+    "errorLoading": "Оценките не можаха да се заредят."
   }
 }

@@ -26,6 +26,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<DistilleryPhoto> DistilleryPhotos => Set<DistilleryPhoto>();
     public DbSet<NewsPostDistillery> NewsPostDistilleries => Set<NewsPostDistillery>();
     public DbSet<Offer> Offers => Set<Offer>();
+    public DbSet<DealRating> DealRatings => Set<DealRating>();
     public DbSet<PriceSnapshot> PriceSnapshots => Set<PriceSnapshot>();
     public DbSet<BottleReview> BottleReviews => Set<BottleReview>();
     public DbSet<BottleReviewFlavor> BottleReviewFlavors => Set<BottleReviewFlavor>();
@@ -253,6 +254,36 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasOne(o => o.Seller)
                 .WithMany()
                 .HasForeignKey(o => o.SellerId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<DealRating>(e =>
+        {
+            e.Property(r => r.Comment)
+                .HasMaxLength(500);
+
+            // One live rating per side per deal (#128) — DB-enforced. The decorator's pre-check is only a friendly
+            // fast path; this filtered unique index closes the concurrent-create race.
+            e.HasIndex(r => new { r.OfferId, r.RaterId })
+                .IsUnique()
+                .HasFilter("[IsDeleted] = 0");
+
+            // A collector's ratings, for their summary next to every listing and on their bar.
+            e.HasIndex(r => new { r.RatedUserId, r.IsDeleted });
+
+            e.HasOne(r => r.Offer)
+                .WithMany()
+                .HasForeignKey(r => r.OfferId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(r => r.Rater)
+                .WithMany()
+                .HasForeignKey(r => r.RaterId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(r => r.RatedUser)
+                .WithMany()
+                .HasForeignKey(r => r.RatedUserId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 

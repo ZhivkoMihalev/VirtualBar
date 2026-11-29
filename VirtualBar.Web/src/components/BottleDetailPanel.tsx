@@ -28,6 +28,8 @@ import BarcodeScannerDialog from './BarcodeScannerDialog'
 import PriceEstimateView from './PriceEstimateView'
 import ReviewsAggregate from './reviews/ReviewsAggregate'
 import ReviewCard from './reviews/ReviewCard'
+import RatingSummaryBadge from './ratings/RatingSummaryBadge'
+import { useUserRatings } from './ratings/useUserRatings'
 import { BottleSvg } from './BarShelf'
 import { CATEGORY_COLORS } from '../lib/bottlePalette'
 import { CURRENCIES, DEFAULT_CURRENCY, formCurrency } from '../lib/currencies'
@@ -1035,6 +1037,8 @@ function DetailRow({ label, value }: { label: string; value: string | number }) 
 function ListingSection({ bottle }: { bottle: Bottle }) {
   const { t } = useTranslation()
   const { isAuthenticated } = useAuth()
+  // The seller's deal ratings are for logged-in collectors only, like the price (#128).
+  const { data: sellerRatings } = useUserRatings(bottle.userId, isAuthenticated)
 
   if (isAuthenticated && bottle.askingPrice == null) return null
 
@@ -1058,6 +1062,12 @@ function ListingSection({ bottle }: { bottle: Bottle }) {
       {bottle.forSaleQuantity > 1 && (
         <div className="mt-1.5 text-sm text-success/90">
           {t('bottle.availableForSale', { count: bottle.forSaleQuantity })}
+        </div>
+      )}
+      {sellerRatings?.average != null && (
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
+          {t('marketplace.by', { name: bottle.userDisplayName })}
+          <RatingSummaryBadge summary={{ average: sellerRatings.average, count: sellerRatings.count }} />
         </div>
       )}
     </div>

@@ -18,4 +18,5 @@ public enum NotificationType
     ProductRequestRejected,
     SaleCompleted,
     DealCancelled,
+    DealRated,
 }

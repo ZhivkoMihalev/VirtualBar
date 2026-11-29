@@ -457,7 +457,9 @@
     "saleCompleted": "confirmed receiving {{bottle}}",
     "saleCompletedNoName": "confirmed receiving the bottle",
     "dealCancelled": "cancelled the deal for {{bottle}}",
-    "dealCancelledNoName": "cancelled the deal"
+    "dealCancelledNoName": "cancelled the deal",
+    "dealRated": "rated your deal for {{bottle}}",
+    "dealRatedNoName": "rated your deal"
   },
   "wishList": {
     "title": "Wish List",
@@ -830,5 +832,41 @@
     "removed": "Barcode {{barcode}} removed.",
     "cancel": "Cancel",
     "showMore": "Show more"
+  },
+  "ratings": {
+    "rate": "Rate",
+    "rateTitle": "Rate {{name}}",
+    "rateHint": "You can rate {{name}} until {{date}}.",
+    "rateExplanation": "Your rating stays hidden until {{name}} rates you too, or until {{date}}. Until then you can change it.",
+    "starsLabel": "Stars",
+    "star_one": "{{count}} star",
+    "star_other": "{{count}} stars",
+    "starsOutOf": "{{stars}} of 5 stars",
+    "commentLabel": "Comment (optional)",
+    "commentPlaceholder": "How did the deal go?",
+    "commentLength": "{{length}}/{{max}}",
+    "save": "Save rating",
+    "saving": "Saving…",
+    "edit": "Change rating",
+    "cancel": "Cancel",
+    "yourRating": "Your rating",
+    "hiddenUntil": "Hidden until {{name}} rates you too, or until {{date}}.",
+    "shown": "The rating is shown and can no longer change.",
+    "errorSave": "The rating was not saved. Try again.",
+    "count_one": "{{count}} rating",
+    "count_other": "{{count}} ratings",
+    "summaryAria": "Average rating {{average}} of 5, {{ratings}}",
+    "noRatings": "No deal ratings yet",
+    "listTitle": "Deal ratings",
+    "listDescription": "What the buyers and sellers {{name}} has dealt with say.",
+    "asSellerCount": "as a seller: {{count}}",
+    "asBuyerCount": "as a buyer: {{count}}",
+    "asSeller": "as a seller",
+    "asBuyer": "as a buyer",
+    "dealCompleted": "completed deal",
+    "dealCancelled": "cancelled deal",
+    "showMore": "Show more",
+    "loading": "Loading…",
+    "errorLoading": "The ratings could not be loaded."
   }
 }

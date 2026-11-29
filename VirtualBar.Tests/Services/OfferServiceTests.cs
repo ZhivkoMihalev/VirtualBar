@@ -3,10 +3,12 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 using Moq;
 using VirtualBar.Application.Common;
 using VirtualBar.Application.DTOs.Offers;
 using VirtualBar.Application.Interfaces;
+using VirtualBar.Application.Options;
 using VirtualBar.Domain.Entities;
 using VirtualBar.Domain.Enums;
 using VirtualBar.Infrastructure.Decorators;
@@ -53,14 +55,16 @@ public sealed class OfferServiceTests
         INotificationService? notificationService = null,
         IBadgeService? badgeService = null,
         IWebHostEnvironment? env = null,
-        ILogger<OfferService>? logger = null) =>
+        ILogger<OfferService>? logger = null,
+        int ratingWindowDays = DealRatingOptions.DefaultRatingWindowDays) =>
         new(
             db,
             CreateCurrentUser(currentUserId),
             notificationService ?? Mock.Of<INotificationService>(),
             badgeService ?? Mock.Of<IBadgeService>(),
             env ?? Mock.Of<IWebHostEnvironment>(),
-            logger ?? NullLogger<OfferService>.Instance);
+            logger ?? NullLogger<OfferService>.Instance,
+            Options.Create(new DealRatingOptions { RatingWindowDays = ratingWindowDays }));
 
     private static IOfferService CreateOfferService(
         AppDbContext db,
@@ -580,6 +584,125 @@ public sealed class OfferServiceTests
 
         await Assert.ThrowsAsync<OperationCanceledException>(
             () => service.GetSentAsync(cts.Token));
+    }
+
+    #endregion
+
+    #region Deal ratings in the lists (#128)
+
+    private static Offer SeedEndedOffer(AppDbContext db, Guid buyerId, Guid sellerId, OfferStatus status, DateTime endedAt)
+    {
+        var bottle = SeedBottle(db, sellerId);
+        var offer = SeedOffer(db, bottle.Id, buyerId, sellerId, status);
+        offer.CompletedAt = status == OfferStatus.Accepted ? endedAt : null;
+        offer.CancelledAt = status == OfferStatus.Cancelled ? endedAt : null;
+        db.SaveChanges();
+        return offer;
+    }
+
+    private static void SeedDealRating(AppDbContext db, Offer offer, Guid raterId, int stars)
+    {
+        var raterIsBuyer = raterId == offer.BuyerId;
+        db.DealRatings.Add(new DealRating
+        {
+            OfferId = offer.Id,
+            RaterId = raterId,
+            RatedUserId = raterIsBuyer ? offer.SellerId : offer.BuyerId,
+            RatedAs = raterIsBuyer ? DealRole.Seller : DealRole.Buyer,
+            Stars = stars,
+        });
+        db.SaveChanges();
+    }
+
+    [Fact]
+    public async Task GetSentAsync_WhenTheBuyerRatedACompletedDeal_GivesTheirRatingAndWhenRatingCloses()
+    {
+        var db = CreateDbContext();
+        var seller = SeedUser(db, "Seller");
+        var buyer = SeedUser(db, "Buyer");
+        var completedAt = DateTime.UtcNow.AddDays(-2);
+        var offer = SeedEndedOffer(db, buyer.Id, seller.Id, OfferStatus.Accepted, completedAt);
+        SeedDealRating(db, offer, buyer.Id, stars: 4);
+        var service = CreateOfferService(db, buyer.Id);
+
+        var result = await service.GetSentAsync(CancellationToken.None);
+
+        var sent = Assert.Single(result.Data!);
+        Assert.Equal(completedAt.AddDays(14), sent.RatingClosesAt);
+        Assert.Equal(4, sent.MyRating!.Stars);
+        Assert.Equal(DealRole.Seller, sent.MyRating.RatedAs);
+        Assert.False(sent.MyRating.IsShown);
+    }
+
+    [Fact]
+    public async Task GetReceivedAsync_WhenOnlyTheBuyerRatedACancelledDeal_GivesTheSellerNoRatingOfTheirOwn()
+    {
+        var db = CreateDbContext();
+        var seller = SeedUser(db, "Seller");
+        var buyer = SeedUser(db, "Buyer");
+        var cancelledAt = DateTime.UtcNow.AddDays(-1);
+        var offer = SeedEndedOffer(db, buyer.Id, seller.Id, OfferStatus.Cancelled, cancelledAt);
+        SeedDealRating(db, offer, buyer.Id, stars: 1);
+        var service = CreateOfferService(db, seller.Id);
+
+        var result = await service.GetReceivedAsync(CancellationToken.None);
+
+        var received = Assert.Single(result.Data!);
+        Assert.Equal(cancelledAt.AddDays(14), received.RatingClosesAt);
+        Assert.Null(received.MyRating);
+    }
+
+    [Fact]
+    public async Task GetReceivedAsync_WhenBothSidesRated_ShowsTheSellersOwnRating()
+    {
+        var db = CreateDbContext();
+        var seller = SeedUser(db, "Seller");
+        var buyer = SeedUser(db, "Buyer");
+        var offer = SeedEndedOffer(db, buyer.Id, seller.Id, OfferStatus.Accepted, DateTime.UtcNow.AddDays(-1));
+        SeedDealRating(db, offer, buyer.Id, stars: 5);
+        SeedDealRating(db, offer, seller.Id, stars: 3);
+        var service = CreateOfferService(db, seller.Id);
+
+        var result = await service.GetReceivedAsync(CancellationToken.None);
+
+        var own = Assert.Single(result.Data!).MyRating!;
+        Assert.Equal(3, own.Stars);
+        Assert.Equal(DealRole.Buyer, own.RatedAs);
+        Assert.True(own.IsShown);
+    }
+
+    /// <summary>The window is a setting (`DealRatings:RatingWindowDays`), and the lists use the one configured.</summary>
+    [Fact]
+    public async Task GetSentAsync_WhenTheWindowIsConfigured_ClosesRatingAfterThatManyDays()
+    {
+        var db = CreateDbContext();
+        var seller = SeedUser(db, "Seller");
+        var buyer = SeedUser(db, "Buyer");
+        var completedAt = DateTime.UtcNow.AddDays(-2);
+        SeedEndedOffer(db, buyer.Id, seller.Id, OfferStatus.Accepted, completedAt);
+        var inner = CreateInnerOfferService(db, buyer.Id, ratingWindowDays: 7);
+        var service = new OfferValidationDecorator(inner, db, CreateCurrentUser(buyer.Id));
+
+        var result = await service.GetSentAsync(CancellationToken.None);
+
+        Assert.Equal(completedAt.AddDays(7), Assert.Single(result.Data!).RatingClosesAt);
+    }
+
+    [Fact]
+    public async Task GetSentAsync_WhenTheOfferIsPending_HasNoRatingWindow()
+    {
+        var db = CreateDbContext();
+        var seller = SeedUser(db, "Seller");
+        var buyer = SeedUser(db, "Buyer");
+        var bottle = SeedBottle(db, seller.Id);
+        SeedOffer(db, bottle.Id, buyer.Id, seller.Id, OfferStatus.Pending);
+        var service = CreateOfferService(db, buyer.Id);
+
+        var result = await service.GetSentAsync(CancellationToken.None);
+
+        var sent = Assert.Single(result.Data!);
+        Assert.Null(sent.RatingClosesAt);
+        Assert.Null(sent.MyRating);
     }
 
     #endregion

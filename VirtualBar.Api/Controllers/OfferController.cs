@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using VirtualBar.Api.Extensions;
 using VirtualBar.Application.DTOs.Offers;
+using VirtualBar.Application.DTOs.Ratings;
 using VirtualBar.Application.Interfaces;
 
 namespace VirtualBar.Api.Controllers;
@@ -9,7 +10,7 @@ namespace VirtualBar.Api.Controllers;
 [ApiController]
 [Route("api/offers")]
 [Authorize]
-public sealed class OfferController(IOfferService offerService) : ControllerBase
+public sealed class OfferController(IOfferService offerService, IDealRatingService dealRatingService) : ControllerBase
 {
     /// <summary>Creates a new purchase offer for a bottle.</summary>
     /// <param name="request">The bottle, offered price, currency and optional message.</param>
@@ -126,6 +127,42 @@ public sealed class OfferController(IOfferService offerService) : ControllerBase
     public async Task<IActionResult> Cancel(Guid id, CancellationToken cancellationToken)
     {
         var result = await offerService.CancelAsync(id, cancellationToken);
+        return result.Success
+            ? Ok(result.Data)
+            : result.ToActionResult(this);
+    }
+
+    /// <summary>Rates the other side of a deal that ended, completed or cancelled, within 14 days (#128).</summary>
+    /// <param name="id">The offer identifier.</param>
+    /// <param name="request">1 to 5 stars and an optional comment.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <response code="200">Rating saved; returns it as its rater sees it, hidden until the other side rates too.</response>
+    /// <response code="400">Invalid stars or comment, a deal that has not ended, or its 14 days have passed.</response>
+    /// <response code="403">The current collector is neither the buyer nor the seller.</response>
+    /// <response code="404">The offer does not exist.</response>
+    /// <response code="409">The current collector has already rated this deal.</response>
+    [HttpPost("{id:guid}/rating")]
+    public async Task<IActionResult> Rate(Guid id, [FromBody] RateDealRequest request, CancellationToken cancellationToken)
+    {
+        var result = await dealRatingService.RateAsync(id, request, cancellationToken);
+        return result.Success
+            ? Ok(result.Data)
+            : result.ToActionResult(this);
+    }
+
+    /// <summary>Changes the current collector's rating of a deal while it is still hidden (#128).</summary>
+    /// <param name="id">The offer identifier.</param>
+    /// <param name="request">1 to 5 stars and an optional comment.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <response code="200">Rating changed; returns it.</response>
+    /// <response code="400">Invalid stars or comment.</response>
+    /// <response code="403">The current collector is neither the buyer nor the seller.</response>
+    /// <response code="404">The offer does not exist, or the current collector has not rated it.</response>
+    /// <response code="409">The rating already shows, so it is final.</response>
+    [HttpPut("{id:guid}/rating")]
+    public async Task<IActionResult> UpdateRating(Guid id, [FromBody] RateDealRequest request, CancellationToken cancellationToken)
+    {
+        var result = await dealRatingService.UpdateRatingAsync(id, request, cancellationToken);
         return result.Success
             ? Ok(result.Data)
             : result.ToActionResult(this);

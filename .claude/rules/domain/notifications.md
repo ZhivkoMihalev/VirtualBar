@@ -36,6 +36,7 @@ Both FK relations use `DeleteBehavior.Restrict`. Composite index on `(UserId, Is
 | `ProductRequestRejected` | `ProductRequestService.RejectAsync` — sent to the requester (`ResourceId` = request id, `ResourceName` = requested product name) |
 | `SaleCompleted` | `OfferService.ConfirmReceiptAsync` — sent to the seller when the buyer confirms receiving the bottle (`ResourceId` = offer id, #130) |
 | `DealCancelled` | `OfferService.CancelAsync` — sent to the other side of a deal cancelled while it awaited receipt (`ResourceId` = offer id, #130) |
+| `DealRated` | `DealRatingService.RateAsync` — sent to the rated collector when the other side rates the deal; names the bottle, never the stars (`ResourceId` = offer id, #128) |
 
 ## INotificationService methods
 - `CreateAsync(recipientId, type, resourceId, resourceName, cancellationToken)` — single recipient; decorator skips if
@@ -58,7 +59,8 @@ Both FK relations use `DeleteBehavior.Restrict`. Composite index on `(UserId, Is
 ## Related rules
 The triggers in the table live in each feature's services:
 - `.claude/rules/domain/bottles.md`: likes, comments, new bottles, listings;
-- `.claude/rules/domain/follows.md`, `.claude/rules/domain/messages.md`, `.claude/rules/domain/offers.md`, `.claude/rules/domain/reviews.md`;
+- `.claude/rules/domain/follows.md`, `.claude/rules/domain/messages.md`, `.claude/rules/domain/offers.md`, `.claude/rules/domain/reviews.md`,
+  `.claude/rules/domain/deal-ratings.md`;
 - `.claude/rules/domain/wish-list.md` (matching), `.claude/rules/domain/badges.md` (`BadgeEarned`), `.claude/rules/domain/catalog.md`
   (product requests).
 

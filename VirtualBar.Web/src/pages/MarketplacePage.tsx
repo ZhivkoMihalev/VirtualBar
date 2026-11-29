@@ -26,6 +26,7 @@ import DistillerySelect from '../components/DistillerySelect'
 import ProductSelect from '../components/ProductSelect'
 import CategoryPill from '../components/CategoryPill'
 import NavBar from '../components/NavBar'
+import RatingSummaryBadge from '../components/ratings/RatingSummaryBadge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
@@ -167,12 +168,15 @@ function MarketplaceCard({ bottle, onView }: { bottle: Bottle; onView: () => voi
               : t('marketplace.priceOnRequest')}
           </div>
 
-          <Link
-            to={`/bar/${bottle.userId}`}
-            className="mb-3 inline-block text-sm italic text-muted-foreground hover:text-foreground"
-          >
-            {t('marketplace.by', { name: bottle.userDisplayName })}
-          </Link>
+          <div className="mb-3 flex flex-wrap items-center gap-x-2 gap-y-1">
+            <Link
+              to={`/bar/${bottle.userId}`}
+              className="text-sm italic text-muted-foreground hover:text-foreground"
+            >
+              {t('marketplace.by', { name: bottle.userDisplayName })}
+            </Link>
+            {bottle.ownerRating && <RatingSummaryBadge summary={bottle.ownerRating} />}
+          </div>
 
           <Button variant="outline" size="sm" className="w-full" onClick={onView}>
             {t('marketplace.viewBottle')}

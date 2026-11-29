@@ -1,15 +1,20 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using VirtualBar.Application.Common;
 using VirtualBar.Application.DTOs.Products;
 using VirtualBar.Application.DTOs.Reviews;
 using VirtualBar.Application.Interfaces;
+using VirtualBar.Application.Options;
 using VirtualBar.Domain.Entities;
 using VirtualBar.Domain.Enums;
 using VirtualBar.Infrastructure.Persistence;
 
 namespace VirtualBar.Infrastructure.Services;
 
-public sealed class ProductCatalogService(AppDbContext db, ICurrentUser currentUser) : IProductCatalogService
+public sealed class ProductCatalogService(
+    AppDbContext db,
+    ICurrentUser currentUser,
+    IOptions<DealRatingOptions> dealRatingOptions) : IProductCatalogService
 {
     public async Task<Result<List<ProductDto>>> SearchAsync(string search, SpiritCategory? category, int limit, CancellationToken cancellationToken)
     {
@@ -186,23 +191,7 @@ public sealed class ProductCatalogService(AppDbContext db, ICurrentUser currentU
 
         // The listings themselves (seller, price) are for logged-in collectors only, like the marketplace (#102).
         if (currentUser.IsAuthenticated)
-            detail.Listings = await listings
-                .OrderByDescending(b => b.ForSaleAt)
-                .ThenBy(b => b.Id)
-                .Select(b => new ProductListingDto
-                {
-                    BottleId = b.Id,
-                    SellerId = b.UserId,
-                    SellerDisplayName = b.User.DisplayName,
-                    SellerAvatarUrl = b.User.AvatarUrl,
-                    ForSaleQuantity = b.ForSaleQuantity,
-                    AskingPrice = b.AskingPrice,
-                    Currency = b.Currency,
-                    Condition = b.Condition,
-                    VintageYear = b.VintageYear,
-                    ForSaleAt = b.ForSaleAt
-                })
-                .ToListAsync(cancellationToken);
+            detail.Listings = await ListingsAsync(listings, cancellationToken);
 
         var latest = await NewestFirst(reviews)
             .Take(LatestReviewsCount)
@@ -211,6 +200,36 @@ public sealed class ProductCatalogService(AppDbContext db, ICurrentUser currentU
         detail.LatestReviews = latest.Select(ReviewMapping.ToDto).ToList();
 
         return Result<ProductDetailDto>.Ok(detail);
+    }
+
+    /// <summary>The listings, newest first, each with its seller's ratings in short (#128).</summary>
+    private async Task<List<ProductListingDto>> ListingsAsync(IQueryable<Bottle> listed, CancellationToken cancellationToken)
+    {
+        var listings = await listed
+            .OrderByDescending(b => b.ForSaleAt)
+            .ThenBy(b => b.Id)
+            .Select(b => new ProductListingDto
+            {
+                BottleId = b.Id,
+                SellerId = b.UserId,
+                SellerDisplayName = b.User.DisplayName,
+                SellerAvatarUrl = b.User.AvatarUrl,
+                ForSaleQuantity = b.ForSaleQuantity,
+                AskingPrice = b.AskingPrice,
+                Currency = b.Currency,
+                Condition = b.Condition,
+                VintageYear = b.VintageYear,
+                ForSaleAt = b.ForSaleAt
+            })
+            .ToListAsync(cancellationToken);
+
+        var ratings = await DealRatingQueries.SummariesAsync(
+            db, listings.Select(l => l.SellerId).Distinct().ToList(), dealRatingOptions.Value.RatingWindow, cancellationToken);
+
+        foreach (var listing in listings)
+            listing.SellerRating = ratings.GetValueOrDefault(listing.SellerId);
+
+        return listings;
     }
 
     /// <summary>

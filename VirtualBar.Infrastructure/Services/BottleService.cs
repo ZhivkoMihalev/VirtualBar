@@ -1,9 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using VirtualBar.Application.Common;
 using VirtualBar.Application.DTOs.Bottles;
 using VirtualBar.Application.DTOs.ProductRequests;
 using VirtualBar.Application.Interfaces;
+using VirtualBar.Application.Options;
 using VirtualBar.Domain.Entities;
 using VirtualBar.Domain.Enums;
 using VirtualBar.Infrastructure.Persistence;
@@ -16,7 +18,8 @@ public sealed class BottleService(
     INotificationService notificationService,
     IBadgeService badgeService,
     IProductRequestService productRequestService,
-    ILogger<BottleService> logger) : IBottleService
+    ILogger<BottleService> logger,
+    IOptions<DealRatingOptions> dealRatingOptions) : IBottleService
 {
     public async Task<Result<List<BottleDto>>> GetBottlesByUserAsync(Guid userId, CancellationToken cancellationToken)
     {
@@ -339,15 +342,24 @@ public sealed class BottleService(
 
         var bottles = await q.ToListAsync(cancellationToken);
 
+        // Each seller's ratings in short (#128): the marketplace is for logged-in collectors, so it may show them.
+        var ratings = await DealRatingQueries.SummariesAsync(
+            db, bottles.Select(b => b.UserId).Distinct().ToList(), dealRatingOptions.Value.RatingWindow, cancellationToken);
+
         return Result<List<BottleDto>>.Ok(
             bottles
-            .Select(b => MapToDto(
-                b,
-                b.Likes.Count,
-                b.Comments.Count,
-                b.Reviews.Any() ? Math.Round(b.Reviews.Average(r => (double)r.Score), 1) : (double?)null,
-                b.Reviews.Count,
-                b.User.DisplayName))
+            .Select(b =>
+            {
+                var dto = MapToDto(
+                    b,
+                    b.Likes.Count,
+                    b.Comments.Count,
+                    b.Reviews.Any() ? Math.Round(b.Reviews.Average(r => (double)r.Score), 1) : (double?)null,
+                    b.Reviews.Count,
+                    b.User.DisplayName);
+                dto.OwnerRating = ratings.GetValueOrDefault(b.UserId);
+                return dto;
+            })
             .ToList());
     }
 

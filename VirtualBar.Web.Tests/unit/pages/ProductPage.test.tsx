@@ -111,7 +111,13 @@ describe('ProductPage', () => {
     renderProduct(
       productDetail({
         listings: [
-          listing({ sellerDisplayName: 'Stack Seller', askingPrice: 321, currency: 'EUR', forSaleQuantity: 2 }),
+          listing({
+            sellerDisplayName: 'Stack Seller',
+            askingPrice: 321,
+            currency: 'EUR',
+            forSaleQuantity: 2,
+            sellerRating: { average: 4.8, count: 12 },
+          }),
           listing({ sellerDisplayName: 'Quiet Seller', askingPrice: null, currency: null }),
         ],
       }),
@@ -123,9 +129,12 @@ describe('ProductPage', () => {
     expect(stack).toHaveTextContent('EUR 321')
     expect(stack).toHaveTextContent('×2')
     expect(stack).toHaveTextContent(bg.bottle.perBottle)
+    // The seller's deal ratings in short (#128); a seller with none shows nothing.
+    expect(stack).toHaveTextContent(`4,8 (${i18n.t('ratings.count', { count: 12 })})`)
     expect(within(stack).getByRole('button', { name: bg.product.open })).toBeEnabled()
     expect(quiet).toHaveTextContent(bg.marketplace.priceOnRequest)
     expect(quiet).not.toHaveTextContent(bg.bottle.perBottle)
+    expect(quiet).not.toHaveTextContent(i18n.t('ratings.count', { count: 12 }))
     expect(within(forSale).queryByRole('link', { name: bg.product.listingsLogin })).not.toBeInTheDocument()
   })
 

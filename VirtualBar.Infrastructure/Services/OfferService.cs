@@ -1,9 +1,11 @@
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Options;
 using VirtualBar.Application.Common;
 using VirtualBar.Application.DTOs.Offers;
 using VirtualBar.Application.Interfaces;
+using VirtualBar.Application.Options;
 using VirtualBar.Domain.Entities;
 using VirtualBar.Domain.Enums;
 using VirtualBar.Infrastructure.Persistence;
@@ -16,7 +18,8 @@ public sealed class OfferService(
     INotificationService notificationService,
     IBadgeService badgeService,
     IWebHostEnvironment env,
-    ILogger<OfferService> logger) : IOfferService
+    ILogger<OfferService> logger,
+    IOptions<DealRatingOptions> dealRatingOptions) : IOfferService
 {
     public const string NoBottleLeftMessage = "No bottle left to sell.";
 
@@ -70,7 +73,7 @@ public sealed class OfferService(
             .OrderByDescending(o => o.CreatedAt)
             .ToListAsync(cancellationToken);
 
-        return Result<List<OfferDto>>.Ok(offers.Select(o => Map(o)).ToList());
+        return Result<List<OfferDto>>.Ok(await WithOwnRatingsAsync(offers, cancellationToken));
     }
 
     public async Task<Result<List<OfferDto>>> GetSentAsync(CancellationToken cancellationToken)
@@ -83,7 +86,23 @@ public sealed class OfferService(
             .OrderByDescending(o => o.CreatedAt)
             .ToListAsync(cancellationToken);
 
-        return Result<List<OfferDto>>.Ok(offers.Select(o => Map(o)).ToList());
+        return Result<List<OfferDto>>.Ok(await WithOwnRatingsAsync(offers, cancellationToken));
+    }
+
+    /// <summary>The offers with the current collector's own rating of each deal (#128), so the page knows what to offer.</summary>
+    private async Task<List<OfferDto>> WithOwnRatingsAsync(List<Offer> offers, CancellationToken cancellationToken)
+    {
+        var ratings = await DealRatingQueries.OwnRatingsAsync(
+            db, currentUser.UserId, offers.Select(o => o.Id).ToList(), dealRatingOptions.Value.RatingWindow, cancellationToken);
+
+        return offers
+            .Select(o =>
+            {
+                var dto = Map(o);
+                dto.MyRating = ratings.GetValueOrDefault(o.Id);
+                return dto;
+            })
+            .ToList();
     }
 
     public async Task<Result<OfferDto>> AcceptAsync(Guid offerId, CancellationToken cancellationToken)
@@ -381,7 +400,7 @@ public sealed class OfferService(
             .Include(o => o.Seller)
             .FirstAsync(o => o.Id == offerId, cancellationToken);
 
-    private static OfferDto Map(Offer offer, string bottleName, string buyerName, string sellerName) => new()
+    private OfferDto Map(Offer offer, string bottleName, string buyerName, string sellerName) => new()
     {
         Id = offer.Id,
         BottleId = offer.BottleId,
@@ -398,9 +417,11 @@ public sealed class OfferService(
         CompletedAt = offer.CompletedAt,
         CancelledAt = offer.CancelledAt,
         CreatedAt = offer.CreatedAt,
+        RatingClosesAt = DealRatingLimits.RatingClosesAt(
+            offer.Status, offer.CompletedAt, offer.CancelledAt, dealRatingOptions.Value.RatingWindow),
     };
 
-    private static OfferDto Map(Offer offer) => new()
+    private OfferDto Map(Offer offer) => new()
     {
         Id = offer.Id,
         BottleId = offer.BottleId,
@@ -417,5 +438,7 @@ public sealed class OfferService(
         CompletedAt = offer.CompletedAt,
         CancelledAt = offer.CancelledAt,
         CreatedAt = offer.CreatedAt,
+        RatingClosesAt = DealRatingLimits.RatingClosesAt(
+            offer.Status, offer.CompletedAt, offer.CancelledAt, dealRatingOptions.Value.RatingWindow),
     };
 }

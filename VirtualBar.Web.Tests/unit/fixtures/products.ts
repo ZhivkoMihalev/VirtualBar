@@ -77,6 +77,7 @@ export function listing(overrides: Partial<ProductListing> = {}): ProductListing
     condition: 'Sealed',
     vintageYear: null,
     forSaleAt: '2026-10-30T10:00:00Z',
+    sellerRating: null,
     ...overrides,
   }
 }

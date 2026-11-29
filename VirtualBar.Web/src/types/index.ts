@@ -115,6 +115,8 @@ export interface Bottle {
   /** The seller of the completed deal this bottle came from (#130); null for a bottle added by hand. */
   acquiredFromUserId?: string | null
   acquiredFromDisplayName?: string | null
+  /** The owner's shown deal ratings in short (#128), on the marketplace only; null for an owner with none. */
+  ownerRating?: RatingSummary | null
   likesCount: number
   commentsCount: number
   averageScore?: number | null
@@ -406,6 +408,8 @@ export interface ProductListing {
   condition: BottleCondition
   vintageYear: number | null
   forSaleAt: string | null
+  /** The seller's shown deal ratings in short (#128); null for a seller with none. */
+  sellerRating: RatingSummary | null
 }
 
 /** The `/product/:id` page: the product plus aggregates over every non-deleted linked bottle. */
@@ -607,7 +611,7 @@ export interface BadgeProgress {
   awardedAt: string | null
 }
 
-export type NotificationType = 'BottleLiked' | 'BottleCommented' | 'NewFollower' | 'NewMessage' | 'NewBottleFromFollowing' | 'BottleListedForSale' | 'WishListMatch' | 'OfferReceived' | 'OfferAccepted' | 'OfferDeclined' | 'BottleReviewed' | 'BadgeEarned' | 'ProductRequestApproved' | 'ProductRequestRejected' | 'SaleCompleted' | 'DealCancelled'
+export type NotificationType = 'BottleLiked' | 'BottleCommented' | 'NewFollower' | 'NewMessage' | 'NewBottleFromFollowing' | 'BottleListedForSale' | 'WishListMatch' | 'OfferReceived' | 'OfferAccepted' | 'OfferDeclined' | 'BottleReviewed' | 'BadgeEarned' | 'ProductRequestApproved' | 'ProductRequestRejected' | 'SaleCompleted' | 'DealCancelled' | 'DealRated'
 
 export interface NotificationItem {
   id: string
@@ -686,6 +690,54 @@ export interface Offer {
   completedAt: string | null
   cancelledAt: string | null
   createdAt: string
+  /** When the rating window of a deal that ended closes (#128), after receipt or cancellation; null otherwise. */
+  ratingClosesAt: string | null
+  /** The current collector's own rating of the deal; null when they have not rated it. */
+  myRating: DealRating | null
+}
+
+/** A collector's side in a deal (#128). */
+export type DealRole = 'Seller' | 'Buyer'
+
+/**
+ * One side's rating of the other after a deal (#128). `isShown`: the other side has rated too, or the rating window has
+ * closed; until then only its rater sees it, and only until then can they change it.
+ */
+export interface DealRating {
+  id: string
+  offerId: string
+  raterId: string
+  raterDisplayName: string
+  raterAvatarUrl: string | null
+  ratedUserId: string
+  ratedAs: DealRole
+  stars: number
+  comment: string | null
+  dealCompleted: boolean
+  isShown: boolean
+  createdAt: string
+}
+
+/** A collector's shown deal ratings in short (#128). */
+export interface RatingSummary {
+  average: number
+  count: number
+}
+
+/** A collector's shown deal ratings (#128): the summary over all of them and one page, newest first. */
+export interface UserRatings {
+  average: number | null
+  count: number
+  asSellerCount: number
+  asBuyerCount: number
+  items: DealRating[]
+  hasMore: boolean
+}
+
+/** Stars 1 to 5 and an optional comment, given or changed (#128). */
+export interface RateDealPayload {
+  stars: number
+  comment?: string
 }
 
 export interface AuthContextValue {

@@ -6,9 +6,11 @@ import { getDistilleries } from '@/api/distilleriesApi'
 import { getNotifications } from '@/api/notificationsApi'
 import { searchProducts } from '@/api/productsApi'
 import { addWishListItem, getAllWishListItems } from '@/api/wishListApi'
+import i18n from '@/i18n'
 import bg from '@/i18n/bg.json'
 import MarketplacePage from '@/pages/MarketplacePage'
 import type { PublicWishListItem } from '@/types'
+import { bottle } from '../fixtures/bottles'
 import { productCard } from '../fixtures/products'
 import { publicWishListItem, wishListItem } from '../fixtures/wishList'
 import { fill, renderWithProviders, signIn } from '../testUtils'
@@ -73,6 +75,21 @@ describe('MarketplacePage', () => {
     expect(screen.getByRole('tab', { name: bg.marketplace.tabSearch })).toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: bg.marketplace.loginGateTitle })).not.toBeInTheDocument()
     expect(getMarketplace).toHaveBeenCalled()
+  })
+
+  it("names each listing's seller with their deal ratings in short (#128)", async () => {
+    signInCollector()
+    vi.mocked(getMarketplace).mockResolvedValue([
+      bottle({ name: 'Rated listing', isForSale: true, askingPrice: 90, userDisplayName: 'Cask Seller', ownerRating: { average: 4.5, count: 2 } }),
+      bottle({ name: 'New seller listing', isForSale: true, askingPrice: 80, userDisplayName: 'New Seller', ownerRating: null }),
+    ])
+
+    renderWithProviders(<MarketplacePage />, { route: '/marketplace' })
+
+    const rated = (await screen.findByText(i18n.t('marketplace.by', { name: 'Cask Seller' }))).parentElement!
+    expect(rated).toHaveTextContent(`4,5 (${i18n.t('ratings.count', { count: 2 })})`)
+    const unrated = screen.getByText(i18n.t('marketplace.by', { name: 'New Seller' })).parentElement!
+    expect(unrated).not.toHaveTextContent(i18n.t('ratings.count', { count: 2 }))
   })
 })
 

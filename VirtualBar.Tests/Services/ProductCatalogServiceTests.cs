@@ -1,8 +1,10 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Moq;
 using VirtualBar.Application.Common;
 using VirtualBar.Application.DTOs.Products;
 using VirtualBar.Application.Interfaces;
+using VirtualBar.Application.Options;
 using VirtualBar.Domain.Entities;
 using VirtualBar.Domain.Enums;
 using VirtualBar.Infrastructure.Decorators;
@@ -29,7 +31,8 @@ public sealed class ProductCatalogServiceTests
         var currentUser = new Mock<ICurrentUser>();
         currentUser.Setup(u => u.IsAuthenticated).Returns(isAuthenticated);
         currentUser.Setup(u => u.UserId).Returns(isAuthenticated ? Guid.NewGuid() : Guid.Empty);
-        return new ProductCatalogValidationDecorator(new ProductCatalogService(db, currentUser.Object), db);
+        return new ProductCatalogValidationDecorator(
+            new ProductCatalogService(db, currentUser.Object, Options.Create(new DealRatingOptions())), db);
     }
 
     private static Distillery SeedDistillery(AppDbContext db, string name = "Macallan", bool isDeleted = false)
@@ -1422,6 +1425,50 @@ public sealed class ProductCatalogServiceTests
         Assert.Equal(BottleCondition.Sealed, listing.Condition);
         Assert.Equal(2008, listing.VintageYear);
         Assert.Equal(older.ForSaleAt, listing.ForSaleAt);
+        Assert.Null(listing.SellerRating);
+    }
+
+    /// <summary>Each listing names its seller's shown deal ratings in short; a hidden one counts nowhere (#128).</summary>
+    [Fact]
+    public async Task GetProductAsync_Listings_GiveTheSellersShownRatingsInShort()
+    {
+        var db = CreateDbContext();
+        var product = SeedProduct(db);
+        var seller = SeedUser(db, "Seller");
+        var buyer = SeedUser(db, "Buyer");
+        SeedLinkedBottle(db, product.Id, seller.Id, isForSale: true, forSaleQuantity: 1, forSaleAt: DateTime.UtcNow, askingPrice: 99m);
+        foreach (var (stars, endedDaysAgo) in new[] { (5, 20), (3, 30), (1, 2) })
+        {
+            var sold = SeedLinkedBottle(db, null, seller.Id);
+            var offer = new Offer
+            {
+                BottleId = sold.Id,
+                BuyerId = buyer.Id,
+                SellerId = seller.Id,
+                OfferedPrice = 100m,
+                Currency = "EUR",
+                Status = OfferStatus.Accepted,
+                CompletedAt = DateTime.UtcNow.AddDays(-endedDaysAgo),
+            };
+            db.Offers.Add(offer);
+            db.DealRatings.Add(new DealRating
+            {
+                OfferId = offer.Id,
+                RaterId = buyer.Id,
+                RatedUserId = seller.Id,
+                RatedAs = DealRole.Seller,
+                Stars = stars,
+            });
+        }
+
+        db.SaveChanges();
+        var service = CreateService(db);
+
+        var result = await service.GetProductAsync(product.Id, CancellationToken.None);
+
+        var rating = Assert.Single(result.Data!.Listings).SellerRating!;
+        Assert.Equal(4, rating.Average);
+        Assert.Equal(2, rating.Count);
     }
 
     /// <summary>A visitor gets only the count of the listings, never the listings themselves (#102).</summary>

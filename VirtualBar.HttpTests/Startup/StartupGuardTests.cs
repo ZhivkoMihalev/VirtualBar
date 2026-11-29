@@ -26,6 +26,27 @@ public sealed class StartupGuardTests
         Assert.Contains("Jwt:Key", exception.Message);
     }
 
+    /// <summary>
+    /// The deal ratings' window is a setting (#128): 0 days would show every rating at once, and years would keep them
+    /// hidden, so a value outside 1–90 days, or one that is not a number, stops the app.
+    /// </summary>
+    [Theory]
+    [InlineData("0")]
+    [InlineData("91")]
+    [InlineData("-14")]
+    [InlineData("two weeks")]
+    public void Startup_WhenTheRatingWindowIsOutOfRange_Refuses(string days)
+    {
+        using var factory = new ApiFactory(UnusedConnectionString, new Dictionary<string, string>
+        {
+            ["DealRatings:RatingWindowDays"] = days,
+        });
+
+        var exception = Assert.Throws<InvalidOperationException>(() => factory.CreateClient());
+
+        Assert.Contains("DealRatings:RatingWindowDays", exception.Message);
+    }
+
     [Fact]
     public void Startup_WhenThePickupDirectoryIsSetOutsideDevelopment_Refuses()
     {

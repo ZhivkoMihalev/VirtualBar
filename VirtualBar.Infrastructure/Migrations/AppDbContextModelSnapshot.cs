@@ -510,6 +510,56 @@ namespace VirtualBar.Infrastructure.Migrations
                     b.ToTable("BottleReviewFlavors");
                 });
 
+            modelBuilder.Entity("VirtualBar.Domain.Entities.DealRating", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("OfferId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("RatedAs")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("RatedUserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("RaterId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Stars")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RaterId");
+
+                    b.HasIndex("OfferId", "RaterId")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.HasIndex("RatedUserId", "IsDeleted");
+
+                    b.ToTable("DealRatings");
+                });
+
             modelBuilder.Entity("VirtualBar.Domain.Entities.Distillery", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1383,6 +1433,33 @@ namespace VirtualBar.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Review");
+                });
+
+            modelBuilder.Entity("VirtualBar.Domain.Entities.DealRating", b =>
+                {
+                    b.HasOne("VirtualBar.Domain.Entities.Offer", "Offer")
+                        .WithMany()
+                        .HasForeignKey("OfferId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("VirtualBar.Domain.Entities.AppUser", "RatedUser")
+                        .WithMany()
+                        .HasForeignKey("RatedUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("VirtualBar.Domain.Entities.AppUser", "Rater")
+                        .WithMany()
+                        .HasForeignKey("RaterId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Offer");
+
+                    b.Navigation("RatedUser");
+
+                    b.Navigation("Rater");
                 });
 
             modelBuilder.Entity("VirtualBar.Domain.Entities.DistilleryCategory", b =>

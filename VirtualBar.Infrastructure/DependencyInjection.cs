@@ -147,6 +147,14 @@ public static class DependencyInjection
             sp.GetRequiredService<AppDbContext>(),
             sp.GetRequiredService<ICurrentUser>()));
 
+        services.Configure<DealRatingOptions>(configuration.GetSection(DealRatingOptions.SectionName));
+        services.AddScoped<DealRatingService>();
+        services.AddScoped<IDealRatingService>(sp => new DealRatingValidationDecorator(
+            sp.GetRequiredService<DealRatingService>(),
+            sp.GetRequiredService<AppDbContext>(),
+            sp.GetRequiredService<ICurrentUser>(),
+            sp.GetRequiredService<IOptions<DealRatingOptions>>()));
+
         // --- Collection value (bottle price estimation) ---
         services.Configure<PricingOptions>(configuration.GetSection(PricingOptions.SectionName));
         services.Configure<AnthropicOptions>(configuration.GetSection(AnthropicOptions.SectionName));

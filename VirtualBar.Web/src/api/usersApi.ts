@@ -1,5 +1,5 @@
 import { client } from './client'
-import type { UserProfile, UserSearchResult, UpdatedProfile } from '../types'
+import type { UpdatedProfile, UserProfile, UserRatings, UserSearchResult } from '../types'
 
 export async function getUserProfile(userId: string): Promise<UserProfile> {
   const { data } = await client.get<UserProfile>(`/users/${userId}`)
@@ -29,3 +29,7 @@ export const uploadAvatar = (file: File): Promise<UpdatedProfile> => {
     headers: { 'Content-Type': 'multipart/form-data' },
   }).then(r => r.data)
 }
+
+/** A collector's shown deal ratings (#128), for logged-in collectors only: the API answers a visitor 401. */
+export const getUserRatings = (userId: string, page = 1, pageSize = 10): Promise<UserRatings> =>
+  client.get<UserRatings>(`/users/${userId}/ratings`, { params: { page, pageSize } }).then(r => r.data)

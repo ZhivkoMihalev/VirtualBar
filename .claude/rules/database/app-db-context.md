@@ -45,6 +45,7 @@ paths:
 | `DistilleryPhotos` | Photos of a distillery an admin uploaded; the primary one is its page's header (#142) |
 | `WishListItems` | A collector's desired bottle criteria — matched against listings |
 | `Offers` | Purchase offers from one user to another on a specific bottle |
+| `DealRatings` | One side's rating of the other after a deal ended, hidden until both have rated or 14 days pass (#128) |
 | `PriceSnapshots` | Read-through cache of indicative per-product price estimates (5-day TTL) — powers Collection Value |
 | `BottleReviews` | One structured review per user per bottle: score 0–100 + tasting notes + flavors |
 | `BottleReviewFlavors` | Junction: review → flavor tag (composite PK; up to 5 per review) |

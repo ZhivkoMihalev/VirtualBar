@@ -1,3 +1,4 @@
+using VirtualBar.Application.DTOs.Ratings;
 using VirtualBar.Domain.Enums;
 
 namespace VirtualBar.Application.DTOs.Bottles;
@@ -70,4 +71,10 @@ public sealed class BottleDto
     public Guid? AcquiredFromUserId { get; set; }
 
     public string? AcquiredFromDisplayName { get; set; }
+
+    /// <summary>
+    /// The owner's shown deal ratings in short (#128), on the marketplace only, which is for logged-in collectors; null
+    /// elsewhere and for an owner with no shown rating.
+    /// </summary>
+    public RatingSummaryDto? OwnerRating { get; set; }
 }

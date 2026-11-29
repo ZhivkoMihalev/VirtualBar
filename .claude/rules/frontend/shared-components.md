@@ -26,6 +26,8 @@ paths:
   - Shows a listed bottle to non-owners in `ListingSection`: the asking price (per bottle when several are offered) and
     the available count. A visitor gets no price from the API, so the section shows a "Влез, за да видиш цената" link
     to `/login` (`bottle.loginToSeePrice`) in its place, with the count still visible (#103).
+  - For a logged-in collector it also names the seller with their deal ratings in short (#128), read through
+    `useUserRatings`; a visitor's panel sends no ratings request.
   - `EstimateSection` (price estimate) for authenticated users only — the `/api/prices` endpoint is `[Authorize]`, so
     rendering it anonymously would 401-redirect to `/login`.
   - `LikesSection`, `ReviewsSection` (aggregate header + one-per-user review form + review list; form
@@ -72,6 +74,13 @@ paths:
     заглавна" (the order request with that photo first), and delete after an `AlertDialog`.
   - Photo errors show inside the dialog, since a toast would sit behind its overlay. Every change invalidates the page's
     query, which holds the photos.
+- `src/components/ratings/` — the deal ratings (#128, `.claude/rules/domain/deal-ratings.md`):
+  - `Stars` (read out as "4 of 5 stars") and `StarInput` (a radio group, one radio per star) in `Stars.tsx`;
+  - `RatingSummaryBadge`: "★ 4,8 (12 оценки)", on the marketplace card, the product page's listings and the panel;
+  - `RateDealDialog`: rate the other side of a deal, or change a hidden rating, from "ОФЕРТИ";
+  - `UserRatingsSummary`: the summary on a public bar, opening the list of ratings with "Покажи още";
+  - `useUserRatings` (query `['ratings', userId]`): the first page of a collector's ratings, shared by the bar and the
+    panel, for logged-in collectors only.
 - `src/components/OwnerChip.tsx` (a collector linked to their bar, `×N` past one bottle) and
   `src/components/PageSection.tsx` (a titled `<section>` with a small caps `<h2>`) — shared by the product page and the
   distillery page.

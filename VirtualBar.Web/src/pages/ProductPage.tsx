@@ -15,6 +15,7 @@ import NavBar from '../components/NavBar'
 import Avatar from '../components/Avatar'
 import OwnerChip from '../components/OwnerChip'
 import Section from '../components/PageSection'
+import RatingSummaryBadge from '../components/ratings/RatingSummaryBadge'
 import BottleDetailPanel from '../components/BottleDetailPanel'
 import PriceEstimateView from '../components/PriceEstimateView'
 import ReviewsAggregate from '../components/reviews/ReviewsAggregate'
@@ -242,6 +243,7 @@ function ListingRow({
         <Avatar displayName={listing.sellerDisplayName} avatarUrl={listing.sellerAvatarUrl} size={32} />
         <span className="truncate text-sm font-medium">{listing.sellerDisplayName}</span>
       </Link>
+      {listing.sellerRating && <RatingSummaryBadge summary={listing.sellerRating} />}
 
       <div className="flex flex-wrap items-center gap-1.5">
         <Badge variant="outline">{t(`addBottle.condition${listing.condition}`)}</Badge>

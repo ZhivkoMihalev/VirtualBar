@@ -1,12 +1,21 @@
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getNotifications } from '@/api/notificationsApi'
-import { acceptOffer, cancelDeal, confirmReceipt, getReceivedOffers, getSentOffers } from '@/api/offersApi'
+import {
+  acceptOffer,
+  cancelDeal,
+  confirmReceipt,
+  getReceivedOffers,
+  getSentOffers,
+  rateDeal,
+  updateDealRating,
+} from '@/api/offersApi'
+import i18n from '@/i18n'
 import bg from '@/i18n/bg.json'
 import OffersPage from '@/pages/OffersPage'
-import { offer } from '../fixtures/offers'
-import { apiError, renderWithProviders, signIn } from '../testUtils'
+import { dealRating, offer } from '../fixtures/offers'
+import { apiError, fill, renderWithProviders, signIn } from '../testUtils'
 
 vi.mock('@/api/messagesApi')
 vi.mock('@/api/notificationsApi')
@@ -100,5 +109,122 @@ describe('OffersPage', () => {
     for (const action of [bg.offers.accept, bg.offers.decline, bg.offers.cancelDeal, bg.offers.confirmReceipt]) {
       expect(screen.queryByRole('button', { name: action })).not.toBeInTheDocument()
     }
+  })
+})
+
+describe('OffersPage — rating a deal (#128)', () => {
+  const OPEN = '2099-01-01T10:00:00Z'
+  const CLOSED = '2020-01-01T10:00:00Z'
+  const formatted = (iso: string) =>
+    new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+
+  beforeEach(() => {
+    vi.mocked(getReceivedOffers).mockResolvedValue([])
+    vi.mocked(getSentOffers).mockResolvedValue([])
+  })
+
+  it('lets the seller rate a completed deal, and sends the stars and the trimmed comment', async () => {
+    const completed = offer({ status: 'Accepted', ratingClosesAt: OPEN })
+    vi.mocked(getReceivedOffers).mockResolvedValue([completed])
+    vi.mocked(rateDeal).mockResolvedValue(dealRating({ offerId: completed.id }))
+    renderOffers()
+
+    expect(
+      await screen.findByText(i18n.t('ratings.rateHint', { name: 'Buyer', date: formatted(OPEN) })),
+    ).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: bg.ratings.rate }))
+
+    const dialog = await screen.findByRole('dialog', { name: i18n.t('ratings.rateTitle', { name: 'Buyer' }) })
+    expect(within(dialog).getByText(i18n.t('ratings.rateExplanation', { name: 'Buyer' }))).toBeInTheDocument()
+    const save = within(dialog).getByRole('button', { name: bg.ratings.save })
+    expect(save).toBeDisabled()
+    await userEvent.click(within(dialog).getByRole('radio', { name: i18n.t('ratings.star', { count: 4 }) }))
+    await fill(within(dialog).getByLabelText(bg.ratings.commentLabel), '  Paid at once.  ')
+    await userEvent.click(save)
+
+    await waitFor(() => expect(rateDeal).toHaveBeenCalledWith(completed.id, { stars: 4, comment: 'Paid at once.' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+    expect(updateDealRating).not.toHaveBeenCalled()
+  })
+
+  it('lets a cancelled deal be rated too, and sends no comment when none is written', async () => {
+    const cancelled = offer({ status: 'Cancelled', ratingClosesAt: OPEN })
+    vi.mocked(getSentOffers).mockResolvedValue([cancelled])
+    vi.mocked(rateDeal).mockResolvedValue(dealRating({ offerId: cancelled.id, dealCompleted: false }))
+    renderOffers()
+
+    await userEvent.click(screen.getByRole('tab', { name: bg.offers.tabSent }))
+    await userEvent.click(await screen.findByRole('button', { name: bg.ratings.rate }))
+    const dialog = await screen.findByRole('dialog', { name: i18n.t('ratings.rateTitle', { name: 'Seller' }) })
+    await userEvent.click(within(dialog).getByRole('radio', { name: i18n.t('ratings.star', { count: 1 }) }))
+    await userEvent.click(within(dialog).getByRole('button', { name: bg.ratings.save }))
+
+    await waitFor(() => expect(rateDeal).toHaveBeenCalledWith(cancelled.id, { stars: 1, comment: undefined }))
+  })
+
+  it('shows the buyer their hidden rating, and lets them change it', async () => {
+    const rating = dealRating({ stars: 3, comment: 'Slow, but well packed.' })
+    const completed = offer({ status: 'Accepted', ratingClosesAt: OPEN, myRating: rating })
+    vi.mocked(getSentOffers).mockResolvedValue([completed])
+    vi.mocked(updateDealRating).mockResolvedValue({ ...rating, stars: 5 })
+    renderOffers()
+
+    await userEvent.click(screen.getByRole('tab', { name: bg.offers.tabSent }))
+    expect(await screen.findByRole('img', { name: i18n.t('ratings.starsOutOf', { stars: 3 }) })).toBeInTheDocument()
+    expect(
+      screen.getByText(i18n.t('ratings.hiddenUntil', { name: 'Seller', date: formatted(OPEN) })),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: bg.ratings.rate })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: bg.ratings.edit }))
+
+    const dialog = await screen.findByRole('dialog')
+    expect(within(dialog).getByRole('radio', { name: i18n.t('ratings.star', { count: 3 }) })).toBeChecked()
+    expect(within(dialog).getByLabelText(bg.ratings.commentLabel)).toHaveValue('Slow, but well packed.')
+    await userEvent.click(within(dialog).getByRole('radio', { name: i18n.t('ratings.star', { count: 5 }) }))
+    await userEvent.click(within(dialog).getByRole('button', { name: bg.ratings.save }))
+
+    await waitFor(() =>
+      expect(updateDealRating).toHaveBeenCalledWith(completed.id, { stars: 5, comment: 'Slow, but well packed.' }),
+    )
+    expect(rateDeal).not.toHaveBeenCalled()
+  })
+
+  it('shows a rating that already shows, with no way to change it', async () => {
+    const completed = offer({
+      status: 'Accepted',
+      ratingClosesAt: OPEN,
+      myRating: dealRating({ stars: 5, isShown: true }),
+    })
+    vi.mocked(getReceivedOffers).mockResolvedValue([completed])
+    renderOffers()
+
+    expect(await screen.findByText(bg.ratings.shown)).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: bg.ratings.edit })).not.toBeInTheDocument()
+  })
+
+  it('offers no rating once the fourteen days have passed, nor for an offer that never became a deal', async () => {
+    vi.mocked(getReceivedOffers).mockResolvedValue([
+      offer({ status: 'Accepted', ratingClosesAt: CLOSED, bottleName: 'Old deal' }),
+      offer({ status: 'Declined', bottleName: 'Declined offer' }),
+    ])
+    renderOffers()
+
+    expect(await screen.findByText('Old deal')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: bg.ratings.rate })).not.toBeInTheDocument()
+  })
+
+  it('says when the rating was not saved, and reloads the offers to show where the deal stands', async () => {
+    const completed = offer({ status: 'Accepted', ratingClosesAt: OPEN })
+    vi.mocked(getReceivedOffers).mockResolvedValue([completed])
+    vi.mocked(rateDeal).mockRejectedValue(apiError(409, { error: 'You have already rated this deal.' }))
+    renderOffers()
+
+    await userEvent.click(await screen.findByRole('button', { name: bg.ratings.rate }))
+    const dialog = await screen.findByRole('dialog')
+    await userEvent.click(within(dialog).getByRole('radio', { name: i18n.t('ratings.star', { count: 2 }) }))
+    await userEvent.click(within(dialog).getByRole('button', { name: bg.ratings.save }))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(bg.ratings.errorSave)
+    await waitFor(() => expect(getReceivedOffers).toHaveBeenCalledTimes(2))
   })
 })

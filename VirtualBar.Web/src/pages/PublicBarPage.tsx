@@ -14,6 +14,7 @@ import BottleDetailPanel from '../components/BottleDetailPanel'
 import Avatar from '../components/Avatar'
 import BadgeChip from '../components/BadgeChip'
 import NavBar from '../components/NavBar'
+import UserRatingsSummary from '../components/ratings/UserRatingsSummary'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -165,6 +166,9 @@ export default function PublicBarPage() {
                       following: t('publicBar.following', { count: profile.followingCount }),
                     })}
                   </div>
+
+                  {/* Deal ratings are for logged-in collectors only, like the marketplace (#128). */}
+                  {user && <UserRatingsSummary userId={profile.id} displayName={profile.displayName} />}
                 </div>
 
                 {canFollow && (

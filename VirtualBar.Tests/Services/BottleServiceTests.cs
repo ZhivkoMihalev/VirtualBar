@@ -1341,6 +1341,53 @@ public sealed class BottleServiceTests
         Assert.Equal(bottle.Id, result.Data![0].Id);
     }
 
+    /// <summary>A deal rating of <paramref name="seller"/> as a seller whose window closed, so it shows (#128).</summary>
+    private static void SeedShownSellerRating(AppDbContext db, AppUser seller, int stars)
+    {
+        var buyer = SeedUser(db, $"Buyer {Guid.NewGuid():N}");
+        var sold = SeedBottle(db, seller.Id, "Sold bottle");
+        var offer = new Offer
+        {
+            BottleId = sold.Id,
+            BuyerId = buyer.Id,
+            SellerId = seller.Id,
+            OfferedPrice = 100m,
+            Currency = "EUR",
+            Status = OfferStatus.Accepted,
+            CompletedAt = DateTime.UtcNow.AddDays(-20),
+        };
+        db.Offers.Add(offer);
+        db.DealRatings.Add(new DealRating
+        {
+            OfferId = offer.Id,
+            RaterId = buyer.Id,
+            RatedUserId = seller.Id,
+            RatedAs = DealRole.Seller,
+            Stars = stars,
+        });
+        db.SaveChanges();
+    }
+
+    [Fact]
+    public async Task GetMarketplaceAsync_GivesEachListingItsOwnersShownRatingsInShort()
+    {
+        var db = CreateDbContext();
+        var rated = SeedUser(db, "Rated seller");
+        var unrated = SeedUser(db, "New seller");
+        SeedShownSellerRating(db, rated, 5);
+        SeedShownSellerRating(db, rated, 4);
+        var ratedListing = SeedBottle(db, rated.Id, "Ardbeg Uigeadail", isForSale: true);
+        var unratedListing = SeedBottle(db, unrated.Id, "Lagavulin 16", isForSale: true);
+        var service = CreateBottleService(db, Guid.NewGuid());
+
+        var result = await service.GetMarketplaceAsync(new MarketplaceQuery(), CancellationToken.None);
+
+        var ratedRating = result.Data!.Single(b => b.Id == ratedListing.Id).OwnerRating!;
+        Assert.Equal(4.5, ratedRating.Average);
+        Assert.Equal(2, ratedRating.Count);
+        Assert.Null(result.Data!.Single(b => b.Id == unratedListing.Id).OwnerRating);
+    }
+
     [Fact]
     public async Task GetMarketplaceAsync_WhenSearchDoesNotMatchDistilleryName_ReturnsEmpty()
     {

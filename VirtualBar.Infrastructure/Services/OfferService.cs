@@ -70,7 +70,7 @@ public sealed class OfferService(
             .OrderByDescending(o => o.CreatedAt)
             .ToListAsync(cancellationToken);
 
-        return Result<List<OfferDto>>.Ok(offers.Select(o => Map(o)).ToList());
+        return Result<List<OfferDto>>.Ok(await WithOwnRatingsAsync(offers, cancellationToken));
     }
 
     public async Task<Result<List<OfferDto>>> GetSentAsync(CancellationToken cancellationToken)
@@ -83,7 +83,23 @@ public sealed class OfferService(
             .OrderByDescending(o => o.CreatedAt)
             .ToListAsync(cancellationToken);
 
-        return Result<List<OfferDto>>.Ok(offers.Select(o => Map(o)).ToList());
+        return Result<List<OfferDto>>.Ok(await WithOwnRatingsAsync(offers, cancellationToken));
+    }
+
+    /// <summary>The offers with the current collector's own rating of each deal (#128), so the page knows what to offer.</summary>
+    private async Task<List<OfferDto>> WithOwnRatingsAsync(List<Offer> offers, CancellationToken cancellationToken)
+    {
+        var ratings = await DealRatingQueries.OwnRatingsAsync(
+            db, currentUser.UserId, offers.Select(o => o.Id).ToList(), cancellationToken);
+
+        return offers
+            .Select(o =>
+            {
+                var dto = Map(o);
+                dto.MyRating = ratings.GetValueOrDefault(o.Id);
+                return dto;
+            })
+            .ToList();
     }
 
     public async Task<Result<OfferDto>> AcceptAsync(Guid offerId, CancellationToken cancellationToken)
@@ -398,6 +414,7 @@ public sealed class OfferService(
         CompletedAt = offer.CompletedAt,
         CancelledAt = offer.CancelledAt,
         CreatedAt = offer.CreatedAt,
+        RatingClosesAt = DealRatingLimits.RatingClosesAt(offer.Status, offer.CompletedAt, offer.CancelledAt),
     };
 
     private static OfferDto Map(Offer offer) => new()
@@ -417,5 +434,6 @@ public sealed class OfferService(
         CompletedAt = offer.CompletedAt,
         CancelledAt = offer.CancelledAt,
         CreatedAt = offer.CreatedAt,
+        RatingClosesAt = DealRatingLimits.RatingClosesAt(offer.Status, offer.CompletedAt, offer.CancelledAt),
     };
 }

@@ -1,0 +1,95 @@
+---
+paths:
+  - "**/*Rating*"
+  - "**/rating*"
+---
+
+# Deal ratings
+
+Buyer and seller rate each other after a deal (#128), so a collector's past deals are a trust signal on their bar and
+next to their listings. The owner's decisions (2026-11-29) are recorded in #128.
+
+## DealRating
+One side's rating of the other. `BaseEntity` (soft delete).
+| Property | Type | Notes |
+|---|---|---|
+| `OfferId` | `Guid` | FK → Offer (`Restrict`): the offer of the deal |
+| `RaterId` | `Guid` | FK → AppUser (`Restrict`): who gives the rating |
+| `RatedUserId` | `Guid` | FK → AppUser (`Restrict`): who receives it |
+| `RatedAs` | `DealRole` | The rated collector's side: `Seller` or `Buyer` (append-only enum) |
+| `Stars` | `int` | 1 to 5 |
+| `Comment` | `string?` | Trimmed, a blank one is null; `nvarchar(500)` |
+
+- **One live rating per side per deal:** a filtered unique index on `(OfferId, RaterId)` `WHERE [IsDeleted] = 0`. The
+  decorator's pre-check is a fast path; `DealRatingService.RateAsync` maps the lost race's `DbUpdateException` to
+  `Conflict`, as reviews do.
+- An index on `(RatedUserId, IsDeleted)` serves the summaries.
+- The buyer rates the seller (`RatedAs = Seller`) and the seller rates the buyer (`RatedAs = Buyer`).
+
+## When a deal can be rated
+- **A deal that ended:** the buyer confirmed receipt (`Accepted`, `CompletedAt`) or one side cancelled it (`Cancelled`,
+  `CancelledAt`), whoever cancelled (`.claude/rules/domain/offers.md`). A pending, declined, withdrawn or
+  awaiting-receipt offer cannot be rated.
+- **Within 14 days** of that end (`DealRatingLimits.RatingWindow`). `DealRatingLimits.RatingClosesAt` gives the moment
+  the window closes, or null for an offer that has not ended and for one accepted before #130, which has no
+  `CompletedAt`.
+- A deal that waits for receipt and that nobody confirms or cancels stays unrated: nothing ends a deal by itself.
+
+## Shown or hidden
+- **A rating is hidden** until the other side has rated the deal too, or its window has closed. Then both show. So
+  nobody can answer a bad rating with a bad one.
+- **Computed on read**, with no stored flag and no background job: `DealRatingQueries.IsShown` is one expression the
+  database filters by, and the same rule decides in memory once compiled, for the ratings, the offers lists and the
+  listings alike.
+- **Only its rater sees a hidden rating** (in the offers lists). It counts in no summary, and the rated collector does
+  not see it either.
+- **It can be changed only while hidden**; once shown it is final. No rating is ever deleted.
+
+## API endpoints
+All `[Authorize]`: a visitor gets `401`, so the frontend never asks for ratings without a session.
+- `POST /api/offers/{id}/rating` (`RateDealRequest`: `Stars`, `Comment`) → the `DealRatingDto` as its rater sees it.
+  - `400` stars outside 1–5, a comment over 500 characters once trimmed, a deal that has not ended, or its 14 days
+    have passed; `403` neither buyer nor seller; `404` unknown or deleted offer; `409` already rated.
+- `PUT /api/offers/{id}/rating` → the changed rating. `400` and `403` as above; `404` unknown offer, or the caller has
+  not rated it; `409` the rating already shows.
+- `GET /api/users/{userId}/ratings?page=&pageSize=` → `UserRatingsDto`: over the shown ratings only, `Average` (one
+  decimal, null with none), `Count`, `AsSellerCount`, `AsBuyerCount`, and one page of them newest first (`Items`,
+  `HasMore` from `pageSize + 1`).
+  - Each `DealRatingDto` says the rater (`RaterDisplayName`, `RaterAvatarUrl`), `RatedAs`, `DealCompleted` (false for a
+    cancelled deal) and `IsShown`.
+  - `page` below 1 reads as 1, beyond 1000 → `400`; `pageSize` clamped 1–50 (default 10); `404` unknown collector.
+
+## Where ratings show
+- **The offers lists** (`GET /api/offers/received`, `/sent`): each `OfferDto` carries `RatingClosesAt` and `MyRating`,
+  the caller's own rating with `IsShown`.
+- **The listings:** `BottleDto.OwnerRating` on the marketplace only, and `ProductListingDto.SellerRating` on the product
+  page, as a `RatingSummaryDto` (`Average`, `Count`) over the shown ratings, from `DealRatingQueries.SummariesAsync`.
+  Both endpoints are for logged-in collectors only. A seller with no shown rating gets null.
+- **Notification:** `DealRated` goes to the rated collector each time the other side rates. It names the bottle
+  (`ResourceId` = the offer) but never the stars, since the rating may still be hidden from them.
+
+## Frontend
+- **"ОФЕРТИ"** (`OffersPage`): a deal that ended shows "Оцени" while its 14 days last (`ratings.rateHint` names the last
+  day). `RateDealDialog` takes 1–5 stars and a comment of up to 500 characters, and says the rating stays hidden first.
+  - Once rated, the deal shows the stars given, "hidden until … rates you too or until <date>" (`ratings.hiddenUntil`)
+    and "Промени оценката" while hidden, or that it shows and is final (`ratings.shown`).
+  - A refusal shows `ratings.errorSave` and reloads the offers, since the deal may have moved on.
+- **The public bar:** for a logged-in collector, `UserRatingsSummary` under the stats shows "★ 4,8 (12 оценки)",
+  which opens the list (role, completed or cancelled, stars, comment, rater, date; "Покажи още"), or "Още няма оценки от
+  сделки". A visitor sees nothing and the page sends no ratings request.
+- **Next to a seller:** `RatingSummaryBadge` on the marketplace card, in the product page's listings, and in
+  `BottleDetailPanel`'s listing section, which reads the seller's ratings through `useUserRatings` (query
+  `['ratings', userId]`, shared with the bar) for a logged-in collector only.
+- **The bell:** a `DealRated` notification opens "ОФЕРТИ".
+- Rating or changing invalidates `['offers']` and `['ratings']`.
+
+## Not built (later)
+- Badges for good ratings (e.g. "Trusted seller"): a later issue, once there are ratings to count (decision 5 in #128).
+- Disputes or reporting an unfair rating.
+
+## Related rules
+- The deal itself, its end and the offers lists: `.claude/rules/domain/offers.md`.
+- `DealRated`: `.claude/rules/domain/notifications.md`.
+- The seller's summary on listings: `.claude/rules/domain/bottles.md` (marketplace) and `.claude/rules/domain/catalog.md`
+  (product page).
+- The components: `.claude/rules/frontend/shared-components.md`.

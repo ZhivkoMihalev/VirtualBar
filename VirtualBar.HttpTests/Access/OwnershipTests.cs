@@ -211,6 +211,32 @@ public sealed class OwnershipTests(ApiHosts hosts)
     }
 
     [SqlServerFact]
+    public async Task RateDeal_WhenTheCallerIsNeitherBuyerNorSeller_Returns403()
+    {
+        var (seller, buyer) = await TwoCollectorsAsync();
+        var outsider = await Collector.RegisterAsync(Api, "outsider");
+        var offerId = await CompletedDealAsync(seller, buyer);
+
+        var response = await outsider.Client.PostAsJsonAsync($"/api/offers/{offerId}/rating", new { stars = 1 });
+
+        await CollectorApi.AssertRefusedAsync(response, HttpStatusCode.Forbidden);
+    }
+
+    [SqlServerFact]
+    public async Task UpdateDealRating_WhenTheCallerIsNeitherBuyerNorSeller_Returns403()
+    {
+        var (seller, buyer) = await TwoCollectorsAsync();
+        var outsider = await Collector.RegisterAsync(Api, "outsider");
+        var offerId = await CompletedDealAsync(seller, buyer);
+        await CollectorApi.AssertSucceededAsync(
+            await buyer.Client.PostAsJsonAsync($"/api/offers/{offerId}/rating", new { stars = 5 }));
+
+        var response = await outsider.Client.PutAsJsonAsync($"/api/offers/{offerId}/rating", new { stars = 1 });
+
+        await CollectorApi.AssertRefusedAsync(response, HttpStatusCode.Forbidden);
+    }
+
+    [SqlServerFact]
     public async Task WithdrawProductRequest_WhenTheRequestBelongsToAnotherCollector_Returns403()
     {
         var (owner, other) = await TwoCollectorsAsync();
@@ -260,4 +286,13 @@ public sealed class OwnershipTests(ApiHosts hosts)
 
     private async Task<(Collector Owner, Collector Other)> TwoCollectorsAsync() =>
         (await Collector.RegisterAsync(Api, "owner"), await Collector.RegisterAsync(Api, "other"));
+
+    /// <summary>A deal the seller accepted and the buyer confirmed, which both of them may rate (#128).</summary>
+    private static async Task<Guid> CompletedDealAsync(Collector seller, Collector buyer)
+    {
+        var offerId = await buyer.MakeOfferAsync(await seller.AddBottleAsync());
+        await CollectorApi.AssertSucceededAsync(await seller.Client.PatchAsync($"/api/offers/{offerId}/accept", content: null));
+        await CollectorApi.AssertSucceededAsync(await buyer.Client.PatchAsync($"/api/offers/{offerId}/confirm-receipt", content: null));
+        return offerId;
+    }
 }

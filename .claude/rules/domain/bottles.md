@@ -133,6 +133,8 @@ paths:
   newest. `400` empty `userId`. A visitor gets no price (see above).
 - `GET /api/bottles/{id}` — `[AllowAnonymous]`; one bottle. `404` missing or deleted. A visitor gets no price.
 - `GET /api/bottles/marketplace?search=&category=&sort=` — `[Authorize]` (#100); every listed bottle (`MarketplaceQuery`).
+  - Each bottle carries `OwnerRating`, its owner's shown deal ratings in short, or null (#128,
+    `.claude/rules/domain/deal-ratings.md`); no other bottle endpoint fills it.
   - `search` (trimmed, blank = none) matches the bottle name or its distillery's name; `category` filters.
   - `sort` is `price_asc`, `price_desc` or `newest`; any other value, or none, is `newest` (`CreatedAt` ↓).
 - `POST /api/bottles` — add (`AddBottleRequest`) → `201` with the bottle.
@@ -205,6 +207,8 @@ Composite PK: `(BottleId, UserId)`. No `BaseEntity`.
 
 ## Related rules
 Bottle code also does work that other rule files describe:
+- `BottleService.GetMarketplaceAsync` gives each listing its owner's deal ratings in short
+  (`.claude/rules/domain/deal-ratings.md`).
 - `BottleService.AddBottleAsync` links the bottle to the catalog (`.claude/rules/domain/catalog.md`, Add-bottle resolution
   order), notifies followers (`NewBottleFromFollowing`) and evaluates badges (`BottleAdded`).
 - `AddBottleAsync` and `UpdateBottleAsync` record a linked bottle's barcode for its product (`ProductBarcode`,

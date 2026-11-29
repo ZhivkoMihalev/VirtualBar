@@ -179,7 +179,9 @@ Canonical catalog entry for a spirits product. Not user-owned.
     - `ListingsCount` (the same count as the catalog card's) for everyone, and every for-sale `Listings` entry
       (newest first) **only for a logged-in caller**: a visitor gets `listings: []`, since the listings (seller, price)
       are for collectors, like the marketplace (#102). `ProductCatalogService` branches on `ICurrentUser.IsAuthenticated`
-      (viewer-dependent content, like `FeedService`; not a validation, so it is not in the decorator);
+      (viewer-dependent content, like `FeedService`; not a validation, so it is not in the decorator). Each listing
+      carries `SellerRating`, the seller's shown deal ratings in short, or null (#128,
+      `.claude/rules/domain/deal-ratings.md`);
     - the 5 `LatestReviews`;
     - `VintageYear`, `ReleaseYear` and `OtherYears`: the other products of a dated product's line (see Years), oldest
       first, each as a `ProductYearDto` with its year, average score and listings count; empty for an undated product.

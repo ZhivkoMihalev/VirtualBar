@@ -1,3 +1,4 @@
+using VirtualBar.Application.DTOs.Ratings;
 using VirtualBar.Domain.Enums;
 
 namespace VirtualBar.Application.DTOs.Products;
@@ -25,4 +26,7 @@ public sealed class ProductListingDto
     public int? VintageYear { get; set; }
 
     public DateTime? ForSaleAt { get; set; }
+
+    /// <summary>The seller's shown deal ratings in short (#128); null for a seller with no shown rating.</summary>
+    public RatingSummaryDto? SellerRating { get; set; }
 }

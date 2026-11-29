@@ -339,15 +339,24 @@ public sealed class BottleService(
 
         var bottles = await q.ToListAsync(cancellationToken);
 
+        // Each seller's ratings in short (#128): the marketplace is for logged-in collectors, so it may show them.
+        var ratings = await DealRatingQueries.SummariesAsync(
+            db, bottles.Select(b => b.UserId).Distinct().ToList(), cancellationToken);
+
         return Result<List<BottleDto>>.Ok(
             bottles
-            .Select(b => MapToDto(
-                b,
-                b.Likes.Count,
-                b.Comments.Count,
-                b.Reviews.Any() ? Math.Round(b.Reviews.Average(r => (double)r.Score), 1) : (double?)null,
-                b.Reviews.Count,
-                b.User.DisplayName))
+            .Select(b =>
+            {
+                var dto = MapToDto(
+                    b,
+                    b.Likes.Count,
+                    b.Comments.Count,
+                    b.Reviews.Any() ? Math.Round(b.Reviews.Average(r => (double)r.Score), 1) : (double?)null,
+                    b.Reviews.Count,
+                    b.User.DisplayName);
+                dto.OwnerRating = ratings.GetValueOrDefault(b.UserId);
+                return dto;
+            })
             .ToList());
     }
 

@@ -5,6 +5,7 @@ import { getBottleComments, updateBottle } from '@/api/bottlesApi'
 import { getNotifications } from '@/api/notificationsApi'
 import { getBottleEstimate } from '@/api/pricesApi'
 import { getReviews } from '@/api/reviewsApi'
+import { getUserRatings } from '@/api/usersApi'
 import BottleDetailPanel from '@/components/BottleDetailPanel'
 import i18n from '@/i18n'
 import bg from '@/i18n/bg.json'
@@ -18,6 +19,7 @@ vi.mock('@/api/notificationsApi')
 vi.mock('@/api/offersApi')
 vi.mock('@/api/pricesApi')
 vi.mock('@/api/reviewsApi')
+vi.mock('@/api/usersApi')
 vi.mock('@zxing/browser', async () => (await import('../fakeCamera')).zxingBrowserMock())
 vi.mock('@zxing/library', async () => (await import('../fakeCamera')).zxingLibraryMock())
 
@@ -39,6 +41,14 @@ describe('BottleDetailPanel', () => {
   beforeEach(() => {
     vi.mocked(getBottleComments).mockResolvedValue([])
     vi.mocked(getReviews).mockResolvedValue(noReviews())
+    vi.mocked(getUserRatings).mockResolvedValue({
+      average: null,
+      count: 0,
+      asSellerCount: 0,
+      asBuyerCount: 0,
+      items: [],
+      hasMore: false,
+    })
   })
 
   it("links the bottle's distillery to its page (#129)", async () => {
@@ -64,6 +74,8 @@ describe('BottleDetailPanel', () => {
     expect(screen.getByRole('link', { name: bg.bottle.loginToSeePrice })).toHaveAttribute('href', '/login')
     expect(screen.getByText(i18n.t('bottle.availableForSale', { count: 2 }))).toBeInTheDocument()
     expect(screen.queryByText(bg.bottle.perBottle)).not.toBeInTheDocument()
+    // The seller's deal ratings are for logged-in collectors only (#128): a visitor's panel asks for none.
+    expect(getUserRatings).not.toHaveBeenCalled()
   })
 
   it('shows a logged-in collector the price of a listed bottle, and no login link', async () => {
@@ -77,6 +89,24 @@ describe('BottleDetailPanel', () => {
     expect(screen.getByText(bg.bottle.perBottle)).toBeInTheDocument()
     expect(screen.getByText(i18n.t('bottle.availableForSale', { count: 2 }))).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: bg.bottle.loginToSeePrice })).not.toBeInTheDocument()
+  })
+
+  it("shows a logged-in collector the seller's deal ratings in short next to the price (#128)", async () => {
+    signInCollector()
+    vi.mocked(getUserRatings).mockResolvedValue({
+      average: 4.7,
+      count: 3,
+      asSellerCount: 3,
+      asBuyerCount: 0,
+      items: [],
+      hasMore: false,
+    })
+    const listed = bottle({ isForSale: true, forSaleQuantity: 1, askingPrice: 150, currency: 'EUR', userDisplayName: 'Cask Seller' })
+    renderPanel(listed, signedInUser.id)
+
+    expect(await screen.findByText(`4,7 (${i18n.t('ratings.count', { count: 3 })})`)).toBeInTheDocument()
+    expect(screen.getByText(i18n.t('marketplace.by', { name: 'Cask Seller' }))).toBeInTheDocument()
+    expect(getUserRatings).toHaveBeenCalledWith(listed.userId)
   })
 
   it('shows a visitor no sale box for a bottle that is not for sale', async () => {

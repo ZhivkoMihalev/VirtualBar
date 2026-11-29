@@ -93,6 +93,10 @@ function describe(item: NotificationItem, t: (key: string, opts?: Record<string,
       return item.resourceName
         ? t('notifications.dealCancelled', { bottle: item.resourceName })
         : t('notifications.dealCancelledNoName')
+    case 'DealRated':
+      return item.resourceName
+        ? t('notifications.dealRated', { bottle: item.resourceName })
+        : t('notifications.dealRatedNoName')
   }
 }
 
@@ -114,6 +118,7 @@ function targetPath(item: NotificationItem): string | null {
     case 'OfferDeclined':
     case 'SaleCompleted':
     case 'DealCancelled':
+    case 'DealRated':
       return '/offers'
     case 'BadgeEarned':
     case 'ProductRequestApproved':

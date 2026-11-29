@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import type { ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -10,10 +9,12 @@ import { getProductEstimate } from '../api/pricesApi'
 import { getBottle } from '../api/bottlesApi'
 import { addWishListItem, getWishList } from '../api/wishListApi'
 import { useAuth } from '../contexts/useAuth'
-import type { ProductDetail, ProductListing, ProductOwner } from '../types'
+import type { ProductDetail, ProductListing } from '../types'
 import { CATEGORY_COLORS } from '../lib/bottlePalette'
 import NavBar from '../components/NavBar'
 import Avatar from '../components/Avatar'
+import OwnerChip from '../components/OwnerChip'
+import Section from '../components/PageSection'
 import BottleDetailPanel from '../components/BottleDetailPanel'
 import PriceEstimateView from '../components/PriceEstimateView'
 import ReviewsAggregate from '../components/reviews/ReviewsAggregate'
@@ -32,15 +33,6 @@ const isNotFound = (error: unknown) => isAxiosError(error) && error.response?.st
 interface OpenBottle {
   bottleId: string
   ownerId: string
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="mt-10">
-      <h2 className="mb-4 text-xs font-medium uppercase tracking-widest text-muted-foreground">{title}</h2>
-      {children}
-    </section>
-  )
 }
 
 function Fact({ label, value }: { label: string; value: string | number }) {
@@ -95,9 +87,8 @@ function ProductHeader({ product }: { product: ProductDetail }) {
   const { t } = useTranslation()
   const { isAuthenticated } = useAuth()
   const cat = CATEGORY_COLORS[product.category]
-  const maker = [product.brand, product.distilleryName !== product.brand ? product.distilleryName : null]
-    .filter(Boolean)
-    .join(' · ')
+  // The distillery is worth a second mention only when the label says something else.
+  const brand = product.brand !== product.distilleryName ? product.brand : null
   const origin = [product.region, product.country].filter(Boolean).join(', ')
 
   return (
@@ -137,7 +128,23 @@ function ProductHeader({ product }: { product: ProductDetail }) {
         <h1 className="mt-3 font-heading text-3xl font-bold leading-tight text-primary sm:text-4xl">
           {product.name}
         </h1>
-        {maker && <div className="mt-1.5 text-lg italic text-primary/85">{maker}</div>}
+        {(brand || product.distilleryName) && (
+          <div className="mt-1.5 text-lg italic text-primary/85">
+            {brand}
+            {brand && product.distilleryName && ' · '}
+            {/* The distillery leads to its own page (#129). */}
+            {product.distilleryName && product.distilleryId ? (
+              <Link
+                to={`/distillery/${product.distilleryId}`}
+                className="underline-offset-4 hover:text-primary hover:underline"
+              >
+                {product.distilleryName}
+              </Link>
+            ) : (
+              product.distilleryName
+            )}
+          </div>
+        )}
 
         {/* Keyed, so moving to another product's page does not carry over "added" from this one. */}
         {isAuthenticated && <WantItButton key={product.id} productId={product.id} />}
@@ -287,19 +294,6 @@ function ListingsLoginGate({ count }: { count: number }) {
         <Link to="/login">{t('product.listingsLogin')}</Link>
       </Button>
     </Card>
-  )
-}
-
-function OwnerChip({ owner }: { owner: ProductOwner }) {
-  return (
-    <Link
-      to={`/bar/${owner.userId}`}
-      className="flex items-center gap-2.5 rounded-md border border-border px-3 py-2 transition-colors hover:border-primary/40"
-    >
-      <Avatar displayName={owner.displayName} avatarUrl={owner.avatarUrl} size={32} />
-      <span className="min-w-0 flex-1 truncate text-sm">{owner.displayName}</span>
-      {owner.bottleCount > 1 && <span className="text-xs text-primary">×{owner.bottleCount}</span>}
-    </Link>
   )
 }
 

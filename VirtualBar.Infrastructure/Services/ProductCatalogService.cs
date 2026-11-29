@@ -34,7 +34,7 @@ public sealed class ProductCatalogService(AppDbContext db, ICurrentUser currentU
         return Result<List<ProductDto>>.Ok(products);
     }
 
-    public async Task<Result<PagedResult<ProductCardDto>>> BrowseAsync(string? search, SpiritCategory? category, ProductSort? sort, int page, int pageSize, CancellationToken cancellationToken)
+    public async Task<Result<PagedResult<ProductCardDto>>> BrowseAsync(string? search, SpiritCategory? category, Guid? distilleryId, ProductSort? sort, int page, int pageSize, CancellationToken cancellationToken)
     {
         var q = db.Products
             .AsNoTracking()
@@ -42,6 +42,10 @@ public sealed class ProductCatalogService(AppDbContext db, ICurrentUser currentU
 
         if (category.HasValue)
             q = q.Where(p => p.Category == category.Value);
+
+        // The distillery page lists the distillery's own products (#129).
+        if (distilleryId.HasValue)
+            q = q.Where(p => p.DistilleryId == distilleryId.Value);
 
         if (search is not null)
             q = q.Where(p => p.Name.Contains(search)
@@ -124,9 +128,8 @@ public sealed class ProductCatalogService(AppDbContext db, ICurrentUser currentU
             })
             .ToListAsync(cancellationToken);
 
-        // Rounded here rather than in SQL: Math.Round over a nullable aggregate does not translate reliably.
         foreach (var card in rows)
-            card.AverageScore = RoundScore(card.AverageScore);
+            card.AverageScore = CommunityAggregates.RoundScore(card.AverageScore);
 
         return Result<PagedResult<ProductCardDto>>.Ok(ToPage(rows, pageSize));
     }
@@ -163,38 +166,18 @@ public sealed class ProductCatalogService(AppDbContext db, ICurrentUser currentU
         var reviews = LinkedReviews(productId);
 
         detail.ReviewsCount = await reviews.CountAsync(cancellationToken);
-        detail.AverageScore = RoundScore(await reviews.AverageAsync(r => (double?)r.Score, cancellationToken));
+        detail.AverageScore = CommunityAggregates.RoundScore(await reviews.AverageAsync(r => (double?)r.Score, cancellationToken));
 
-        // Same ranking and tie-break as a single bottle's top flavors in BottleReviewService.
-        detail.TopFlavors = await db.BottleReviewFlavors
-            .Where(f => !f.Review.IsDeleted && !f.Review.Bottle.IsDeleted && f.Review.Bottle.ProductId == productId)
-            .GroupBy(f => f.Flavor)
-            .Select(g => new { Flavor = g.Key, Count = g.Count() })
-            .OrderByDescending(x => x.Count)
-            .ThenBy(x => x.Flavor)
-            .Take(TopFlavorsCount)
-            .Select(x => x.Flavor)
-            .ToListAsync(cancellationToken);
+        detail.TopFlavors = await CommunityAggregates.TopFlavorsAsync(
+            db.BottleReviewFlavors
+                .Where(f => !f.Review.IsDeleted && !f.Review.Bottle.IsDeleted && f.Review.Bottle.ProductId == productId),
+            cancellationToken);
 
         var bottles = LinkedBottles(productId);
 
         detail.OwnersCount = await bottles.Select(b => b.UserId).Distinct().CountAsync(cancellationToken);
 
-        // Every total counts physical bottles, so one ×3 entry outweighs two single ones.
-        detail.Owners = await bottles
-            .GroupBy(b => new { b.UserId, b.User.DisplayName, b.User.AvatarUrl })
-            .Select(g => new ProductOwnerDto
-            {
-                UserId = g.Key.UserId,
-                DisplayName = g.Key.DisplayName,
-                AvatarUrl = g.Key.AvatarUrl,
-                BottleCount = g.Sum(b => b.Quantity)
-            })
-            .OrderByDescending(o => o.BottleCount)
-            .ThenBy(o => o.DisplayName)
-            .ThenBy(o => o.UserId)
-            .Take(MaxOwners)
-            .ToListAsync(cancellationToken);
+        detail.Owners = await CommunityAggregates.TopOwnersAsync(bottles, cancellationToken);
 
         var listings = bottles.Where(b => b.IsForSale);
 
@@ -284,7 +267,7 @@ public sealed class ProductCatalogService(AppDbContext db, ICurrentUser currentU
                 Id = s.Id,
                 Name = s.Name,
                 Year = s.Year,
-                AverageScore = RoundScore(stats[s.Id].AverageScore),
+                AverageScore = CommunityAggregates.RoundScore(stats[s.Id].AverageScore),
                 ListingsCount = stats[s.Id].ListingsCount
             })
             .ToList();
@@ -300,10 +283,6 @@ public sealed class ProductCatalogService(AppDbContext db, ICurrentUser currentU
 
         return Result<PagedResult<BottleReviewDto>>.Ok(ToPage(rows.Select(ReviewMapping.ToDto).ToList(), pageSize));
     }
-
-    private const int TopFlavorsCount = 3;
-
-    private const int MaxOwners = 20;
 
     private const int LatestReviewsCount = 5;
 
@@ -326,8 +305,6 @@ public sealed class ProductCatalogService(AppDbContext db, ICurrentUser currentU
         .Include(r => r.Flavors)
         .OrderByDescending(r => r.CreatedAt)
         .ThenBy(r => r.Id);
-
-    private static double? RoundScore(double? average) => average is { } value ? Math.Round(value, 1) : null;
 
     /// <summary>Splits a page fetched with one extra row into the page itself and whether more exist.</summary>
     private static PagedResult<T> ToPage<T>(List<T> rows, int pageSize) => new()

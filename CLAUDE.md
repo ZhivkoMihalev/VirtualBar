@@ -20,6 +20,7 @@ VirtualBar is a platform for collectors of premium spirits (whisky, rum, cognac,
   collectors saved, and learns a barcode it does not know when the collector picks the bottle from the catalog.
 - An unknown bottle silently files a **product request** the admin approves (creating the product and retro-linking identical bottles) or rejects — the add flow is never blocked.
 - Anyone, logged in or not, can browse that catalog at **`/catalog`** and open a **product page** (`/product/:id`) that gathers every collector's bottle of it: the community score and top flavors, the owners, the current listings and all the reviews, computed on read.
+- Every distillery has a public **distillery page** (`/distillery/:id`): its catalog products, the community score of all its bottles, its collectors and how many of them are for sale; a collector can wish for any bottle of it.
 - Direct messaging is handled via a **floating chat widget** (Facebook Messenger style) accessible from every page.
 - A forgotten password is reset through a link sent by email.
 

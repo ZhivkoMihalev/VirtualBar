@@ -1137,7 +1137,18 @@ export default function BottleDetailPanel({
             </DialogTitle>
             {bottle.distilleryName ? (
               <DialogDescription className="mt-1 text-base italic text-primary/85">
-                {bottle.distilleryName}
+                {/* The distillery leads to its own page (#129); the panel closes on the way. */}
+                {bottle.distilleryId ? (
+                  <Link
+                    to={`/distillery/${bottle.distilleryId}`}
+                    onClick={onClose}
+                    className="underline-offset-4 hover:text-primary hover:underline"
+                  >
+                    {bottle.distilleryName}
+                  </Link>
+                ) : (
+                  bottle.distilleryName
+                )}
               </DialogDescription>
             ) : (
               <DialogDescription className="sr-only">{bottle.name}</DialogDescription>

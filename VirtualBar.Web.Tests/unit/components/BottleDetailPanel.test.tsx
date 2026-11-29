@@ -40,6 +40,20 @@ describe('BottleDetailPanel', () => {
     vi.mocked(getReviews).mockResolvedValue(noReviews())
   })
 
+  it("links the bottle's distillery to its page (#129)", async () => {
+    const lagavulin = '00000000-0000-4000-a000-000000000001'
+    renderPanel(bottle({ distilleryId: lagavulin, distilleryName: 'Lagavulin' }))
+
+    expect(await screen.findByRole('link', { name: 'Lagavulin' })).toHaveAttribute('href', `/distillery/${lagavulin}`)
+  })
+
+  it('names a distillery without an id but links nowhere', async () => {
+    renderPanel(bottle({ distilleryId: null, distilleryName: 'Lagavulin' }))
+
+    expect(await screen.findByText('Lagavulin')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Lagavulin' })).not.toBeInTheDocument()
+  })
+
   /** A visitor sees that the bottle is for sale and how many, but a login link instead of the price (#103). */
   it('shows a visitor a listed bottle without its price, with a link to log in', async () => {
     // The API sends a visitor no price.

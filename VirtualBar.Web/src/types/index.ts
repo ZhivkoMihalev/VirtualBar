@@ -15,6 +15,29 @@ export interface Distillery {
   categories: string[]
 }
 
+/**
+ * The `/distillery/:id` page (#129): the distillery plus aggregates over every non-deleted bottle of it, linked to a
+ * catalog product or typed by hand. Its products come from the catalog browse with `distilleryId`.
+ */
+export interface DistilleryDetail {
+  id: string
+  name: string
+  country: string | null
+  region: string | null
+  /** In enum order. */
+  categories: SpiritCategory[]
+  /** Its catalog products. */
+  productsCount: number
+  averageScore: number | null
+  reviewsCount: number
+  topFlavors: FlavorTag[]
+  /** All distinct owners; `owners` holds at most the top 20. */
+  ownersCount: number
+  owners: ProductOwner[]
+  /** How many of its bottles are for sale now; the listings themselves are on the products' pages. */
+  listingsCount: number
+}
+
 export interface User {
   id: string
   email: string

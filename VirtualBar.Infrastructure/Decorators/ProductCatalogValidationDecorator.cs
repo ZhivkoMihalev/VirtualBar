@@ -40,7 +40,7 @@ public sealed class ProductCatalogValidationDecorator(IProductCatalogService inn
         return await inner.SearchAsync(term, category, limit, cancellationToken);
     }
 
-    public async Task<Result<PagedResult<ProductCardDto>>> BrowseAsync(string? search, SpiritCategory? category, ProductSort? sort, int page, int pageSize, CancellationToken cancellationToken)
+    public async Task<Result<PagedResult<ProductCardDto>>> BrowseAsync(string? search, SpiritCategory? category, Guid? distilleryId, ProductSort? sort, int page, int pageSize, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -70,7 +70,12 @@ public sealed class ProductCatalogValidationDecorator(IProductCatalogService inn
         if (pageSize < 1) pageSize = DefaultBrowsePageSize;
         if (pageSize > MaxBrowsePageSize) pageSize = MaxBrowsePageSize;
 
-        return await inner.BrowseAsync(term, category, sort, page, pageSize, cancellationToken);
+        // The distillery page asks for its products: an unknown distillery is a missing page, not an empty list.
+        if (distilleryId is Guid id
+            && !await db.Distilleries.AnyAsync(d => d.Id == id && !d.IsDeleted, cancellationToken))
+            return Result<PagedResult<ProductCardDto>>.NotFound("Distillery not found.");
+
+        return await inner.BrowseAsync(term, category, distilleryId, sort, page, pageSize, cancellationToken);
     }
 
     public async Task<Result<ProductDetailDto>> GetProductAsync(Guid productId, CancellationToken cancellationToken)

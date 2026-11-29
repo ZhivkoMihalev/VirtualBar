@@ -26,6 +26,8 @@ export interface BrowseProductsParams {
   /** Omitted or empty lists the whole catalog; the server rejects 1 character, so never send one. */
   search?: string
   category?: SpiritCategory
+  /** Only this distillery's products (the distillery page, #129); an unknown one answers 404. */
+  distilleryId?: string
   /** Omitted: the server's default (`Name`, or `Relevance` with a search term). */
   sort?: ProductSort
   page: number
@@ -35,6 +37,7 @@ export interface BrowseProductsParams {
 export async function browseProducts({
   search,
   category,
+  distilleryId,
   sort,
   page,
   pageSize,
@@ -42,6 +45,7 @@ export async function browseProducts({
   const params: Record<string, string | number> = { page }
   if (search) params.search = search
   if (category) params.category = category
+  if (distilleryId) params.distilleryId = distilleryId
   if (sort) params.sort = sort
   if (pageSize != null) params.pageSize = pageSize
   const { data } = await client.get<PagedResult<ProductCard>>('/products/browse', { params })

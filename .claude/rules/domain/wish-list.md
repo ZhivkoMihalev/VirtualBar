@@ -52,12 +52,18 @@ paths:
   - It adds `{ productId }` to the wish list, and shows "on your wish list" instead once the collector's own list
     (`GET /api/wishlist`, query `['wishlist', 'mine']`) holds a wish for that product.
   - Visitors do not see it: `/api/wishlist` is `[Authorize]`, and an anonymous call would redirect to `/login`.
+- The distillery page (`DistilleryPage`, #129) has "Искам бутилка от <дестилерия>" (`WantBottleButton`) for a logged-in
+  collector.
+  - It adds `{ distilleryId }`, so a listing of any bottle of that distillery matches.
+  - It shows "on your wish list" (`distillery.wanted`) instead once the collector's own list holds a wish for that
+    distillery alone, with no product and no category; a narrower wish leaves the button.
 - Adding or removing a wish invalidates `['wishlist']`, which covers both the public list (`['wishlist', 'all']`) and
   the collector's own.
 
 ## Related rules
 - The matching runs in `BottleService.ListForSaleAsync` (`.claude/rules/domain/bottles.md`) and sends `WishListMatch`
   (`.claude/rules/domain/notifications.md`).
-- `DistilleryId` refers to the seeded distilleries (`.claude/rules/domain/distilleries.md`).
+- `DistilleryId` refers to the seeded distilleries, whose page offers a distillery wish
+  (`.claude/rules/domain/distilleries.md`).
 - `ProductId` refers to the catalog; a bottle's own `ProductId` is set when it is added
   (`.claude/rules/domain/catalog.md`, Add-bottle resolution order).

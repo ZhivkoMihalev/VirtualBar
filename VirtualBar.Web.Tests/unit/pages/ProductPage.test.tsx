@@ -67,6 +67,14 @@ describe('ProductPage', () => {
     expect(screen.getAllByRole('link', { name: bg.product.backToCatalog })[0]).toHaveAttribute('href', '/catalog')
   })
 
+  it("links the product's distillery to its page (#129)", async () => {
+    const balmenach = '00000000-0000-4000-a000-000000000001'
+    renderProduct(productDetail({ brand: 'Caorunn', distilleryId: balmenach, distilleryName: 'Balmenach' }))
+
+    expect(await screen.findByRole('link', { name: 'Balmenach' })).toHaveAttribute('href', `/distillery/${balmenach}`)
+    expect(screen.getByRole('link', { name: 'Balmenach' }).parentElement).toHaveTextContent('Caorunn · Balmenach')
+  })
+
   it("sums up the community's average score, review count and top flavors", async () => {
     renderProduct(productDetail({ averageScore: 85.5, reviewsCount: 2, topFlavors: ['Smoky', 'Vanilla', 'Peaty'] }))
 

@@ -19,7 +19,7 @@ paths:
     sees a login gate (`LoginGate`, `marketplace.loginGate*` keys) with "log in" and "register" links, and the page sends
     no marketplace or wish list request (#100). `GET /api/bottles/marketplace` and `GET /api/wishlist/all` are
     `[Authorize]`;
-  - `/catalog` (`CatalogPage`) and `/product/:id` (`ProductPage`);
+  - `/catalog` (`CatalogPage`), `/product/:id` (`ProductPage`) and `/distillery/:id` (`DistilleryPage`, #129);
   - `/confirm-email` (`ConfirmEmailPage`);
   - `/forgot-password` and `/reset-password`, the password reset pages (`.claude/rules/domain/users.md`).
 - `/login` and `/register` send a logged-in user to `/`. Login and register redirect to `/` after success.
@@ -54,6 +54,8 @@ paths:
   - "Best match" (`Relevance`) is offered only while there is a term.
   - The sort is part of the query key, so a new order starts again from page 1.
 - It pages with `useInfiniteQuery` and a "show more" button.
+- Each card is a `ProductCardView` (`.claude/rules/frontend/shared-components.md`): the product link, and under it a link
+  of its own to the product's distillery page (#129).
 - The search box keeps what is typed in its own state and writes it to the URL. It is **not** bound to
   `searchParams` directly.
   - Why: React Router commits a URL change in a transition, so a box bound to the URL is re-rendered with the old value
@@ -71,6 +73,7 @@ paths:
 - Opens a listing in `BottleDetailPanel`, queried as `['bottles', ownerId, bottleId]`, so the panel's own
   `['bottles', ownerId]` invalidations refresh it.
 - Renders a "not found" state for an unknown id instead of redirecting.
+- Links the distillery name under the product's name to its `/distillery/:id` page (#129).
 - Offers a logged-in collector a "Want it" button that adds the product to their wish list
   (`.claude/rules/domain/wish-list.md`).
 - A dated product (#59) shows its year as a badge next to its category: `product.vintageBadge` ("Реколта 1988") for a
@@ -79,3 +82,21 @@ paths:
   (`product.otherVintages` / `product.otherReleases`): every year of the line oldest first, this one in its place marked
   `aria-current="page"` and "тази" (`product.thisYear`), the others linked to their pages with their score and listings
   count. The line itself comes from the API (`.claude/rules/domain/catalog.md`, Years).
+
+## Distillery page (`/distillery/:id`)
+The public page of a distillery (#129), from `GET /api/distilleries/{id}` (`.claude/rules/domain/distilleries.md`).
+- The header: the name, region and country, the category badges, and three numbers: catalog products, collectors and
+  bottles for sale (`distillery.productsStat`, `ownersStat`, `listingsStat`).
+- "Оценка на общността" (`ReviewsAggregate`) and "Колекционери" (`OwnerChip`, with "and N more"), as on the product
+  page.
+- "За продан" gives everyone only the count (`distillery.listingsCount_one`/`_other`); the sellers and prices are on the
+  products' pages. With products, "Покажи първо продуктите с обяви" (`distillery.sortByListings`) sets their order to
+  `ForSale` and scrolls to them; it is hidden once that is the order.
+- "Продукти": the distillery's catalog products from `browseProducts({ distilleryId })`, as `ProductCardView` cards
+  without the distillery link (`showDistillery={false}`), paged with `useInfiniteQuery` and "show more".
+  - The sort control offers every `catalog.sort<Value>` but `Relevance`, since the page has no search term.
+  - The order is kept in the URL (`?sort=`); the default `Name` is left out, and an unknown value reads as `Name`.
+  - A distillery with no products sends no browse request.
+- A logged-in collector gets "Искам бутилка от <name>" (`WantBottleButton`), which adds a wish for the distillery
+  (`.claude/rules/domain/wish-list.md`).
+- Renders a "not found" state for an unknown id, and retries any other error three times, as the product page does.

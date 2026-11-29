@@ -24,4 +24,17 @@ public sealed class DistilleryController(IDistilleryService distilleryService) :
             ? Ok(result.Data)
             : result.ToActionResult(this);
     }
+
+    /// <summary>The distillery page: the distillery, its products count, and the score, top flavors, owners and listings count of all its bottles.</summary>
+    /// <param name="id">The distillery id.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <response code="200">The distillery with its aggregates.</response>
+    /// <response code="404">Distillery not found or deleted.</response>
+    [HttpGet("{id:guid}")]
+    [AllowAnonymous]
+    public async Task<IActionResult> GetById(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await distilleryService.GetDistilleryAsync(id, cancellationToken);
+        return result.Success ? Ok(result.Data) : result.ToActionResult(this);
+    }
 }

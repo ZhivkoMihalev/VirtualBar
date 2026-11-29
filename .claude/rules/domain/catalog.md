@@ -5,6 +5,7 @@ paths:
   - "**/CatalogPage*"
   - "**/catalog*"
   - "**/barcode*"
+  - "**/CommunityAggregates*"
 ---
 
 # Product catalog
@@ -139,10 +140,12 @@ Canonical catalog entry for a spirits product. Not user-owned.
   - It projects through `ProductMapping.ToDto`, as the barcode endpoint does, so both paths agree on the same product.
 - `GET /api/products/barcode/{barcode}` — `[Authorize]`; the catalog, the collectors, then their bottles (see
   Barcodes) → `BarcodeLookupDto`. `400` blank or not 8–14 digits, or a failed lookup; `404` nobody has it.
-- `GET /api/products/browse?search=&category=&sort=&page=&pageSize=` — `[AllowAnonymous]`; the public `/catalog` →
-  `PagedResult<ProductCardDto> { Items, HasMore }`.
+- `GET /api/products/browse?search=&category=&distilleryId=&sort=&page=&pageSize=` — `[AllowAnonymous]`; the public
+  `/catalog` and the distillery page → `PagedResult<ProductCardDto> { Items, HasMore }`.
   - `search` is optional: omitted/blank lists the whole catalog; a term filters exactly like the search endpoint,
     2–100 chars.
+  - `distilleryId` (#129) keeps only that distillery's products (`Product.DistilleryId`), in every order; an unknown or
+    deleted distillery → `404` (`ProductCatalogValidationDecorator`, checked after the term, sort and page guards).
   - `sort` (added in #56) takes a `ProductSort` member by name, one of the six in the table below.
   - Omitted, it is name order without a term and relevance with one; relevance without a term falls back to name
     order. An explicit `sort` replaces the relevance order; the filter is unchanged.
@@ -171,6 +174,8 @@ Canonical catalog entry for a spirits product. Not user-owned.
   - The product (+ `Description`) plus, over every non-deleted linked bottle:
     - the review aggregate (`AverageScore`, `ReviewsCount`, top-3 `TopFlavors` with the same tie-break as a bottle);
     - `OwnersCount` + the top 20 `Owners` ranked by physical bottles (`Sum(Quantity)`);
+    - the top flavors and owners come from `CommunityAggregates`, which the distillery page shares
+      (`.claude/rules/domain/distilleries.md`);
     - `ListingsCount` (the same count as the catalog card's) for everyone, and every for-sale `Listings` entry
       (newest first) **only for a logged-in caller**: a visitor gets `listings: []`, since the listings (seller, price)
       are for collectors, like the marketplace (#102). `ProductCatalogService` branches on `ICurrentUser.IsAuthenticated`
@@ -284,6 +289,8 @@ A user's request to add a missing product to the catalog.
   (`.claude/rules/domain/news.md`).
 - A wish list item can target a product (`WishListItem.ProductId`); only a listing of a bottle linked to it matches, and
   the product page has a "Want it" button that adds one (`.claude/rules/domain/wish-list.md`).
+- The distillery page lists a distillery's products through the browse's `distilleryId`, and the product page links
+  its distillery there (`.claude/rules/domain/distilleries.md`).
 
 Design records (the specs, written before the code): `docs/features/product-catalog/`; for the public catalog and
 the product page, `docs/features/product-page/`; for barcodes, `docs/features/barcode-scanning/`.

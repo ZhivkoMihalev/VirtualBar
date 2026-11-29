@@ -11,10 +11,11 @@ public interface IProductCatalogService
 
     /// <summary>
     /// One page of the public catalog. <paramref name="search"/> is optional: a term filters like
-    /// <see cref="SearchAsync"/>. <paramref name="sort"/> orders the page; null means <see cref="ProductSort.Name"/>
-    /// without a term and <see cref="ProductSort.Relevance"/> with one.
+    /// <see cref="SearchAsync"/>. <paramref name="distilleryId"/>, when given, keeps only that distillery's products
+    /// (the distillery page, #129); <c>NotFound</c> for an unknown or deleted distillery. <paramref name="sort"/> orders
+    /// the page; null means <see cref="ProductSort.Name"/> without a term and <see cref="ProductSort.Relevance"/> with one.
     /// </summary>
-    Task<Result<PagedResult<ProductCardDto>>> BrowseAsync(string? search, SpiritCategory? category, ProductSort? sort, int page, int pageSize, CancellationToken cancellationToken);
+    Task<Result<PagedResult<ProductCardDto>>> BrowseAsync(string? search, SpiritCategory? category, Guid? distilleryId, ProductSort? sort, int page, int pageSize, CancellationToken cancellationToken);
 
     /// <summary>
     /// The product page: the product plus the community score, top flavors, owners, listings and the newest

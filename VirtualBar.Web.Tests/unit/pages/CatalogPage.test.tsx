@@ -42,18 +42,41 @@ describe('CatalogPage', () => {
     })
   })
 
-  it('names the distillery after the brand only when it is a different name', async () => {
+  /**
+   * The distillery has a link of its own under the card (#129), outside the product link, which cannot hold another
+   * link. The card itself names the brand only when the label says something other than the distillery.
+   */
+  it('links the distillery under the card, and names the brand only when it is a different name', async () => {
+    const balmenach = '00000000-0000-4000-a000-000000000001'
+    const lagavulin = '00000000-0000-4000-a000-000000000002'
     vi.mocked(browseProducts).mockResolvedValue(
       paged([
-        productCard({ name: 'Caorunn Gin', brand: 'Caorunn', distilleryName: 'Balmenach', category: 'Gin' }),
-        productCard({ name: 'Lagavulin 16', brand: 'Lagavulin', distilleryName: 'Lagavulin' }),
+        productCard({
+          name: 'Caorunn Gin',
+          brand: 'Caorunn',
+          distilleryId: balmenach,
+          distilleryName: 'Balmenach',
+          category: 'Gin',
+        }),
+        productCard({ name: 'Lagavulin 16', brand: 'Lagavulin', distilleryId: lagavulin, distilleryName: 'Lagavulin' }),
+        productCard({ name: 'Johnnie Walker Black Label', brand: 'Johnnie Walker', distilleryName: null }),
       ]),
     )
 
     renderCatalog()
 
-    expect(await screen.findByRole('link', { name: /Caorunn Gin/ })).toHaveTextContent('Caorunn · Balmenach')
-    expect(screen.getByRole('link', { name: /Lagavulin 16/ })).not.toHaveTextContent('·')
+    const caorunn = await screen.findByRole('link', { name: /Caorunn Gin/ })
+    expect(caorunn).toHaveTextContent('Caorunn')
+    expect(caorunn).not.toHaveTextContent('Balmenach')
+    expect(screen.getByRole('link', { name: 'Balmenach' })).toHaveAttribute('href', `/distillery/${balmenach}`)
+
+    // The brand is the distillery's name, so the card shows it only once: as the distillery link.
+    expect(within(screen.getByRole('link', { name: /Lagavulin 16/ })).queryByText('Lagavulin')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Lagavulin' })).toHaveAttribute('href', `/distillery/${lagavulin}`)
+
+    // A blend with no distillery names its brand and links nowhere else.
+    expect(screen.getByRole('link', { name: /Johnnie Walker Black Label/ })).toHaveTextContent('Johnnie Walker')
+    expect(screen.queryAllByRole('link').filter(l => l.getAttribute('href')?.startsWith('/distillery/'))).toHaveLength(2)
   })
 
   it('shows the community numbers on a card, and nothing on a product nobody has touched', async () => {

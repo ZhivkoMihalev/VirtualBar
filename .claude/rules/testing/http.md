@@ -83,6 +83,9 @@ codes, JWT validation and the startup guards. They are not a place for branch co
   (`source`, `collectors`, the product in the catalog search's shape, #120), an unlinked bottle's barcode answers a
   suggestion, and a barcode that is not 8–14 digits answers 400 on add and on lookup. The admin barcode list and
   removal are in `Access/AdminTests.cs`.
+  - `DistilleryPageTests` (#129): the distillery page gives a visitor and a collector the same JSON, counting a bottle
+    linked to its product and one typed by hand; the browse with `distilleryId` lists only its products in every order;
+    an unknown distillery answers 404 on both.
 - `Uploads/`: the four multipart upload endpoints: saved + served, wrong type and oversized refused
 - `Flows/`: cross-user flows end to end (offer → accept → confirm receipt or cancel → notifications + badges)
 - `Startup/`: configuration Program.cs refuses to start with

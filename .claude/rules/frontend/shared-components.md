@@ -41,6 +41,8 @@ paths:
     whole bottle (`echoBottle`, which `QuantitySection` uses too) (#49).
   - A bottle linked to a catalog product (`productId`) shows a "View product" link (`bottle.viewProduct`, visible to
     everyone) that closes the panel and opens `/product/:id`.
+  - The distillery name under the bottle's name links to `/distillery/:id` and closes the panel, when the bottle has a
+    `distilleryId` (#129).
 - Bottle cards (`BarShelf`, Marketplace) show a gold `★ <avg>` badge when `reviewsCount > 0`.
 - `src/components/reviews/ReviewsAggregate.tsx` (average/100, count, top flavors; takes the three values, plus an
   optional `emptyLabel`) and `src/components/reviews/ReviewCard.tsx` — shared by the bottle panel and the product page.
@@ -50,6 +52,14 @@ paths:
   - The caller owns the query (`EstimateSection` in the panel for a bottle, `ProductPage` for a product).
 - `src/components/CategoryPill.tsx` — the round category filter button (`aria-pressed`) used by Marketplace and the
   catalog.
+- `src/components/ProductCardView.tsx` — a catalog product card, used by `/catalog` and the distillery page (#129).
+  - The product link holds the image, category, age and volume badges, the name, the brand (only when it differs from
+    the distillery name) and the community counts.
+  - The distillery gets a link of its own under the card, outside the product link, since a link cannot hold another
+    one; `showDistillery={false}` leaves it out (the distillery page, where every card is of that distillery).
+- `src/components/OwnerChip.tsx` (a collector linked to their bar, `×N` past one bottle) and
+  `src/components/PageSection.tsx` (a titled `<section>` with a small caps `<h2>`) — shared by the product page and the
+  distillery page.
 - `src/components/ReceiptReminder.tsx` — mounted once in `App.tsx` (#130). For a logged-in buyer with offers
   `AwaitingReceipt` (it reads `GET /api/offers/sent`, query key `['offers', 'sent']`) it opens a dialog "Получи ли
   бутилката?" with "Получих бутилката" per purchase and "Още не".

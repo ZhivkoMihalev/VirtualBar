@@ -1,18 +1,16 @@
 import { useEffect, useState } from 'react'
-import { Link, NavigationType, useLocation, useNavigationType, useSearchParams } from 'react-router-dom'
+import { NavigationType, useLocation, useNavigationType, useSearchParams } from 'react-router-dom'
 import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { Search } from 'lucide-react'
 import { browseProducts } from '../api/productsApi'
-import type { ProductCard, ProductSort, SpiritCategory } from '../types'
+import type { ProductSort, SpiritCategory } from '../types'
 import { CATEGORY_COLORS } from '../lib/bottlePalette'
 import NavBar from '../components/NavBar'
 import CategoryPill from '../components/CategoryPill'
-import { BottleSvg } from '../components/BarShelf'
+import ProductCardView from '../components/ProductCardView'
 import { cn } from '@/lib/utils'
-import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -56,77 +54,6 @@ function useSettledTerm(raw: string, delay: number): string {
   }, [raw, delay])
 
   return settled
-}
-
-function ProductCardView({ product }: { product: ProductCard }) {
-  const { t } = useTranslation()
-  const cat = CATEGORY_COLORS[product.category]
-  // The distillery is worth a second mention only when the label says something else.
-  const maker = [product.brand, product.distilleryName !== product.brand ? product.distilleryName : null]
-    .filter(Boolean)
-    .join(' · ')
-  const hasActivity = product.reviewsCount > 0 || product.ownersCount > 0 || product.listingsCount > 0
-
-  return (
-    <Link to={`/product/${product.id}`} className="group block h-full rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
-      <Card className="flex h-full flex-col gap-0 overflow-hidden p-0 transition-all group-hover:-translate-y-0.5 group-hover:ring-primary/30">
-        <div
-          className="flex h-40 items-center justify-center overflow-hidden"
-          style={{ background: `radial-gradient(ellipse at 50% 40%, ${cat.glow}1A, var(--background))` }}
-        >
-          {product.imageUrl ? (
-            <img src={product.imageUrl} alt={product.name} loading="lazy" className="size-full object-contain p-3" />
-          ) : (
-            <div className="w-[50px]">
-              <BottleSvg category={product.category} condition="Sealed" />
-            </div>
-          )}
-        </div>
-
-        <div className="flex flex-1 flex-col p-4">
-          <div className="mb-2.5 flex flex-wrap items-center gap-2">
-            <Badge
-              variant="outline"
-              style={{ backgroundColor: `${cat.glass}22`, borderColor: `${cat.glass}55`, color: cat.glass }}
-            >
-              {cat.label}
-            </Badge>
-            {product.age != null && (
-              <Badge variant="outline" className="text-muted-foreground">
-                {t('products.ageSuffix', { age: product.age })}
-              </Badge>
-            )}
-            {product.volumeMl != null && (
-              <Badge variant="outline" className="text-muted-foreground">
-                {t('products.volumeSuffix', { volume: product.volumeMl })}
-              </Badge>
-            )}
-          </div>
-
-          <div className="font-heading text-base font-semibold text-foreground">{product.name}</div>
-          {maker && <div className="text-sm italic text-muted-foreground">{maker}</div>}
-
-          {/* Most catalog products have no community activity yet; they get no footer at all rather than an empty rule. */}
-          {hasActivity && (
-            <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border pt-3 text-xs text-muted-foreground">
-              {product.reviewsCount > 0 && product.averageScore != null && (
-                <span className="font-medium text-primary">
-                  ★ {product.averageScore}{' '}
-                  <span className="font-normal text-muted-foreground">
-                    ({t('catalog.reviews', { count: product.reviewsCount })})
-                  </span>
-                </span>
-              )}
-              {product.ownersCount > 0 && <span>{t('catalog.owners', { count: product.ownersCount })}</span>}
-              {product.listingsCount > 0 && (
-                <span className="text-primary">{t('catalog.forSale', { count: product.listingsCount })}</span>
-              )}
-            </div>
-          )}
-        </div>
-      </Card>
-    </Link>
-  )
 }
 
 export default function CatalogPage() {

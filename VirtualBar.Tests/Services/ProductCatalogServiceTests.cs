@@ -641,7 +641,7 @@ public sealed class ProductCatalogServiceTests
         cts.Cancel();
 
         await Assert.ThrowsAsync<OperationCanceledException>(
-            () => service.BrowseAsync(null, null, null, 1, 24, cts.Token));
+            () => service.BrowseAsync(null, null, null, null, 1, 24, cts.Token));
     }
 
     [Fact]
@@ -652,7 +652,7 @@ public sealed class ProductCatalogServiceTests
         SeedProduct(db, name: "Diplomatico Reserva");
         var service = CreateService(db);
 
-        var result = await service.BrowseAsync(null, null, null, 1, 24, CancellationToken.None);
+        var result = await service.BrowseAsync(null, null, null, null, 1, 24, CancellationToken.None);
 
         Assert.True(result.Success);
         Assert.Equal(2, result.Data!.Items.Count);
@@ -666,7 +666,7 @@ public sealed class ProductCatalogServiceTests
         SeedProduct(db, name: "Diplomatico Reserva");
         var service = CreateService(db);
 
-        var result = await service.BrowseAsync("   ", null, null, 1, 24, CancellationToken.None);
+        var result = await service.BrowseAsync("   ", null, null, null, 1, 24, CancellationToken.None);
 
         Assert.True(result.Success);
         Assert.Equal(2, result.Data!.Items.Count);
@@ -677,7 +677,7 @@ public sealed class ProductCatalogServiceTests
     {
         var service = CreateService(CreateDbContext());
 
-        var result = await service.BrowseAsync(" a ", null, null, 1, 24, CancellationToken.None);
+        var result = await service.BrowseAsync(" a ", null, null, null, 1, 24, CancellationToken.None);
 
         Assert.False(result.Success);
         Assert.Equal("Search term must be at least 2 characters.", result.Error);
@@ -688,7 +688,7 @@ public sealed class ProductCatalogServiceTests
     {
         var service = CreateService(CreateDbContext());
 
-        var result = await service.BrowseAsync(new string('a', 101), null, null, 1, 24, CancellationToken.None);
+        var result = await service.BrowseAsync(new string('a', 101), null, null, null, 1, 24, CancellationToken.None);
 
         Assert.False(result.Success);
         Assert.Equal("Search term is too long.", result.Error);
@@ -702,7 +702,7 @@ public sealed class ProductCatalogServiceTests
         SeedProduct(db, name: "Glenlivet 12");
         var service = CreateService(db);
 
-        var result = await service.BrowseAsync("  av  ", null, null, 1, 24, CancellationToken.None);
+        var result = await service.BrowseAsync("  av  ", null, null, null, 1, 24, CancellationToken.None);
 
         Assert.True(result.Success);
         Assert.Equal("Lagavulin 16", Assert.Single(result.Data!.Items).Name);
@@ -715,7 +715,7 @@ public sealed class ProductCatalogServiceTests
         SeedProduct(db, name: "Glenlivet 12");
         var service = CreateService(db);
 
-        var result = await service.BrowseAsync(null, null, null, 0, 24, CancellationToken.None);
+        var result = await service.BrowseAsync(null, null, null, null, 0, 24, CancellationToken.None);
 
         Assert.True(result.Success);
         Assert.Single(result.Data!.Items);
@@ -726,7 +726,7 @@ public sealed class ProductCatalogServiceTests
     {
         var service = CreateService(CreateDbContext());
 
-        var result = await service.BrowseAsync(null, null, null, 1001, 24, CancellationToken.None);
+        var result = await service.BrowseAsync(null, null, null, null, 1001, 24, CancellationToken.None);
 
         Assert.False(result.Success);
         Assert.Equal("Page is out of range.", result.Error);
@@ -739,7 +739,7 @@ public sealed class ProductCatalogServiceTests
         SeedProduct(db, name: "Glenlivet 12");
         var service = CreateService(db);
 
-        var result = await service.BrowseAsync(null, null, null, 1000, 24, CancellationToken.None);
+        var result = await service.BrowseAsync(null, null, null, null, 1000, 24, CancellationToken.None);
 
         Assert.True(result.Success);
         Assert.Empty(result.Data!.Items);
@@ -754,7 +754,7 @@ public sealed class ProductCatalogServiceTests
             SeedProduct(db, name: $"Glen Product {i:D2}");
         var service = CreateService(db);
 
-        var result = await service.BrowseAsync(null, null, null, 1, 0, CancellationToken.None);
+        var result = await service.BrowseAsync(null, null, null, null, 1, 0, CancellationToken.None);
 
         Assert.True(result.Success);
         Assert.Equal(24, result.Data!.Items.Count);
@@ -769,7 +769,7 @@ public sealed class ProductCatalogServiceTests
             SeedProduct(db, name: $"Glen Product {i:D2}");
         var service = CreateService(db);
 
-        var result = await service.BrowseAsync(null, null, null, 1, 500, CancellationToken.None);
+        var result = await service.BrowseAsync(null, null, null, null, 1, 500, CancellationToken.None);
 
         Assert.True(result.Success);
         Assert.Equal(48, result.Data!.Items.Count);
@@ -790,7 +790,7 @@ public sealed class ProductCatalogServiceTests
         SeedProduct(db, name: "Caol Ila 12");
         var service = CreateService(db);
 
-        var result = await service.BrowseAsync(null, null, null, 1, 24, CancellationToken.None);
+        var result = await service.BrowseAsync(null, null, null, null, 1, 24, CancellationToken.None);
 
         Assert.True(result.Success);
         Assert.Equal(
@@ -811,7 +811,7 @@ public sealed class ProductCatalogServiceTests
         SeedProduct(db, name: "Lagavulin 16");
         var service = CreateService(db);
 
-        var result = await service.BrowseAsync("Glen", null, null, 1, 24, CancellationToken.None);
+        var result = await service.BrowseAsync("Glen", null, null, null, 1, 24, CancellationToken.None);
 
         Assert.True(result.Success);
         Assert.Equal(
@@ -827,7 +827,7 @@ public sealed class ProductCatalogServiceTests
         SeedProduct(db, name: "Reserva Rum", category: SpiritCategory.Rum);
         var service = CreateService(db);
 
-        var result = await service.BrowseAsync(null, SpiritCategory.Rum, null, 1, 24, CancellationToken.None);
+        var result = await service.BrowseAsync(null, SpiritCategory.Rum, null, null, 1, 24, CancellationToken.None);
 
         Assert.True(result.Success);
         Assert.Equal("Reserva Rum", Assert.Single(result.Data!.Items).Name);
@@ -842,8 +842,8 @@ public sealed class ProductCatalogServiceTests
         SeedProduct(db, name: "Bowmore 12");
         var service = CreateService(db);
 
-        var first = await service.BrowseAsync(null, null, null, 1, 2, CancellationToken.None);
-        var second = await service.BrowseAsync(null, null, null, 2, 2, CancellationToken.None);
+        var first = await service.BrowseAsync(null, null, null, null, 1, 2, CancellationToken.None);
+        var second = await service.BrowseAsync(null, null, null, null, 2, 2, CancellationToken.None);
 
         Assert.Equal(2, first.Data!.Items.Count);
         Assert.True(first.Data.HasMore);
@@ -864,7 +864,7 @@ public sealed class ProductCatalogServiceTests
         SeedProduct(db, name: "Tribute", distilleryId: deleted.Id);
         var service = CreateService(db);
 
-        var result = await service.BrowseAsync(null, null, null, 1, 24, CancellationToken.None);
+        var result = await service.BrowseAsync(null, null, null, null, 1, 24, CancellationToken.None);
 
         var sherry = result.Data!.Items.Single(p => p.Name == "Sherry Oak 12");
         Assert.Equal("Macallan", sherry.Brand);
@@ -899,7 +899,7 @@ public sealed class ProductCatalogServiceTests
         SeedReview(db, otherBottle.Id, carol.Id, score: 10);
         var service = CreateService(db);
 
-        var result = await service.BrowseAsync(null, null, null, 1, 24, CancellationToken.None);
+        var result = await service.BrowseAsync(null, null, null, null, 1, 24, CancellationToken.None);
 
         var card = result.Data!.Items.Single(p => p.Id == product.Id);
         Assert.Equal(2, card.OwnersCount);
@@ -915,7 +915,7 @@ public sealed class ProductCatalogServiceTests
         SeedProduct(db, name: "Lagavulin 16");
         var service = CreateService(db);
 
-        var result = await service.BrowseAsync(null, null, null, 1, 24, CancellationToken.None);
+        var result = await service.BrowseAsync(null, null, null, null, 1, 24, CancellationToken.None);
 
         var card = Assert.Single(result.Data!.Items);
         Assert.Equal(0, card.OwnersCount);
@@ -947,7 +947,7 @@ public sealed class ProductCatalogServiceTests
     {
         var service = CreateService(CreateDbContext());
 
-        var result = await service.BrowseAsync(null, null, (ProductSort)99, 1, 24, CancellationToken.None);
+        var result = await service.BrowseAsync(null, null, null, (ProductSort)99, 1, 24, CancellationToken.None);
 
         Assert.False(result.Success);
         Assert.Equal("Unknown sort order.", result.Error);
@@ -961,7 +961,7 @@ public sealed class ProductCatalogServiceTests
         SeedProduct(db, name: "Ardbeg 10");
         var service = CreateService(db);
 
-        var result = await service.BrowseAsync(null, null, ProductSort.Relevance, 1, 24, CancellationToken.None);
+        var result = await service.BrowseAsync(null, null, null, ProductSort.Relevance, 1, 24, CancellationToken.None);
 
         Assert.True(result.Success);
         Assert.Equal(new[] { "Ardbeg 10", "Lagavulin 16" }, Names(result));
@@ -975,7 +975,7 @@ public sealed class ProductCatalogServiceTests
         SeedProduct(db, name: "Glenlivet 12");
         var service = CreateService(db);
 
-        var result = await service.BrowseAsync("Glen", null, ProductSort.Relevance, 1, 24, CancellationToken.None);
+        var result = await service.BrowseAsync("Glen", null, null, ProductSort.Relevance, 1, 24, CancellationToken.None);
 
         Assert.Equal(new[] { "Glenlivet 12", "Old Glen Reserve" }, Names(result));
     }
@@ -989,11 +989,11 @@ public sealed class ProductCatalogServiceTests
         SeedProduct(db, name: "Lagavulin 16");
         var service = CreateService(db);
 
-        var result = await service.BrowseAsync("Glen", null, ProductSort.Name, 1, 24, CancellationToken.None);
+        var result = await service.BrowseAsync("Glen", null, null, ProductSort.Name, 1, 24, CancellationToken.None);
 
         Assert.Equal(new[] { "Glenlivet 12", "Old Glen Reserve" }, Names(result));
 
-        var byName = await service.BrowseAsync("Glen", null, ProductSort.MostReviewed, 1, 24, CancellationToken.None);
+        var byName = await service.BrowseAsync("Glen", null, null, ProductSort.MostReviewed, 1, 24, CancellationToken.None);
         Assert.Equal(new[] { "Glenlivet 12", "Old Glen Reserve" }, Names(byName));
     }
 
@@ -1010,7 +1010,7 @@ public sealed class ProductCatalogServiceTests
         SeedProduct(db, name: "Unreviewed A");
         var service = CreateService(db);
 
-        var result = await service.BrowseAsync(null, null, ProductSort.TopRated, 1, 24, CancellationToken.None);
+        var result = await service.BrowseAsync(null, null, null, ProductSort.TopRated, 1, 24, CancellationToken.None);
 
         Assert.True(result.Success);
         // An equal average puts the product with more reviews first; one 100/100 review stays below three 80s.
@@ -1033,7 +1033,7 @@ public sealed class ProductCatalogServiceTests
         SeedReviews(db, SeedProduct(db, name: "Ardbeg 10"), 90, 90, 90);
         var service = CreateService(db);
 
-        var result = await service.BrowseAsync(null, null, ProductSort.TopRated, 1, 24, CancellationToken.None);
+        var result = await service.BrowseAsync(null, null, null, ProductSort.TopRated, 1, 24, CancellationToken.None);
 
         Assert.Equal(new[] { "Ardbeg 10", "Talisker 10" }, Names(result));
     }
@@ -1053,7 +1053,7 @@ public sealed class ProductCatalogServiceTests
         SeedProduct(db, name: "No Reviews");
         var service = CreateService(db);
 
-        var result = await service.BrowseAsync(null, null, ProductSort.MostReviewed, 1, 24, CancellationToken.None);
+        var result = await service.BrowseAsync(null, null, null, ProductSort.MostReviewed, 1, 24, CancellationToken.None);
 
         Assert.Equal(
             new[] { "Five Reviews", "Two Reviews A", "Two Reviews B", "One Live Review", "No Reviews" },
@@ -1079,7 +1079,7 @@ public sealed class ProductCatalogServiceTests
         SeedProduct(db, name: "Nobody");
         var service = CreateService(db);
 
-        var result = await service.BrowseAsync(null, null, ProductSort.Popular, 1, 24, CancellationToken.None);
+        var result = await service.BrowseAsync(null, null, null, ProductSort.Popular, 1, 24, CancellationToken.None);
 
         Assert.Equal(
             new[] { "Two Owners", "Another Single Owner", "One Owner Two Bottles", "Nobody" },
@@ -1103,7 +1103,7 @@ public sealed class ProductCatalogServiceTests
         SeedProduct(db, name: "Not For Sale");
         var service = CreateService(db);
 
-        var result = await service.BrowseAsync(null, null, ProductSort.ForSale, 1, 24, CancellationToken.None);
+        var result = await service.BrowseAsync(null, null, null, ProductSort.ForSale, 1, 24, CancellationToken.None);
 
         Assert.Equal(
             new[] { "Two Listings", "Also One Listing", "One Listing", "Not For Sale" },
@@ -1119,13 +1119,92 @@ public sealed class ProductCatalogServiceTests
         SeedProduct(db, name: "Ardbeg 10");
         var service = CreateService(db);
 
-        var first = await service.BrowseAsync(null, null, ProductSort.Popular, 1, 2, CancellationToken.None);
-        var second = await service.BrowseAsync(null, null, ProductSort.Popular, 2, 2, CancellationToken.None);
+        var first = await service.BrowseAsync(null, null, null, ProductSort.Popular, 1, 2, CancellationToken.None);
+        var second = await service.BrowseAsync(null, null, null, ProductSort.Popular, 2, 2, CancellationToken.None);
 
         Assert.True(first.Data!.HasMore);
         Assert.False(second.Data!.HasMore);
         // Equal counts and equal names are split by Id, so no row repeats or vanishes between the pages.
         Assert.Equal(3, first.Data.Items.Concat(second.Data.Items).Select(p => p.Id).Distinct().Count());
+    }
+
+    #endregion
+
+    #region BrowseAsync — distillery filter (#129)
+
+    [Fact]
+    public async Task BrowseAsync_WhenDistilleryUnknown_ReturnsNotFound()
+    {
+        var db = CreateDbContext();
+        SeedProduct(db, name: "Ardbeg 10", distilleryId: SeedDistillery(db, "Ardbeg").Id);
+        var service = CreateService(db);
+
+        var result = await service.BrowseAsync(null, null, Guid.NewGuid(), null, 1, 24, CancellationToken.None);
+
+        Assert.False(result.Success);
+        Assert.Equal(ErrorCode.NotFound, result.ErrorCode);
+        Assert.Equal("Distillery not found.", result.Error);
+    }
+
+    [Fact]
+    public async Task BrowseAsync_WhenDistilleryDeleted_ReturnsNotFound()
+    {
+        var db = CreateDbContext();
+        var closed = SeedDistillery(db, "Closed Distillery", isDeleted: true);
+        SeedProduct(db, name: "Tribute", distilleryId: closed.Id);
+        var service = CreateService(db);
+
+        var result = await service.BrowseAsync(null, null, closed.Id, null, 1, 24, CancellationToken.None);
+
+        Assert.False(result.Success);
+        Assert.Equal(ErrorCode.NotFound, result.ErrorCode);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(ProductSort.Name)]
+    [InlineData(ProductSort.Relevance)]
+    [InlineData(ProductSort.TopRated)]
+    [InlineData(ProductSort.MostReviewed)]
+    [InlineData(ProductSort.Popular)]
+    [InlineData(ProductSort.ForSale)]
+    public async Task BrowseAsync_WithDistillery_ListsOnlyItsLiveProductsInEverySort(ProductSort? sort)
+    {
+        var db = CreateDbContext();
+        var ardbeg = SeedDistillery(db, "Ardbeg");
+        var lagavulin = SeedDistillery(db, "Lagavulin");
+        SeedProduct(db, name: "Ardbeg Uigeadail", distilleryId: ardbeg.Id);
+        SeedProduct(db, name: "Ardbeg 10", distilleryId: ardbeg.Id);
+        SeedProduct(db, name: "Ardbeg Corryvreckan", distilleryId: ardbeg.Id, isDeleted: true);
+        SeedProduct(db, name: "Ardbeg Lagavulin 16", distilleryId: lagavulin.Id);
+        SeedProduct(db, name: "Ardbeg Blend", brand: "Ardbeg");
+        var service = CreateService(db);
+
+        // Relevance ranks by a term; with nothing reviewed, owned or listed every order ends in name order.
+        var term = sort == ProductSort.Relevance ? "Ardbeg" : null;
+        var result = await service.BrowseAsync(term, null, ardbeg.Id, sort, 1, 24, CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.Equal(new[] { "Ardbeg 10", "Ardbeg Uigeadail" }, Names(result));
+    }
+
+    [Fact]
+    public async Task BrowseAsync_WithDistilleryAndForSale_ListsItsProductsWithListingsFirst()
+    {
+        var db = CreateDbContext();
+        var ardbeg = SeedDistillery(db, "Ardbeg");
+        SeedProduct(db, name: "Ardbeg 10", distilleryId: ardbeg.Id);
+        var listed = SeedProduct(db, name: "Ardbeg Uigeadail", distilleryId: ardbeg.Id);
+        var elsewhere = SeedProduct(db, name: "Talisker 10");
+        var seller = SeedUser(db);
+        SeedLinkedBottle(db, listed.Id, seller.Id, isForSale: true, forSaleQuantity: 1);
+        SeedLinkedBottle(db, elsewhere.Id, seller.Id, isForSale: true, forSaleQuantity: 1);
+        var service = CreateService(db);
+
+        var result = await service.BrowseAsync(null, null, ardbeg.Id, ProductSort.ForSale, 1, 24, CancellationToken.None);
+
+        Assert.Equal(new[] { "Ardbeg Uigeadail", "Ardbeg 10" }, Names(result));
+        Assert.Equal(1, result.Data!.Items[0].ListingsCount);
     }
 
     #endregion

@@ -10,7 +10,7 @@ import bg from '@/i18n/bg.json'
 import HomePage from '@/pages/HomePage'
 import type { FeedItem } from '@/types'
 import { reviewedItem } from '../fixtures/feed'
-import { renderWithProviders, signedInUser, signIn } from '../testUtils'
+import { fill, renderWithProviders, signedInUser, signIn } from '../testUtils'
 
 vi.mock('@/api/distilleriesApi')
 vi.mock('@/api/feedApi')
@@ -102,8 +102,15 @@ function renderPagedFeed(feed: FeedItem[]) {
   return renderWithProviders(<HomePage />)
 }
 
-/** The bottles of the review cards on the page, in the order shown. */
-const shownBottles = () => screen.queryAllByRole('link', { name: /^Bottle \d+$/ }).map(link => link.textContent)
+/**
+ * The bottles of the review cards on the page, in the order shown.
+ *
+ * `hidden: true` skips the check that each link is visible, which in jsdom reads the computed style of every ancestor
+ * of every link: with 20 to 45 cards that took about 0.4 s a call, and `vi.waitFor` calls this again and again (#140).
+ * No card is hidden in these tests, so the links found are the same.
+ */
+const shownBottles = () =>
+  screen.queryAllByRole('link', { name: /^Bottle \d+$/, hidden: true }).map(link => link.textContent)
 
 const showMore = () => screen.queryByRole('button', { name: bg.home.loadMore })
 
@@ -212,7 +219,7 @@ describe('HomePage — news about distilleries (#142)', () => {
     renderWithProviders(<HomePage />)
 
     await userEvent.click(await screen.findByRole('button', { name: bg.home.newPost }))
-    await userEvent.type(screen.getAllByPlaceholderText(bg.home.postTitlePlaceholder)[0], 'Islay festival')
+    await fill(screen.getAllByPlaceholderText(bg.home.postTitlePlaceholder)[0], 'Islay festival')
 
     const pick = async (name: string) => {
       // A combobox takes no accessible name from its text, so the picker is found by its placeholder.

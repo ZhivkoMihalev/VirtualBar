@@ -8,6 +8,7 @@ import { camera, cameraFails, cameraReads, cameraSeesNothing, setCameraSupported
 import { renderWithProviders } from '../testUtils'
 
 vi.mock('@zxing/browser', async () => (await import('../fakeCamera')).zxingBrowserMock())
+vi.mock('@zxing/library', async () => (await import('../fakeCamera')).zxingLibraryMock())
 
 const BARCODE = '5000267014203'
 

@@ -16,5 +16,9 @@ export default defineConfig({
     setupFiles: ['./unit/setup.ts'],
     mockReset: true,
     restoreMocks: true,
+    // CI runs the suite about three times faster than a busy development machine, and its slowest test takes about
+    // 1 s. There a test that grows past 3 s fails at once, by name; elsewhere it keeps Vitest's default 5 s, so a slow
+    // machine does not fail at random under a full run (#140).
+    testTimeout: process.env.CI ? 3_000 : 5_000,
   },
 })

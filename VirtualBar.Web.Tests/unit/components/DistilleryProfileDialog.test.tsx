@@ -13,20 +13,11 @@ import i18n from '@/i18n'
 import bg from '@/i18n/bg.json'
 import type { DistilleryDetail, DistilleryPhoto, DistilleryProfile } from '@/types'
 import { distilleryDetail } from '../fixtures/distilleries'
-import { apiError, renderWithProviders } from '../testUtils'
+import { apiError, fill, renderWithProviders } from '../testUtils'
 
 vi.mock('@/api/distilleriesApi')
 
 const aboutLabel = (language: 'bg' | 'en') => `${bg.distillery.aboutLabel} (${bg.lang[language]})`
-
-/**
- * Puts `text` in a field in one paste rather than key by key: typing a sentence a key at a time took seconds, too close
- * to Vitest's 5 s limit under a full run (#140). What the tests check is the form's handling, not the typing.
- */
-async function fill(field: HTMLElement, text: string) {
-  await userEvent.click(field)
-  await userEvent.paste(text)
-}
 
 let photoSequence = 0
 const photo = (overrides: Partial<DistilleryPhoto> = {}): DistilleryPhoto => ({

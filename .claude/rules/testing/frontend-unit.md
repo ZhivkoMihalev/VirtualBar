@@ -14,12 +14,29 @@ paths:
   - `path` (e.g. `/product/:id`) for a page that reads route parameters, and `location()` for the path and query string the page wrote;
   - `signIn()` before rendering saves a session, so the page renders logged in. A logged-in NavBar polls `@/api/notificationsApi`, so mock that too.
   - `apiError(status, body)` / `networkError()` build real `AxiosError`s, so `isAxiosError` and the `reason` handling run as in production; `deferred()` holds a request pending to check loading states.
+  - `fill(field, text)` clicks a field and pastes the text in one go (see Time limits below).
   - Test data comes from builders in `unit/fixtures/` (`productCard`, `productDetail`, `review`, …): a valid default, and the test overrides only what it is about.
 - The one other mock is the camera, which jsdom lacks: `unit/fakeCamera.ts` stands in for `@zxing/browser`
   (`vi.mock('@zxing/browser', async () => (await import('../fakeCamera')).zxingBrowserMock())`), and a test decides what
   it does with `cameraReads`, `cameraSeesNothing`, `cameraFails` and `setCameraSupported`.
+  - A test file that opens the scanner also mocks `@zxing/library` the same way (`zxingLibraryMock()`, only the enums
+    the scanner names). The real package took over a second to load in the first scan of a file (#140).
 - Assert translated text from the translation files (`bg.confirmEmail.invalidLink`, or `i18n.t(...)` for interpolated text), never a hard-coded string.
 - Query by role and accessible name first (`getByRole('button', { name: … })`), then text.
 - `unit/setup.ts` unmounts after every test and clears `localStorage`; mocks are reset between tests (`mockReset`, `restoreMocks`).
 - `unit/i18n/translations.test.ts` pins that `bg.json` and `en.json` have the same keys, the same `{{placeholders}}` per key, and no empty value. A new i18n key therefore goes into **both** files in the same change.
 - Code under test is never changed to make a test pass. A test exists to fail on the bug it names, so check that it does once: break the code, watch it go red, restore.
+
+## Time limits (#140)
+- A test gets 5 s locally and 3 s in CI (`testTimeout` in `vitest.config.ts`, by `CI`). CI is about three times faster
+  than a busy development machine, so a test that grows slow fails there, by name, before it fails at random locally.
+- `vi.waitFor` and `findBy*` give up after 1 s by default, so one slow step inside them fails the test too.
+- Under a full `npm test` every file runs in parallel, and a test takes two to three times as long as alone. Keep each
+  one well under 2 s alone:
+  - put text in a field with `fill`, not `userEvent.type`: each typed key re-renders the page that holds the field's
+    state. Type only where the typing itself is under test (a search that waits for the term to settle, one more key
+    that drops a link);
+  - on a page with many cards, a role query with a name takes about 0.4 s in jsdom, mostly the check that each element
+    is visible. Inside `vi.waitFor`, which repeats it, pass `hidden: true` where nothing in the list can be hidden
+    (`shownBottles` in `HomePage.test.tsx`);
+  - do not load a heavy package the test does not need: mock it, as the camera's `@zxing/library` above.

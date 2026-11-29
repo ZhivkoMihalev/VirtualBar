@@ -12,7 +12,7 @@ import type { BarcodeLookup, BarcodeSuggestion, Product } from '@/types'
 import { cameraReads, setCameraSupported } from '../fakeCamera'
 import { bottle } from '../fixtures/bottles'
 import { catalogProduct } from '../fixtures/products'
-import { apiError, renderWithProviders, signedInUser, signIn } from '../testUtils'
+import { apiError, fill, renderWithProviders, signedInUser, signIn } from '../testUtils'
 
 vi.mock('@/api/bottlesApi')
 vi.mock('@/api/distilleriesApi')
@@ -21,6 +21,7 @@ vi.mock('@/api/notificationsApi')
 vi.mock('@/api/pricesApi')
 vi.mock('@/api/productsApi')
 vi.mock('@zxing/browser', async () => (await import('../fakeCamera')).zxingBrowserMock())
+vi.mock('@zxing/library', async () => (await import('../fakeCamera')).zxingLibraryMock())
 
 const BARCODE = '5000267014203'
 
@@ -53,8 +54,9 @@ async function openAddForm() {
 /** The lookup's answer when the catalog product itself has the barcode. */
 const fromCatalog = (product: Product): BarcodeLookup => ({ source: 'Catalog', product, suggestion: null, collectors: 0 })
 
+/** Puts `barcode` in the field and presses "find": the form looks a barcode up only then, never while it is typed. */
 async function findByBarcode(barcode: string) {
-  await userEvent.type(screen.getByLabelText(bg.addBottle.barcodeLookup), barcode)
+  await fill(screen.getByLabelText(bg.addBottle.barcodeLookup), barcode)
   await userEvent.click(screen.getByRole('button', { name: bg.addBottle.barcodeFind }))
 }
 
@@ -108,7 +110,7 @@ describe('DashboardPage: add a bottle by barcode', () => {
     await findByBarcode(BARCODE)
 
     expect(await screen.findByText(bg.addBottle.barcodeNotFound)).toBeInTheDocument()
-    await userEvent.type(screen.getByLabelText(bg.addBottle.name), 'Unknown Single Cask')
+    await fill(screen.getByLabelText(bg.addBottle.name), 'Unknown Single Cask')
     await userEvent.click(screen.getByRole('button', { name: bg.addBottle.submit }))
 
     await vi.waitFor(() => expect(addBottle).toHaveBeenCalled())

@@ -209,6 +209,22 @@ public sealed class DistilleryServiceTests
         Assert.Equal("Zilliken", result.Data![2].Name);
     }
 
+    [Fact]
+    public async Task GetAllAsync_WhenCategorySet_ReturnsOnlyDistilleriesMakingIt()
+    {
+        var db = CreateDb();
+        await SeedDistillery(db, "Appleton", false, SpiritCategory.Rum);
+        await SeedDistillery(db, "Bruichladdich", false, SpiritCategory.Whisky, SpiritCategory.Gin);
+        await SeedDistillery(db, "Caorunn", false, SpiritCategory.Gin);
+        var service = CreateService(db);
+
+        var result = await service.GetAllAsync(SpiritCategory.Gin, CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.Equal(new[] { "Bruichladdich", "Caorunn" }, result.Data!.Select(d => d.Name));
+        Assert.Contains(SpiritCategory.Whisky, result.Data![0].Categories);
+    }
+
     #endregion
 
     #region Decorator GetDistilleryAsync (#129)

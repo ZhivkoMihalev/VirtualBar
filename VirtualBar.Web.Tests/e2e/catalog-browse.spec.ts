@@ -18,7 +18,15 @@ import {
 
 const PAGE_SIZE = 24
 
+/** The product link of every card: its name, its brand when it differs from the distillery, its badges and counts. */
 const productCards = (page: Page) => page.locator('main a[href^="/product/"]')
+
+/**
+ * Every whole card: the product link and, under it, the distillery's own link (#129). A check on the distillery needs
+ * the whole card, since the product link does not hold it (#148).
+ */
+const wholeCards = (page: Page) =>
+  page.locator('main [data-slot="card"]').filter({ has: page.locator('a[href^="/product/"]') })
 
 const categoryPill = (page: Page, label: string) =>
   page.getByRole('group', { name: bg.catalog.categoryFilter }).getByRole('button', { name: label, exact: true })
@@ -85,7 +93,8 @@ test.describe('Catalog browsing', () => {
     await expect(categoryPill(page, 'Whisky')).toHaveAttribute('aria-pressed', 'true')
     await expectOnly(page, 'Whisky')
     // The search matches the name, the brand or the distillery, and the card shows all three.
-    await expect(productCards(page).filter({ hasNotText: /glen/i })).toHaveCount(0)
+    await expect(wholeCards(page).first()).toBeVisible()
+    await expect(wholeCards(page).filter({ hasNotText: /glen/i })).toHaveCount(0)
 
     await page.goto('/')
     await openCatalogFromNavBar(page)

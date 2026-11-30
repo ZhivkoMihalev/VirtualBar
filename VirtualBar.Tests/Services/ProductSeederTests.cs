@@ -574,5 +574,59 @@ public sealed class ProductSeederTests
         Assert.Equal(LongAgo, product.UpdatedAt);
     }
 
+    /// <summary>
+    /// An admin removed the year of a seeded product without changing its key (#126): the restart must not give it
+    /// back, though the seed row still carries it and the product has no year.
+    /// </summary>
+    [Fact]
+    public async Task SeedFromStreamAsync_WhenAnAdminEditedTheProduct_LeavesItWithoutTheSeedYear()
+    {
+        var db = CreateDbContext();
+        var existing = SeedUndatedProduct(db, "Millésime 1988", LongAgo);
+        existing.EditedAt = LongAgo;
+        db.SaveChanges();
+        const string json = """
+        [{ "name": "Millésime 1988", "brand": "Frapin", "category": "Cognac", "vintageYear": 1988 }]
+        """;
+
+        await ProductSeeder.SeedFromStreamAsync(db, SeedStream(json), CancellationToken.None);
+
+        var product = await db.Products.AsNoTracking().SingleAsync();
+        Assert.Null(product.VintageYear);
+        Assert.Equal(LongAgo, product.UpdatedAt);
+    }
+
+    #endregion
+
+    #region Retired keys (#126)
+
+    /// <summary>
+    /// An admin corrected a seeded product, which changed its key and retired the old one: the restart must not insert
+    /// the original seed row again as a duplicate of the product just corrected.
+    /// </summary>
+    [Fact]
+    public async Task SeedFromStreamAsync_WhenTheSeedRowsKeyWasRetiredByAnEdit_DoesNotInsertItAgain()
+    {
+        var db = CreateDbContext();
+        var corrected = SeedUndatedProduct(db, "VSOP Cuvee Rare", LongAgo);
+        db.ProductRetiredKeys.Add(new ProductRetiredKey
+        {
+            ProductId = corrected.Id,
+            CanonicalKey = ProductKey.For("Frapin", "VSOP Cuve Rare", SpiritCategory.Cognac, null, null, null)
+        });
+        db.SaveChanges();
+        const string json = """
+        [
+          { "name": "VSOP Cuve Rare", "brand": "Frapin", "category": "Cognac" },
+          { "name": "XO", "brand": "Frapin", "category": "Cognac" }
+        ]
+        """;
+
+        await ProductSeeder.SeedFromStreamAsync(db, SeedStream(json), CancellationToken.None);
+
+        var names = await db.Products.AsNoTracking().Select(p => p.Name).OrderBy(n => n).ToListAsync();
+        Assert.Equal(["VSOP Cuvee Rare", "XO"], names);
+    }
+
     #endregion
 }

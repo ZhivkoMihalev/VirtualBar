@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using VirtualBar.HttpTests.Support;
@@ -9,7 +10,8 @@ namespace VirtualBar.HttpTests.Access;
 
 /// <summary>
 /// The admin-only actions (#68): writing news, resolving product requests, pruning price snapshots and correcting the
-/// barcodes collectors gave products (#49). A collector is refused with 403; an
+/// barcodes collectors gave products (#49), the distillery profiles (#142), and editing and merging catalog products
+/// (#126). A collector is refused with 403; an
 /// admin, made through the app's database and logged in again (<see cref="Collector.RegisterAdminAsync"/>), succeeds.
 /// So the tests also prove that the <c>isAdmin</c> claim travels from login, through the JWT, to the decorators.
 /// </summary>
@@ -437,5 +439,157 @@ public sealed class AdminTests(ApiHosts hosts)
         var header = page.GetProperty("photos")[0];
         Assert.Equal(second, header.GetProperty("id").GetGuid());
         Assert.True(header.GetProperty("isPrimary").GetBoolean());
+    }
+
+    /// <summary>A full edit of a seeded product (#126): every field, as the edit form sends it.</summary>
+    private static object ProductEdit(string name) => new { name, category = "Rum", country = "Barbados", volumeMl = 700 };
+
+    [SqlServerFact]
+    public async Task GetProductForEdit_WhenTheCallerIsNotAnAdmin_Returns403()
+    {
+        var productId = await CatalogData.SeedProductAsync(Api);
+        var collector = await Collector.RegisterAsync(Api, "collector");
+
+        var response = await collector.Client.GetAsync($"/api/products/{productId}/edit");
+
+        await CollectorApi.AssertRefusedAsync(response, HttpStatusCode.Forbidden);
+    }
+
+    [SqlServerFact]
+    public async Task GetProductForEdit_WhenTheCallerIsAnAdmin_ReturnsTheStoredFields()
+    {
+        var productId = await CatalogData.SeedProductAsync(Api);
+        var admin = await Collector.RegisterAdminAsync(Api, "admin");
+
+        var response = await admin.Client.GetAsync($"/api/products/{productId}/edit");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var product = await response.JsonAsync();
+        Assert.Equal(productId, product.GetProperty("id").GetGuid());
+        Assert.Equal("Rum", product.GetProperty("category").GetString());
+        Assert.Equal("Approved", product.GetProperty("origin").GetString());
+    }
+
+    [SqlServerFact]
+    public async Task UpdateProduct_WhenTheCallerIsNotAnAdmin_Returns403()
+    {
+        var productId = await CatalogData.SeedProductAsync(Api);
+        var collector = await Collector.RegisterAsync(Api, "collector");
+
+        var response = await collector.Client.PutAsJsonAsync($"/api/products/{productId}", ProductEdit("Not allowed"));
+
+        await CollectorApi.AssertRefusedAsync(response, HttpStatusCode.Forbidden);
+    }
+
+    [SqlServerFact]
+    public async Task UpdateProduct_WhenTheCallerIsAnAdmin_ShowsTheNewFieldsOnTheProductPage()
+    {
+        var productId = await CatalogData.SeedProductAsync(Api);
+        var admin = await Collector.RegisterAdminAsync(Api, "admin");
+        var name = CollectorApi.UniqueName("corrected");
+
+        var response = await admin.Client.PutAsJsonAsync($"/api/products/{productId}", ProductEdit(name));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(name, (await response.JsonAsync()).GetProperty("name").GetString());
+        var page = await (await Api.CreateClient().GetAsync($"/api/products/{productId}")).JsonAsync();
+        Assert.Equal(name, page.GetProperty("name").GetString());
+        Assert.Equal("Barbados", page.GetProperty("country").GetString());
+    }
+
+    [SqlServerFact]
+    public async Task SetProductImage_WhenTheCallerIsNotAnAdmin_Returns403AndKeepsTheImage()
+    {
+        var productId = await CatalogData.SeedProductAsync(Api);
+        var collector = await Collector.RegisterAsync(Api, "collector");
+
+        var response = await collector.Client.PostAsync($"/api/products/{productId}/image", CollectorApi.ImageForm(CollectorApi.Png));
+
+        await CollectorApi.AssertRefusedAsync(response, HttpStatusCode.Forbidden);
+        var page = await (await Api.CreateClient().GetAsync($"/api/products/{productId}")).JsonAsync();
+        Assert.Equal(CatalogData.ProductImageUrl, page.GetProperty("imageUrl").GetString());
+    }
+
+    [SqlServerFact]
+    public async Task SetProductImage_WhenTheCallerIsAnAdmin_GivesTheProductTheUploadedImage()
+    {
+        var productId = await CatalogData.SeedProductAsync(Api);
+        var admin = await Collector.RegisterAdminAsync(Api, "admin");
+
+        var response = await admin.Client.PostAsync($"/api/products/{productId}/image", CollectorApi.ImageForm(CollectorApi.Png));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var url = (await response.JsonAsync()).GetProperty("imageUrl").GetString()!;
+        Assert.StartsWith("/uploads/products/", url);
+        var page = await (await Api.CreateClient().GetAsync($"/api/products/{productId}")).JsonAsync();
+        Assert.Equal(url, page.GetProperty("imageUrl").GetString());
+    }
+
+    [SqlServerFact]
+    public async Task RemoveProductImage_WhenTheCallerIsNotAnAdmin_Returns403()
+    {
+        var productId = await CatalogData.SeedProductAsync(Api);
+        var collector = await Collector.RegisterAsync(Api, "collector");
+
+        var response = await collector.Client.DeleteAsync($"/api/products/{productId}/image");
+
+        await CollectorApi.AssertRefusedAsync(response, HttpStatusCode.Forbidden);
+    }
+
+    [SqlServerFact]
+    public async Task RemoveProductImage_WhenTheCallerIsAnAdmin_TakesTheImageOffTheProduct()
+    {
+        var productId = await CatalogData.SeedProductAsync(Api);
+        var admin = await Collector.RegisterAdminAsync(Api, "admin");
+
+        var response = await admin.Client.DeleteAsync($"/api/products/{productId}/image");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var page = await (await Api.CreateClient().GetAsync($"/api/products/{productId}")).JsonAsync();
+        Assert.Equal(JsonValueKind.Null, page.GetProperty("imageUrl").ValueKind);
+    }
+
+    [SqlServerFact]
+    public async Task MergeProduct_WhenTheCallerIsNotAnAdmin_Returns403AndMovesNothing()
+    {
+        var duplicateId = await CatalogData.SeedProductAsync(Api);
+        var targetId = await CatalogData.SeedProductAsync(Api);
+        var collector = await Collector.RegisterAsync(Api, "collector");
+
+        var response = await collector.Client.PostAsJsonAsync(
+            $"/api/products/{duplicateId}/merge", new { targetProductId = targetId, dryRun = false });
+
+        await CollectorApi.AssertRefusedAsync(response, HttpStatusCode.Forbidden);
+        Assert.Equal(HttpStatusCode.OK, (await Api.CreateClient().GetAsync($"/api/products/{duplicateId}")).StatusCode);
+    }
+
+    /// <summary>
+    /// A collector's bottle of the duplicate moves to the product that stays, with the barcode it taught the duplicate
+    /// (#49): the duplicate's page answers 404, and a lookup of that barcode now finds the product that stays.
+    /// </summary>
+    [SqlServerFact]
+    public async Task MergeProduct_WhenTheCallerIsAnAdmin_MovesTheBottlesAndBarcodesToTheProductThatStays()
+    {
+        var duplicateId = await CatalogData.SeedProductAsync(Api);
+        var targetId = await CatalogData.SeedProductAsync(Api);
+        var collector = await Collector.RegisterAsync(Api, "collector");
+        var barcode = CollectorApi.NewBarcode();
+        await collector.GiveBarcodeAsync(duplicateId, barcode);
+        var admin = await Collector.RegisterAdminAsync(Api, "admin");
+
+        var response = await admin.Client.PostAsJsonAsync(
+            $"/api/products/{duplicateId}/merge", new { targetProductId = targetId, dryRun = false });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var counts = await response.JsonAsync();
+        Assert.False(counts.GetProperty("dryRun").GetBoolean());
+        Assert.Equal(1, counts.GetProperty("bottlesMoved").GetInt32());
+        Assert.Equal(1, counts.GetProperty("barcodesMoved").GetInt32());
+
+        await CollectorApi.AssertRefusedAsync(await Api.CreateClient().GetAsync($"/api/products/{duplicateId}"), HttpStatusCode.NotFound);
+        var target = await (await Api.CreateClient().GetAsync($"/api/products/{targetId}")).JsonAsync();
+        Assert.Equal(1, target.GetProperty("ownersCount").GetInt32());
+        var lookup = await (await collector.Client.GetAsync($"/api/products/barcode/{barcode}")).JsonAsync();
+        Assert.Equal(targetId, lookup.GetProperty("product").GetProperty("id").GetGuid());
     }
 }

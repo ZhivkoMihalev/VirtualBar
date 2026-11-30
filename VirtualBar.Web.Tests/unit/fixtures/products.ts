@@ -4,6 +4,7 @@ import type {
   Product,
   ProductCard,
   ProductDetail,
+  ProductEdit,
   ProductListing,
   ProductOwner,
 } from '@/types'
@@ -104,4 +105,17 @@ export function review(label: string, overrides: Partial<BottleReview> = {}): Bo
 
 export function paged<T>(items: T[], hasMore = false): PagedResult<T> {
   return { items, hasMore }
+}
+
+/** A product as the admin's edit form loads it (#126): the stored fields, the brand without the distillery fallback. */
+export function productEdit(overrides: Partial<ProductEdit> = {}): ProductEdit {
+  return {
+    ...product(),
+    vintageYear: null,
+    releaseYear: null,
+    description: null,
+    origin: 'Seeded',
+    editedAt: null,
+    ...overrides,
+  }
 }

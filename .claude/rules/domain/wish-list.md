@@ -67,3 +67,5 @@ paths:
   (`.claude/rules/domain/distilleries.md`).
 - `ProductId` refers to the catalog; a bottle's own `ProductId` is set when it is added
   (`.claude/rules/domain/catalog.md`, Add-bottle resolution order).
+- An admin's merge of a duplicate product moves its live wishes to the product that stays; a collector who already
+  wishes for that product keeps one wish (#126, `.claude/rules/domain/catalog.md`, Admin corrections).

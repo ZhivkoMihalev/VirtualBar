@@ -34,6 +34,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Product> Products => Set<Product>();
     public DbSet<ProductRequest> ProductRequests => Set<ProductRequest>();
     public DbSet<ProductBarcode> ProductBarcodes => Set<ProductBarcode>();
+    public DbSet<ProductRetiredKey> ProductRetiredKeys => Set<ProductRetiredKey>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -355,6 +356,20 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             // A year is either the vintage or the edition, never both (#59).
             e.ToTable(t => t.HasCheckConstraint(
                 "CK_Products_OneYearKind", "[VintageYear] IS NULL OR [ReleaseYear] IS NULL"));
+        });
+
+        builder.Entity<ProductRetiredKey>(e =>
+        {
+            // The same length as Product.CanonicalKey, whose unique index gives it nvarchar(450).
+            e.Property(k => k.CanonicalKey)
+                .HasMaxLength(450);
+
+            e.HasIndex(k => new { k.ProductId, k.CanonicalKey });
+
+            e.HasOne(k => k.Product)
+                .WithMany()
+                .HasForeignKey(k => k.ProductId)
+                .OnDelete(DeleteBehavior.Restrict);
         });
 
         builder.Entity<ProductBarcode>(e =>

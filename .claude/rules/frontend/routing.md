@@ -75,6 +75,9 @@ paths:
   `['bottles', ownerId]` invalidations refresh it.
 - Renders a "not found" state for an unknown id instead of redirecting.
 - Links the distillery name under the product's name to its `/distillery/:id` page (#129).
+- **An admin** gets "Редактирай" (`product.edit`) and "Слей с друг продукт" (`product.merge`) above the header (#126),
+  which open `ProductEditDialog` and `ProductMergeDialog` (`.claude/rules/frontend/shared-components.md`). A collector
+  and a visitor see neither.
 - Offers a logged-in collector a "Want it" button that adds the product to their wish list
   (`.claude/rules/domain/wish-list.md`).
 - A dated product (#59) shows its year as a badge next to its category: `product.vintageBadge` ("Реколта 1988") for a

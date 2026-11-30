@@ -1002,6 +1002,9 @@ namespace VirtualBar.Infrastructure.Migrations
                     b.Property<Guid?>("DistilleryId")
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("EditedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("ImageUrl")
                         .HasColumnType("nvarchar(max)");
 
@@ -1188,6 +1191,39 @@ namespace VirtualBar.Infrastructure.Migrations
                         {
                             t.HasCheckConstraint("CK_ProductRequests_OneYearKind", "[VintageYear] IS NULL OR [ReleaseYear] IS NULL");
                         });
+                });
+
+            modelBuilder.Entity("VirtualBar.Domain.Entities.ProductRetiredKey", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CanonicalKey")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ProductId", "CanonicalKey");
+
+                    b.ToTable("ProductRetiredKeys");
                 });
 
             modelBuilder.Entity("VirtualBar.Domain.Entities.UserBadge", b =>
@@ -1658,6 +1694,17 @@ namespace VirtualBar.Infrastructure.Migrations
                     b.Navigation("ResolvedProduct");
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("VirtualBar.Domain.Entities.ProductRetiredKey", b =>
+                {
+                    b.HasOne("VirtualBar.Domain.Entities.Product", "Product")
+                        .WithMany()
+                        .HasForeignKey("ProductId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Product");
                 });
 
             modelBuilder.Entity("VirtualBar.Domain.Entities.UserBadge", b =>

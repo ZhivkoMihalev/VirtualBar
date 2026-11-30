@@ -79,7 +79,6 @@ const makeApproveSchema = (t: TFn) =>
     barcode: z.string(),
     country: z.string(),
     region: z.string(),
-    imageUrl: z.string(),
     description: z.string(),
     adminNote: z.string(),
   })
@@ -155,7 +154,6 @@ function ApproveDialog({
       barcode: request.barcode ?? '',
       country: request.country ?? '',
       region: request.region ?? '',
-      imageUrl: '',
       description: '',
       adminNote: '',
     },
@@ -195,7 +193,6 @@ function ApproveDialog({
       barcode: toText(values.barcode),
       country: toText(values.country),
       region: toText(values.region),
-      imageUrl: toText(values.imageUrl),
       description: toText(values.description),
       adminNote: toText(values.adminNote),
       useSourceBottleImage: request.sourceBottleId != null && useSourceImage,
@@ -399,20 +396,6 @@ function ApproveDialog({
 
                 <FormField
                   control={form.control}
-                  name="imageUrl"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('productRequests.imageUrl')}</FormLabel>
-                      <FormControl>
-                        <Input className="h-9" placeholder="https://…" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                <FormField
-                  control={form.control}
                   name="description"
                   render={({ field }) => (
                     <FormItem>
@@ -437,6 +420,9 @@ function ApproveDialog({
                     />
                   </div>
                 )}
+
+                {/* A product's image is uploaded, never given as an address (#126): it is done on the product page. */}
+                <p className="text-xs text-muted-foreground">{t('productRequests.imageHint')}</p>
               </>
             )}
 

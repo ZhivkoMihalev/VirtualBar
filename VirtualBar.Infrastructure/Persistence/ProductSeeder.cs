@@ -175,8 +175,15 @@ public static class ProductSeeder
             .ToListAsync(cancellationToken))
             .ToHashSet();
 
+        // A key an admin edit retired (#126) counts as present: inserting its seed row again would bring back the very
+        // product the admin just corrected, as a duplicate.
+        var retiredKeys = (await db.ProductRetiredKeys
+            .Select(k => k.CanonicalKey)
+            .ToListAsync(cancellationToken))
+            .ToHashSet();
+
         var missing = deduped
-            .Where(p => !existingKeys.Contains(p.CanonicalKey))
+            .Where(p => !existingKeys.Contains(p.CanonicalKey) && !retiredKeys.Contains(p.CanonicalKey))
             .ToList();
 
         db.Products.AddRange(missing);
@@ -189,7 +196,8 @@ public static class ProductSeeder
 
     /// <summary>
     /// Gives the existing products that have no year yet the year their seed row carries (#59). Rows seeded before
-    /// the years existed would otherwise never get one, since the seed only inserts. Returns how many it filled.
+    /// the years existed would otherwise never get one, since the seed only inserts. A product an admin edited is the
+    /// admin's (#126) and is left as it is, so a year the admin removed never comes back. Returns how many it filled.
     /// </summary>
     private static async Task<int> FillYearsAsync(
         AppDbContext db,
@@ -207,7 +215,11 @@ public static class ProductSeeder
 
         var keys = yearByKey.Keys.ToList();
         var undated = await db.Products
-            .Where(p => !p.IsDeleted && p.VintageYear == null && p.ReleaseYear == null && keys.Contains(p.CanonicalKey))
+            .Where(p => !p.IsDeleted
+                && p.EditedAt == null
+                && p.VintageYear == null
+                && p.ReleaseYear == null
+                && keys.Contains(p.CanonicalKey))
             .ToListAsync(cancellationToken);
 
         foreach (var product in undated)

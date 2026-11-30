@@ -80,6 +80,8 @@ paths:
 - Set by explicit pick or exact-`CanonicalKey` auto-link in `AddBottleAsync`.
 - `UpdateBottleAsync` assigns it blindly from the request (null = unlink — clients must echo the current value).
 - The bottle's own fields remain the display truth.
+- An admin's merge of a duplicate product moves its live bottles to the product that stays, their own fields unchanged
+  (#126, `.claude/rules/domain/catalog.md`, Admin corrections).
 - On add, a bottle linked to a vintage-dated product (explicit pick or auto-link) takes the product's `VintageYear` when
   the request gives none; a different year from the collector is kept (#59).
   - The add form shows a warning then (`VintageMismatch`), offering the matching vintage of the line or

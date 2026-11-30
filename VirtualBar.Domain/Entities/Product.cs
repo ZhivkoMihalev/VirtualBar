@@ -47,5 +47,11 @@ public sealed class Product : BaseEntity
 
     public ProductOrigin Origin { get; set; }
 
+    /// <summary>
+    /// When an admin last edited the product's fields (#126), or null if never. The seeder leaves an edited product
+    /// alone, so a restart never gives back a year the admin removed.
+    /// </summary>
+    public DateTime? EditedAt { get; set; }
+
     public ICollection<Bottle> Bottles { get; set; } = [];
 }

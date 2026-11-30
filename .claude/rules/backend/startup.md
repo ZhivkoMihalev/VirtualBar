@@ -13,5 +13,6 @@ On `dotnet run`:
 3. `DistillerySeeder` tops up missing distilleries/category pairs (insert-only), then `ProductSeeder` tops up the
    product catalog from the embedded per-category `products.<category>.seed.json` files: insert-only by
    `CanonicalKey`, except that it gives an existing product with no year the year its seed row carries (#59,
-   `.claude/rules/domain/catalog.md`).
+   `.claude/rules/domain/catalog.md`). A key an admin edit retired counts as present, and a product an admin edited
+   gets no year (#126).
 4. Swagger/OpenAPI available at `/openapi/v1.json` (development only).

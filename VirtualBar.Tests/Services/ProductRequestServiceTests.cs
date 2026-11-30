@@ -1677,6 +1677,59 @@ public sealed class ProductRequestServiceTests
         Assert.Equal("/uploads/products/official.webp", product.ImageUrl);
     }
 
+    [Fact]
+    public async Task ApproveAsync_WhenImageUrlOverrideIsABottleUpload_GivesItToTheProduct()
+    {
+        var db = CreateDbContext();
+        var admin = SeedUser(db, "Admin");
+        var request = SeedRequest(db, SeedUser(db, "Collector").Id);
+        var service = CreateService(db, admin.Id, isAdmin: true);
+
+        var result = await service.ApproveAsync(
+            request.Id, new ResolveProductRequestRequest { ImageUrl = "/uploads/bottles/label.jpg" }, CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.Equal("/uploads/bottles/label.jpg", (await db.Products.AsNoTracking().SingleAsync()).ImageUrl);
+    }
+
+    /// <summary>
+    /// A product's image is the one address a bottle can take from the catalog (#131), so an approval may give it only
+    /// a file uploaded here, never an address of the admin's choice (#126).
+    /// </summary>
+    [Theory]
+    [InlineData("https://images.example.test/product.png")]
+    [InlineData("/uploads/avatars/someone.png")]
+    [InlineData("/uploads/products/../avatars/someone.png")]
+    public async Task ApproveAsync_WhenImageUrlOverrideIsNotAnUpload_ReturnsValidationErrorAndCreatesNothing(string imageUrl)
+    {
+        var db = CreateDbContext();
+        var admin = SeedUser(db, "Admin");
+        var request = SeedRequest(db, SeedUser(db, "Collector").Id);
+        var service = CreateService(db, admin.Id, isAdmin: true);
+
+        var result = await service.ApproveAsync(
+            request.Id, new ResolveProductRequestRequest { ImageUrl = imageUrl }, CancellationToken.None);
+
+        Assert.False(result.Success);
+        Assert.Equal("The image must be an image uploaded to VirtualBar.", result.Error);
+        Assert.Empty(await db.Products.ToListAsync());
+    }
+
+    [Fact]
+    public async Task ApproveAsync_WhenImageUrlOverrideIsBlank_CreatesTheProductWithoutAnImage()
+    {
+        var db = CreateDbContext();
+        var admin = SeedUser(db, "Admin");
+        var request = SeedRequest(db, SeedUser(db, "Collector").Id);
+        var service = CreateService(db, admin.Id, isAdmin: true);
+
+        var result = await service.ApproveAsync(
+            request.Id, new ResolveProductRequestRequest { ImageUrl = "   " }, CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.Null((await db.Products.AsNoTracking().SingleAsync()).ImageUrl);
+    }
+
     #endregion
 
     #region ApproveAsync barcodes (#49)

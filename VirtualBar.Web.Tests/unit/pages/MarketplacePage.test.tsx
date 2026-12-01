@@ -180,6 +180,34 @@ describe('MarketplacePage — wish list by product (#51)', () => {
       )
     })
 
+    /** Some catalog names already start with the brand: the card read "Aperol" with "Aperol" under it (#181). */
+    it('shows the brand once on a wish titled by a product whose name starts with it (#181)', async () => {
+      await openLookingFor([
+        publicWishListItem({ productId: 'aperol', productName: 'Aperol', productBrand: 'Aperol', category: null }),
+      ])
+
+      expect(await screen.findByRole('link', { name: 'Aperol' })).toHaveAttribute('href', '/product/aperol')
+      expect(screen.getAllByText('Aperol')).toHaveLength(1)
+    })
+
+    /** The badge read "Jameson · Jameson 18 Year Old" (#181). */
+    it("names the product on its badge without a brand its name already starts with (#181)", async () => {
+      await openLookingFor([
+        publicWishListItem({
+          bottleName: 'A birthday dram',
+          productId: 'jameson-18',
+          productName: 'Jameson 18 Year Old',
+          productBrand: 'Jameson',
+          category: null,
+        }),
+      ])
+
+      expect(await screen.findByRole('link', { name: 'Jameson 18 Year Old' })).toHaveAttribute(
+        'href',
+        '/product/jameson-18',
+      )
+    })
+
     it('links no product once it has left the catalog', async () => {
       await openLookingFor([
         publicWishListItem({ bottleName: 'An old wish', productId: 'removed', productName: null, category: null }),
@@ -247,6 +275,23 @@ describe('MarketplacePage — wish list by product (#51)', () => {
 
       expect(within(dialog).getByText(bg.wishList.productChip).parentElement).toHaveTextContent(
         `${bg.wishList.productChip} Lagavulin · 16 Year Old`,
+      )
+    })
+
+    /** The chip read "Точен продукт: Campari · Campari" (#181). */
+    it("names the picked product on the form's chip without a brand its name already starts with (#181)", async () => {
+      vi.mocked(getDistilleries).mockResolvedValue([])
+      vi.mocked(searchProducts).mockResolvedValue([catalogProduct({ name: 'Campari', brand: 'Campari' })])
+      await openLookingFor([])
+      await userEvent.click(screen.getByRole('button', { name: bg.wishList.publishSearch }))
+      const dialog = await screen.findByRole('dialog')
+
+      await userEvent.click(within(dialog).getByRole('combobox', { name: bg.products.searchLabel }))
+      await fill(await screen.findByPlaceholderText(bg.products.searchPlaceholder), 'Campari')
+      await userEvent.click(await screen.findByRole('option', { name: /Campari/ }))
+
+      expect(within(dialog).getByText(bg.wishList.productChip).parentElement).toHaveTextContent(
+        new RegExp(`^${bg.wishList.productChip} Campari$`),
       )
     })
 

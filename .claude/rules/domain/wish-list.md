@@ -48,10 +48,14 @@ paths:
   - A product wish with no `BottleName` is titled by the product name, linked to `/product/:id`, with its brand under
     it as the catalog card shows it (#159).
   - With a label of its own, the product shows as a linked badge next to it, named with its brand
-    ("Lagavulin · 16 Year Old", `withBrand` in `MarketplacePage`).
+    ("Lagavulin · 16 Year Old").
+  - A name that already starts with its brand, ignoring case, shows it once (#181): no brand line under "Aperol", and
+    the badge reads "Jameson 18 Year Old". The rule is the notifications' (#179); `brandToShow` and `withBrand` in
+    `src/lib/productName.ts` hold it.
   - A deleted product (`ProductName` null) gets no link.
 - The "post a search" form on `MarketplacePage` offers `ProductSelect` above the other fields.
-  - The picked product shows on a chip with its brand ("Точен продукт: Lagavulin · 16 Year Old", #159).
+  - The picked product shows on a chip with its brand ("Точен продукт: Lagavulin · 16 Year Old", #159), once
+    (`withBrand`, #181).
   - Picking a product clears and hides the distillery and category fields: next to a product they could only rule out
     listings of that very bottle. Removing the product brings them back.
 - The product page (`ProductPage`) has a "Want it" button for a logged-in collector (`WantItButton`).

@@ -18,7 +18,7 @@ How the repository's documentation is organised and written. It holds whenever d
   matters for one area only.
 - **`.claude/rules/`** holds every other rule, one topic per file (kebab-case name), in folders by area: `backend/`,
   `database/`, `domain/` (one file per feature: its entities, endpoints and design), `frontend/`, `testing/`, `ci/`.
-  The process rules (`bug-issues.md`, `regression-tests.md`, `issue-status.md`) sit at the root.
+  The process rules (`bug-issues.md`, `regression-tests.md`, `issue-status.md`, `e2e-label.md`) sit at the root.
 - **`.claude/agents/`** holds an agent's role, its workflow, a short checklist that names rule files, and its report
   format. Never a copy of a rule: agents receive `CLAUDE.md` and the rules themselves.
 - **`docs/features/<feature>/`** holds a feature's spec, written before the code (`00-OVERVIEW.md` first, then numbered

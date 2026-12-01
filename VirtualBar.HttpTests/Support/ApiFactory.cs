@@ -21,10 +21,11 @@ public sealed class ApiFactory(
 
     /// <summary>
     /// The app's web root (<c>webroot</c>), a temporary folder: every upload is written here and served from here, so
-    /// the tests never write into <c>VirtualBar.Api/wwwroot</c>.
+    /// the tests never write into <c>VirtualBar.Api/wwwroot</c>. It exists from the start: a test may list it before the
+    /// host is up (#68), and the host serves static files only from a web root that exists when it starts.
     /// </summary>
-    public string WebRoot { get; } =
-        Path.Combine(Path.GetTempPath(), "virtualbar-httptests", $"webroot-{Guid.NewGuid():N}");
+    public string WebRoot { get; } = Directory.CreateDirectory(
+        Path.Combine(Path.GetTempPath(), "virtualbar-httptests", $"webroot-{Guid.NewGuid():N}")).FullName;
 
     public override async ValueTask DisposeAsync()
     {
@@ -37,9 +38,6 @@ public sealed class ApiFactory(
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
-        // The host serves static files only from a web root that exists when it starts.
-        Directory.CreateDirectory(WebRoot);
-
         builder.UseEnvironment(environment);
 
         foreach (var (key, value) in DefaultSettings())

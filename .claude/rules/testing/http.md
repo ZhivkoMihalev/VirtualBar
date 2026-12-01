@@ -27,8 +27,10 @@ codes, JWT validation and the startup guards. They are not a place for branch co
   it that early. The defaults match the E2E workflow: emails to a temporary pickup folder (`Mailbox` reads them back
   with MimeKit), no Claude calls, no price pre-warm, auth rate limit raised, a random `Jwt:Key`.
 - **A temporary web root:** `ApiFactory` also sets `webroot` to a folder of its own (`ApiFactory.WebRoot`), created
-  before the host starts (static files are served only from a web root that exists at startup) and deleted with the
-  factory. Every upload lands there, never in `VirtualBar.Api/wwwroot`; a test finds an uploaded file under it.
+  with the factory (a test may list it before the host is up, #68, and static files are served only from a web root that
+  exists at startup) and deleted with it. Every upload lands there, never in `VirtualBar.Api/wwwroot`; a test finds an
+  uploaded file under it.
+- **A class passes on its own too:** no test relies on another class having started a host or set up data (#68).
 - **Collectors through the API:** `Collector.RegisterAsync(api, purpose)` registers a collector on `ConfirmationOff`
   and returns their id, email and an `HttpClient` that sends their token. `CollectorApi` sets data up the way the
   frontend does (`AddBottleAsync`, `MakeOfferAsync`, `RequestProductAsync`, …): each call asserts it succeeded and
@@ -100,7 +102,8 @@ codes, JWT validation and the startup guards. They are not a place for branch co
     `{ error, reason: "DuplicateProduct" }`, and a merge request without `dryRun` only counts and moves nothing. Each
     admin endpoint (edit form, edit, image, image removal, merge), twice, is in `Access/AdminTests.cs`; the merge there
     moves a collector's bottle and its barcode to the product that stays.
-- `Uploads/`: the six multipart upload endpoints: saved + served, wrong type and oversized refused
+- `Uploads/`: the six multipart upload endpoints: saved + served, wrong type and oversized refused; the temporary web
+  root exists before its host (`WebRootTests`, #68)
 - `Flows/`: cross-user flows end to end (offer → accept → confirm receipt or cancel → notifications + badges; deal
   ratings; deals racing each other)
 - `Startup/`: configuration Program.cs refuses to start with

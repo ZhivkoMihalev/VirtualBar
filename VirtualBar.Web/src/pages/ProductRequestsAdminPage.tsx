@@ -23,7 +23,7 @@ import type {
   SpiritCategory,
 } from '../types'
 import { CATEGORY_COLORS } from '../lib/bottlePalette'
-import { formatDate } from '@/lib/localeFormat'
+import { formatDate, formatNumber } from '@/lib/localeFormat'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -106,14 +106,14 @@ function StateMessage({ text, error }: { text: string; error?: boolean }) {
   )
 }
 
-function requestMeta(request: ProductRequest, t: TFunction): string {
+function requestMeta(request: ProductRequest, t: TFunction, language: string): string {
   return [
     CATEGORY_COLORS[request.category]?.label ?? request.category,
     request.distilleryName ?? request.brand ?? null,
     request.age != null ? t('products.ageSuffix', { age: request.age }) : null,
     request.vintageYear != null ? t('product.vintageBadge', { year: request.vintageYear }) : null,
     request.releaseYear != null ? t('product.releaseBadge', { year: request.releaseYear }) : null,
-    request.abvPercent != null ? `${request.abvPercent}% ABV` : null,
+    request.abvPercent != null ? `${formatNumber(request.abvPercent, language)}% ABV` : null,
     request.volumeMl != null ? t('products.volumeSuffix', { volume: request.volumeMl }) : null,
     request.barcode ?? null,
   ]
@@ -539,7 +539,7 @@ function RequestCard({ request }: { request: ProductRequest }) {
           </div>
 
           <div className="mb-2 text-xs uppercase tracking-wide text-muted-foreground">
-            {requestMeta(request, t)}
+            {requestMeta(request, t, i18n.language)}
           </div>
 
           <div className="text-sm text-muted-foreground">

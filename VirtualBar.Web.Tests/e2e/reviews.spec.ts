@@ -206,10 +206,10 @@ test.describe('Bottle Reviews (frontend)', () => {
       await panel.getByLabel(BG.scoreLabel).fill('92')
       await reviewForm.getByRole('button', { name: BG.save, exact: true }).click()
 
-      // Form flips to EDIT mode; aggregate shows 92.0 /100 + count 1 + average label.
+      // Form flips to EDIT mode; aggregate shows 92,0 /100 (a decimal comma in Bulgarian, #171) + count 1 + average label.
       await expect(reviewForm.getByText(BG.edit)).toBeVisible({ timeout: 10_000 })
       await expect(reviewForm.getByRole('button', { name: BG.del, exact: true })).toBeVisible()
-      await expect(avg).toHaveText('92.0')
+      await expect(avg).toHaveText('92,0')
       await expect(panel.getByText('/100').first()).toBeVisible()
       await expect(panel.getByText(BG.count1, { exact: true })).toBeVisible()
       await expect(panel.getByText(BG.averageLabel)).toBeVisible()
@@ -266,7 +266,7 @@ test.describe('Bottle Reviews (frontend)', () => {
       await reviewForm.getByRole('button', { name: BG.save, exact: true }).click()
 
       // aggregate updates; form persists in edit mode with prefilled notes + pressed chips.
-      await expect(avg).toHaveText('88.0', { timeout: 10_000 })
+      await expect(avg).toHaveText('88,0', { timeout: 10_000 })
       await expect(reviewForm.getByText(BG.edit)).toBeVisible()
       await expect(notes.nth(0)).toHaveValue('Vanilla and toasted oak')
       await expect(notes.nth(3)).toHaveValue('A superb after-dinner dram')
@@ -338,7 +338,7 @@ test.describe('Bottle Reviews (frontend)', () => {
     await test.step('aggregate + review card render', async () => {
       await openPanel(page, bottleName)
       await expect(panel.getByText(BG.reviewsTitle, { exact: true })).toBeVisible()
-      await expect(avg).toHaveText('88.0')
+      await expect(avg).toHaveText('88,0')
       await expect(panel.getByText(BG.count1, { exact: true })).toBeVisible()
 
       // review card: author + labelled notes + values + flavor chip
@@ -405,7 +405,7 @@ test.describe('Bottle Reviews (frontend)', () => {
     })
 
     await test.step('reviews aggregate + list visible, no form, no estimate section', async () => {
-      await expect(avg).toHaveText('91.0')
+      await expect(avg).toHaveText('91,0')
       await expect(panel.getByText(BG.count1, { exact: true })).toBeVisible()
       await expect(panel.getByText(reviewer.displayName)).toBeVisible()
       await expect(panel.getByText('Orchard fruit and honey')).toBeVisible()

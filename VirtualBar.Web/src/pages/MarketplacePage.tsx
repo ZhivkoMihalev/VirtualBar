@@ -21,7 +21,7 @@ import type { AddWishListItemRequest } from '../api/wishListApi'
 import type { Bottle, SpiritCategory, PublicWishListItem } from '../types'
 import { BottleSvg } from '../components/BarShelf'
 import { CATEGORY_COLORS } from '../lib/bottlePalette'
-import { formatDate } from '@/lib/localeFormat'
+import { formatDate, formatNumber } from '@/lib/localeFormat'
 import BottleDetailPanel from '../components/BottleDetailPanel'
 import DistillerySelect from '../components/DistillerySelect'
 import ProductSelect from '../components/ProductSelect'
@@ -97,7 +97,7 @@ function useDebounced<T>(value: T, delay: number): T {
 }
 
 function MarketplaceCard({ bottle, onView }: { bottle: Bottle; onView: () => void }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const cat = CATEGORY_COLORS[bottle.category]
   const primaryImage = bottle.images.find(i => i.isPrimary) ?? bottle.images[0]
 
@@ -154,14 +154,14 @@ function MarketplaceCard({ bottle, onView }: { bottle: Bottle; onView: () => voi
 
         <div className="mt-1.5 flex flex-wrap gap-3 text-xs text-muted-foreground">
           {bottle.age != null && <span>{bottle.age} yr</span>}
-          {bottle.abvPercent != null && <span>{bottle.abvPercent}% ABV</span>}
+          {bottle.abvPercent != null && <span>{formatNumber(bottle.abvPercent, i18n.language)}% ABV</span>}
           {bottle.volumeMl != null && <span>{t('products.volumeSuffix', { volume: bottle.volumeMl })}</span>}
         </div>
 
         <div className="mt-auto pt-4">
           <div className="mb-2 font-heading text-lg font-semibold text-primary">
             {bottle.askingPrice != null
-              ? `${bottle.currency ?? ''} ${bottle.askingPrice.toLocaleString()}`.trim()
+              ? `${bottle.currency ?? ''} ${formatNumber(bottle.askingPrice, i18n.language)}`.trim()
               : t('marketplace.priceOnRequest')}
           </div>
 

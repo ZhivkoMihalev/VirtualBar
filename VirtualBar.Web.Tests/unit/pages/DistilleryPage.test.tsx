@@ -83,7 +83,7 @@ describe('DistilleryPage (#129)', () => {
     renderDistillery(distilleryDetail({ averageScore: 91.2, reviewsCount: 7, topFlavors: ['Peaty', 'Smoky'] }))
 
     const community = await findSection(bg.distillery.community)
-    expect(community).toHaveTextContent('91.2')
+    expect(community).toHaveTextContent('91,2')
     expect(community).toHaveTextContent(i18n.t('reviews.count', { count: 7 }))
     const flavors = within(community).getAllByText(/./, { selector: '[data-slot="badge"]' })
     expect(flavors.map(f => f.textContent)).toEqual([bg.flavors.Peaty, bg.flavors.Smoky])

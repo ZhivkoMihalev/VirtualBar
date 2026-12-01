@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { PriceConfidence, PriceEstimate } from '../types'
-import { formatDate } from '@/lib/localeFormat'
+import { formatDate, formatNumber } from '@/lib/localeFormat'
 import { Badge } from '@/components/ui/badge'
 
 const CONFIDENCE_VARIANT: Record<PriceConfidence, 'success' | 'secondary' | 'outline'> = {
@@ -49,8 +49,8 @@ export default function PriceEstimateView({
             <span className="font-heading text-2xl font-semibold text-primary">
               {t('collectionValue.range', {
                 currency: estimate.currency,
-                low: (estimate.lowEstimate ?? estimate.estimatedPrice).toLocaleString(),
-                high: (estimate.highEstimate ?? estimate.estimatedPrice).toLocaleString(),
+                low: formatNumber(estimate.lowEstimate ?? estimate.estimatedPrice, i18n.language),
+                high: formatNumber(estimate.highEstimate ?? estimate.estimatedPrice, i18n.language),
               })}
             </span>
             <Badge variant={CONFIDENCE_VARIANT[estimate.confidence]}>

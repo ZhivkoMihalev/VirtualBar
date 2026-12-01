@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next'
 import { Factory } from 'lucide-react'
 import type { ProductCard } from '../types'
 import { CATEGORY_COLORS } from '../lib/bottlePalette'
+import { formatNumber } from '@/lib/localeFormat'
 import { BottleSvg } from './BarShelf'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
@@ -19,7 +20,7 @@ export default function ProductCardView({
   product: ProductCard
   showDistillery?: boolean
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const cat = CATEGORY_COLORS[product.category]
   // The brand is worth a mention only when the label says something other than the distillery.
   const brand = product.brand !== product.distilleryName ? product.brand : null
@@ -73,7 +74,7 @@ export default function ProductCardView({
             <div className="mt-auto flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border pt-3 text-xs text-muted-foreground">
               {product.reviewsCount > 0 && product.averageScore != null && (
                 <span className="font-medium text-primary">
-                  ★ {product.averageScore}{' '}
+                  ★ {formatNumber(product.averageScore, i18n.language)}{' '}
                   <span className="font-normal text-muted-foreground">
                     ({t('catalog.reviews', { count: product.reviewsCount })})
                   </span>

@@ -60,7 +60,13 @@ paths:
     else ("15.12.2026 г.").
   - The default style is `dateStyle: 'medium'`; a news post uses `LONG_DATE` ("15 декември 2026 г."). Never call
     `toLocaleDateString()` without a locale, nor with a fixed one.
-- Known gap: #171. Numbers (prices, scores, ABV) still follow the browser's language or are written as is.
+- Numbers follow it too (#171): every price, score and alcohol content goes through `formatNumber` in the same file,
+  with the same `i18n.language` and `localeOf` ("12 345,5" / "12,345.5", "46,3%" / "46.3%").
+  - With no options it keeps up to three decimals and drops trailing zeros. `ONE_DECIMAL` gives exactly one (the
+    average in `ReviewsAggregate`, `RatingSummaryBadge`'s "★ 4,8"); `TWO_DECIMALS` gives a price with its cents (the
+    home feed's asking price).
+  - Never write a number with `toLocaleString()` without a locale, with `toFixed`, or as is in a text: all three ignore
+    the interface's language.
 - The `LanguageSwitcher` component (`src/components/LanguageSwitcher.tsx`) renders a speakeasy-styled dropdown (БГ/EN)
   placed inside the NavBar of every page.
 

@@ -1,12 +1,13 @@
 import { Star } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import type { RatingSummary } from '../../types'
+import { formatNumber, ONE_DECIMAL } from '@/lib/localeFormat'
 import { cn } from '@/lib/utils'
 
 /** "★ 4,8 (12 оценки)": a collector's shown deal ratings in short (#128), next to their name on a listing or bar. */
 export default function RatingSummaryBadge({ summary, className }: { summary: RatingSummary; className?: string }) {
   const { t, i18n } = useTranslation()
-  const average = summary.average.toLocaleString(i18n.language, { minimumFractionDigits: 1, maximumFractionDigits: 1 })
+  const average = formatNumber(summary.average, i18n.language, ONE_DECIMAL)
   const ratings = t('ratings.count', { count: summary.count })
 
   return (

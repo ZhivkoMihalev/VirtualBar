@@ -60,7 +60,8 @@ test.describe('Product page', () => {
 
     // Smoky and Vanilla appear twice and tie on count, so the enum order breaks the tie; Peaty appears once.
     const community = section(page, bg.product.community)
-    await expect(community).toContainText('85.5')
+    // In the page's language (#171): a decimal comma in Bulgarian.
+    await expect(community).toContainText('85,5')
     await expect(community).toContainText(fill(bg.reviews.count_other, { count: 2 }))
     await expect(community.locator('[data-slot="badge"]')).toHaveText([
       bg.flavors.Smoky,
@@ -95,7 +96,7 @@ test.describe('Product page', () => {
 
     await page.goto(`/catalog?${new URLSearchParams({ q: product.name, category: product.category })}`)
     const card = page.locator(`main a[href="/product/${product.id}"]`)
-    await expect(card).toContainText('★ 85.5')
+    await expect(card).toContainText('★ 85,5')
     await expect(card).toContainText(`(${fill(bg.catalog.reviews_other, { count: 2 })})`)
     await expect(card).toContainText(fill(bg.catalog.owners_other, { count: 2 }))
     await expect(card).toContainText(fill(bg.catalog.forSale_one, { count: 1 }))

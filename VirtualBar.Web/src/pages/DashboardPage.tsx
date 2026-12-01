@@ -27,7 +27,7 @@ import ProductSelect from '../components/ProductSelect'
 import VintageMismatch from '../components/VintageMismatch'
 import { isYear, latestYear } from '../lib/productYears'
 import { toBarcode } from '@/lib/barcode'
-import { formatDate } from '@/lib/localeFormat'
+import { formatDate, formatNumber } from '@/lib/localeFormat'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -810,7 +810,7 @@ export default function DashboardPage() {
                 </div>
                 <div className="font-heading text-3xl font-bold text-primary">
                   {collectionValue.totalValue > 0
-                    ? `${collectionValue.currency} ${collectionValue.totalValue.toLocaleString()}`
+                    ? `${collectionValue.currency} ${formatNumber(collectionValue.totalValue, i18n.language)}`
                     : t('collectionValue.empty')}
                 </div>
                 <div className="mt-1 text-xs italic text-muted-foreground">

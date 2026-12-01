@@ -62,7 +62,7 @@ describe('ProductPage', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Caorunn Small Batch' })).toBeInTheDocument()
     expect(screen.getByText('Caorunn · Balmenach')).toBeInTheDocument()
     expect(screen.getByText(i18n.t('products.ageSuffix', { age: 12 }))).toBeInTheDocument()
-    expect(screen.getByText('41.8%')).toBeInTheDocument()
+    expect(screen.getByText('41,8%')).toBeInTheDocument()
     expect(screen.getByText(i18n.t('products.volumeSuffix', { volume: 700 }))).toBeInTheDocument()
     expect(screen.getByText('Speyside, Scotland')).toBeInTheDocument()
     expect(screen.getByText('Infused with five Celtic botanicals.')).toBeInTheDocument()
@@ -81,7 +81,7 @@ describe('ProductPage', () => {
     renderProduct(productDetail({ averageScore: 85.5, reviewsCount: 2, topFlavors: ['Smoky', 'Vanilla', 'Peaty'] }))
 
     const community = await findSection(bg.product.community)
-    expect(community).toHaveTextContent('85.5')
+    expect(community).toHaveTextContent('85,5')
     expect(community).toHaveTextContent(i18n.t('reviews.count', { count: 2 }))
     const flavors = within(community).getAllByText(/./, { selector: '[data-slot="badge"]' })
     expect(flavors.map(f => f.textContent)).toEqual([bg.flavors.Smoky, bg.flavors.Vanilla, bg.flavors.Peaty])
@@ -245,7 +245,7 @@ describe('ProductPage', () => {
 
       const older = within(line).getByRole('link', { name: 'Millésime 1976' })
       expect(older).toHaveAttribute('href', '/product/vintage-1976')
-      expect(older).toHaveTextContent('★ 88.5')
+      expect(older).toHaveTextContent('★ 88,5')
       expect(older).toHaveTextContent(i18n.t('catalog.forSale', { count: 2 }))
       expect(within(line).getByRole('link', { name: 'Millésime 1990' })).not.toHaveTextContent('★')
 

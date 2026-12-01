@@ -87,23 +87,35 @@ export function apiError(status: number, data: ApiErrorBody = {}): AxiosError<Ap
 }
 
 /**
- * Sets the browser's own language to `locale`: a date written with no locale (`toLocaleDateString()`, or `[]`) comes
- * out in it, whatever the machine running the tests is set to. A page must never write a date that way (#152), so a
- * test sets the browser to one language and the page to the other, and checks that the page's language wins.
+ * Sets the browser's own language to `locale`: a date or a number written with no locale (`toLocaleDateString()`,
+ * `toLocaleString()`, or `[]`) comes out in it, whatever the machine running the tests is set to. A page must never
+ * write one that way (#152, #171), so a test sets the browser to one language and the page to the other, and checks
+ * that the page's language wins.
  */
 export function setBrowserLocale(locale: string) {
-  const methods = ['toLocaleDateString', 'toLocaleTimeString', 'toLocaleString'] as const
-  for (const method of methods) {
+  const inBrowserLocale = (locales: Intl.LocalesArgument) =>
+    locales === undefined || (Array.isArray(locales) && locales.length === 0) ? locale : locales
+
+  const dateMethods = ['toLocaleDateString', 'toLocaleTimeString', 'toLocaleString'] as const
+  for (const method of dateMethods) {
     const original = Date.prototype[method] as (this: Date, ...args: unknown[]) => string
     vi.spyOn(Date.prototype, method).mockImplementation(function (
       this: Date,
       locales?: Intl.LocalesArgument,
       options?: Intl.DateTimeFormatOptions,
     ) {
-      const none = locales === undefined || (Array.isArray(locales) && locales.length === 0)
-      return original.call(this, none ? locale : locales, options)
+      return original.call(this, inBrowserLocale(locales), options)
     })
   }
+
+  const originalNumber = Number.prototype.toLocaleString as (this: number, ...args: unknown[]) => string
+  vi.spyOn(Number.prototype, 'toLocaleString').mockImplementation(function (
+    this: number,
+    locales?: Intl.LocalesArgument,
+    options?: Intl.NumberFormatOptions,
+  ) {
+    return originalNumber.call(this, inBrowserLocale(locales), options)
+  })
 }
 
 /** The error axios rejects with when no answer arrives at all. */

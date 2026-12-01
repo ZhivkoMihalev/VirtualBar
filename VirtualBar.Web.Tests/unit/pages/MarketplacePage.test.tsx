@@ -13,7 +13,7 @@ import type { PublicWishListItem } from '@/types'
 import { bottle } from '../fixtures/bottles'
 import { productCard } from '../fixtures/products'
 import { publicWishListItem, wishListItem } from '../fixtures/wishList'
-import { fill, renderWithProviders, signIn } from '../testUtils'
+import { fill, renderWithProviders, setBrowserLocale, signIn } from '../testUtils'
 
 vi.mock('@/api/bottlesApi')
 vi.mock('@/api/distilleriesApi')
@@ -90,6 +90,21 @@ describe('MarketplacePage', () => {
     expect(rated).toHaveTextContent(`4,5 (${i18n.t('ratings.count', { count: 2 })})`)
     const unrated = screen.getByText(i18n.t('marketplace.by', { name: 'New Seller' })).parentElement!
     expect(unrated).not.toHaveTextContent(i18n.t('ratings.count', { count: 2 }))
+  })
+
+  /** A price and an alcohol content follow the page's language, not the browser's (#171). */
+  it('writes the price and the alcohol content in Bulgarian on a browser set to English (#171)', async () => {
+    setBrowserLocale('en-US')
+    signInCollector()
+    vi.mocked(getMarketplace).mockResolvedValue([
+      bottle({ name: 'Cask strength', isForSale: true, askingPrice: 12345.5, currency: 'EUR', abvPercent: 46.3 }),
+    ])
+
+    renderWithProviders(<MarketplacePage />, { route: '/marketplace' })
+
+    // Testing Library reads the no-break space Bulgarian groups thousands with as a plain space.
+    expect(await screen.findByText('EUR 12 345,5')).toBeInTheDocument()
+    expect(screen.getByText('46,3% ABV')).toBeInTheDocument()
   })
 })
 

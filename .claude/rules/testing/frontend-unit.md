@@ -15,9 +15,11 @@ paths:
   - `signIn()` before rendering saves a session, so the page renders logged in. A logged-in NavBar polls `@/api/notificationsApi`, so mock that too.
   - `apiError(status, body)` / `networkError()` build real `AxiosError`s, so `isAxiosError` and the `reason` handling run as in production; `deferred()` holds a request pending to check loading states.
   - `fill(field, text)` clicks a field and pastes the text in one go (see Time limits below).
-  - `setBrowserLocale(locale)` sets the browser's own language, which a date written with no locale would use, so a
-    test shows that the page's language wins whatever the machine runs in (#152). Give dates at midday UTC, so the day
-    is the same in every time zone.
+  - `setBrowserLocale(locale)` sets the browser's own language, which a date or a number written with no locale would
+    use, so a test shows that the page's language wins whatever the machine runs in (#152, #171). Give dates at midday
+    UTC, so the day is the same in every time zone. Bulgarian groups thousands with a no-break space: a test of
+    `formatNumber` writes it as ` ` ("12 345,5"), a page test as a plain space ("12 345,5"), since Testing
+    Library's text queries and `toHaveTextContent` read every space in the page as a plain one.
   - Test data comes from builders in `unit/fixtures/` (`productCard`, `productDetail`, `review`, …): a valid default, and the test overrides only what it is about.
 - The one other mock is the camera, which jsdom lacks: `unit/fakeCamera.ts` stands in for `@zxing/browser`
   (`vi.mock('@zxing/browser', async () => (await import('../fakeCamera')).zxingBrowserMock())`), and a test decides what

@@ -9,8 +9,8 @@ import i18n from '@/i18n'
 import bg from '@/i18n/bg.json'
 import HomePage from '@/pages/HomePage'
 import type { FeedItem } from '@/types'
-import { reviewedItem } from '../fixtures/feed'
-import { fill, renderWithProviders, signedInUser, signIn } from '../testUtils'
+import { forSaleItem, reviewedItem } from '../fixtures/feed'
+import { fill, renderWithProviders, setBrowserLocale, signedInUser, signIn } from '../testUtils'
 
 vi.mock('@/api/distilleriesApi')
 vi.mock('@/api/feedApi')
@@ -237,5 +237,16 @@ describe('HomePage — news about distilleries (#142)', () => {
 
     await waitFor(() => expect(createNewsPost).toHaveBeenCalledTimes(1))
     expect(vi.mocked(createNewsPost).mock.calls[0][0]).toMatchObject({ distilleryIds: [ARDBEG.id] })
+  })
+})
+
+describe('HomePage — a followed collector listed a bottle for sale', () => {
+  /** The price was written with a decimal point ("EUR 12345.50") in the Bulgarian interface (#171). */
+  it('writes the asking price in Bulgarian, with its cents, on a browser set to English (#171)', async () => {
+    setBrowserLocale('en-US')
+    renderFeed(forSaleItem({ bottleName: 'Springbank 15', askingPrice: 12345.5, currency: 'EUR' }))
+
+    // Testing Library reads the no-break space Bulgarian groups thousands with as a plain space.
+    expect(await screen.findByText('EUR 12 345,50')).toBeInTheDocument()
   })
 })

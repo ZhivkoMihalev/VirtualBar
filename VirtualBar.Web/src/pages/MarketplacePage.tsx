@@ -71,15 +71,11 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form'
+import { brandToShow, withBrand } from '@/lib/productName'
 import type { TFn } from '@/lib/validation'
 
 const CATEGORIES = Object.keys(CATEGORY_COLORS) as SpiritCategory[]
 const ANY = 'any'
-
-/** A product with its brand, "Lagavulin · 16 Year Old": the catalog's names leave the brand out (#159). */
-function withBrand(name: string | null, brand: string | null): string {
-  return [brand, name].filter(Boolean).join(' · ')
-}
 
 type SortOption = 'price_asc' | 'price_desc' | 'newest'
 type MarketTab = 'sale' | 'search'
@@ -271,6 +267,7 @@ function WishCard({
   // has left the catalog, and then there is no page to link to either.
   const productPath = item.productId && item.productName ? `/product/${item.productId}` : null
   const title = item.bottleName || item.productName
+  const brand = brandToShow(item.productName, item.productBrand)
 
   return (
     <Card className="flex flex-row items-center justify-between gap-4 p-4">
@@ -289,9 +286,10 @@ function WishCard({
             )}
           </div>
         )}
-        {/* Under a title that is the product, its brand, as the catalog card shows it (#159). */}
-        {productPath && !item.bottleName && item.productBrand && (
-          <div className="text-sm italic text-muted-foreground">{item.productBrand}</div>
+        {/* Under a title that is the product, its brand, as the catalog card shows it (#159), unless the name
+            already starts with it (#181). */}
+        {productPath && !item.bottleName && brand && (
+          <div className="text-sm italic text-muted-foreground">{brand}</div>
         )}
         <div className="mt-1.5 flex flex-wrap items-center gap-2">
           {productPath && item.bottleName && (

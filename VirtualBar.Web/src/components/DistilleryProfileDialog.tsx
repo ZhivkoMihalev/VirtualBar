@@ -156,7 +156,7 @@ function ProfileForm({ distilleryId, profile }: { distilleryId: string; profile:
 
       {problem && (
         <p role="alert" className="text-sm text-destructive">
-          {t(problem.key, problem.values)}
+          {t(problem.key, problem.values ?? {})}
         </p>
       )}
       {saveMutation.isError && (

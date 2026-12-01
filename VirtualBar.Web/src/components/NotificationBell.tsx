@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import type { TFunction } from 'i18next'
 import { Bell } from 'lucide-react'
 import { useChat } from '../contexts/useChat'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -16,7 +17,7 @@ import { Badge } from '@/components/ui/badge'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ScrollArea } from '@/components/ui/scroll-area'
 
-function relativeTime(iso: string, t: (key: string, opts?: Record<string, unknown>) => string): string {
+function relativeTime(iso: string, t: TFunction): string {
   const diffMs = Date.now() - new Date(iso).getTime()
   const minutes = Math.floor(diffMs / 60000)
   if (minutes < 1) return t('notifications.justNow')
@@ -27,7 +28,7 @@ function relativeTime(iso: string, t: (key: string, opts?: Record<string, unknow
   return t('notifications.daysAgo', { count: days })
 }
 
-function describe(item: NotificationItem, t: (key: string, opts?: Record<string, unknown>) => string): string {
+function describe(item: NotificationItem, t: TFunction): string {
   switch (item.type) {
     case 'BottleLiked':
       return item.resourceName

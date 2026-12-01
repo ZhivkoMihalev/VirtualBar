@@ -109,7 +109,7 @@ public sealed class OfferService(
     {
         var respondedAt = DateTime.UtcNow;
 
-        // The claim, the reservation and the declined offers stand or fall together; leaving early rolls them back.
+        // The claim and the reservation stand or fall together; leaving early rolls them back.
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
 
         // Atomic claim: only a still-pending row transitions, so a concurrent accept/decline/withdraw
@@ -146,9 +146,9 @@ public sealed class OfferService(
         if (reserved == 0)
             return Result<OfferDto>.Conflict(NoBottleLeftMessage, OfferErrorReasons.NoBottleLeft);
 
-        var declined = await DeclineOffersOnSoldOutBottleAsync(bottleId, offerId, respondedAt, cancellationToken);
-
         await transaction.CommitAsync(cancellationToken);
+
+        var declined = await DeclineOffersOnSoldOutBottleAsync(bottleId, respondedAt, cancellationToken);
 
         var offer = await LoadFreshAsync(offerId, cancellationToken);
 
@@ -297,12 +297,14 @@ public sealed class OfferService(
     }
 
     /// <summary>
-    /// Declines the other pending offers on a bottle once none of it is free (#130): nobody else can buy it now.
-    /// One conditional update declines them; the ones it declined are read back by their decline time, so an offer
-    /// withdrawn meanwhile is neither declined nor told it was.
+    /// Declines the pending offers on a bottle once none of it is free (#130): nobody else can buy it now. It runs after
+    /// the accept has committed, so the accept's transaction locks only its own offer and the bottle. Inside it, this
+    /// step waited for offers that other accepts had locked, and accepts at the same moment, even of two sellers,
+    /// deadlocked. Each offer is declined by its own conditional update, so one withdrawn meanwhile is neither declined
+    /// nor told it was.
     /// </summary>
     private async Task<List<(Guid OfferId, Guid BuyerId)>> DeclineOffersOnSoldOutBottleAsync(
-        Guid bottleId, Guid acceptedOfferId, DateTime respondedAt, CancellationToken cancellationToken)
+        Guid bottleId, DateTime respondedAt, CancellationToken cancellationToken)
     {
         var soldOut = await db.Bottles
             .AnyAsync(b => b.Id == bottleId && b.Quantity - b.ReservedQuantity < 1, cancellationToken);
@@ -310,19 +312,27 @@ public sealed class OfferService(
         if (!soldOut)
             return [];
 
-        await db.Offers
-            .Where(o => o.BottleId == bottleId && o.Id != acceptedOfferId && !o.IsDeleted && o.Status == OfferStatus.Pending)
-            .ExecuteUpdateAsync(setters => setters
-                .SetProperty(o => o.Status, OfferStatus.Declined)
-                .SetProperty(o => o.RespondedAt, respondedAt)
-                .SetProperty(o => o.UpdatedAt, respondedAt), cancellationToken);
-
-        var declined = await db.Offers
-            .Where(o => o.BottleId == bottleId && o.Id != acceptedOfferId && o.Status == OfferStatus.Declined && o.RespondedAt == respondedAt)
+        var pending = await db.Offers
+            .Where(o => o.BottleId == bottleId && !o.IsDeleted && o.Status == OfferStatus.Pending)
             .Select(o => new { o.Id, o.BuyerId })
             .ToListAsync(cancellationToken);
 
-        return [.. declined.Select(o => (o.Id, o.BuyerId))];
+        List<(Guid OfferId, Guid BuyerId)> declined = [];
+
+        foreach (var offer in pending)
+        {
+            var updated = await db.Offers
+                .Where(o => o.Id == offer.Id && !o.IsDeleted && o.Status == OfferStatus.Pending)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(o => o.Status, OfferStatus.Declined)
+                    .SetProperty(o => o.RespondedAt, respondedAt)
+                    .SetProperty(o => o.UpdatedAt, respondedAt), cancellationToken);
+
+            if (updated == 1)
+                declined.Add((offer.Id, offer.BuyerId));
+        }
+
+        return declined;
     }
 
     /// <summary>

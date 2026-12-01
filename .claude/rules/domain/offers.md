@@ -41,14 +41,17 @@ paths:
 ### A deal in two steps (#130)
 Owner decisions of 2026-11-09: the bottle moves when the buyer confirms receiving it; it then leaves the seller's bar;
 either side may cancel while the deal waits, and nothing completes a deal by itself.
-1. **The seller accepts** (`AcceptAsync`, one transaction): `Pending` → `AwaitingReceipt`.
+1. **The seller accepts** (`AcceptAsync`): `Pending` → `AwaitingReceipt` and the reservation in one transaction.
    - It reserves a free bottle with a conditional update on the bottle row (`WHERE Quantity - ReservedQuantity >= 1`,
      `ReservedQuantity + 1`), so two accepts racing for the last free bottle have one winner; the loser rolls its claim
-     back and answers `409` (`NoBottleLeft`), its offer still pending.
+     back and answers `409` (`NoBottleLeft`). The winner then declines its offer with the others.
    - A listed bottle comes off sale: `ForSaleQuantity - 1`, and the last listed one unlists the entry as
      `UnlistFromSaleAsync` does.
-   - With no free bottle left, the other pending offers on it are declined in one update, and the buyers it declined
-     (read back by their `RespondedAt`) get `OfferDeclined`.
+   - **After the commit**, with no free bottle left, the other pending offers on it are declined, each by its own
+     conditional update, and the buyers it declined get `OfferDeclined`. A failure in between leaves them pending.
+   - Keep the transaction to its own offer and the bottle, and never query other offers in it: declining them there made
+     accepts at the same moment deadlock on SQL Server, even of two sellers, and the losers answered `500`.
+   - Known gap: #151. An offer made within milliseconds of the accept can stay pending on the sold-out bottle.
    - The buyer gets `OfferAccepted`. No badges yet.
 2. **The buyer confirms** (`ConfirmReceiptAsync`, one transaction): `AwaitingReceipt` → `Accepted`, `CompletedAt`.
    - The seller's entry loses the bottle (`Quantity - 1`, `ReservedQuantity - 1`) and is soft-deleted with its last one,

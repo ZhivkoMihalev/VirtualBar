@@ -153,7 +153,7 @@ function MarketplaceCard({ bottle, onView }: { bottle: Bottle; onView: () => voi
         )}
 
         <div className="mt-1.5 flex flex-wrap gap-3 text-xs text-muted-foreground">
-          {bottle.age != null && <span>{bottle.age} yr</span>}
+          {bottle.age != null && <span>{t('products.ageSuffix', { age: bottle.age })}</span>}
           {bottle.abvPercent != null && <span>{formatNumber(bottle.abvPercent, i18n.language)}% ABV</span>}
           {bottle.volumeMl != null && <span>{t('products.volumeSuffix', { volume: bottle.volumeMl })}</span>}
         </div>

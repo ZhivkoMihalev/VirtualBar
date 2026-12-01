@@ -142,3 +142,6 @@ paths:
     "7/10" labels; `queryKey: ['badges','progress']`.
   - Used by `PublicBarPage`: earned-only strip under the bar header; `queryKey: ['badges', userId]`;
     empty/loading/error → renders nothing.
+  - The chip takes the whole width it is given, which fills a profile grid cell. A row of chips outside a grid gives
+    each one a fixed box: the public strip uses `w-21` (84 px, the profile's cell width). Without it each chip took a
+    row of its own (#156).

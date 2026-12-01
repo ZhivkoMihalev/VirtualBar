@@ -60,10 +60,14 @@ function EarnedBadgesStrip({ userId }: { userId: string }) {
 
   if (!badges || badges.length === 0) return null
 
+  // A chip fills the width it is given, which suits the profile's grid cells. In this strip that is the whole row, so
+  // each chip gets a box of the profile's cell width (84 px): without it they stood one under another (#156).
   return (
     <div className="mb-9 flex flex-wrap justify-center gap-5 sm:justify-start">
       {badges.map(b => (
-        <BadgeChip key={b.badge} badge={b.badge} earned awardedAt={b.awardedAt} size={64} />
+        <div key={b.badge} className="w-21">
+          <BadgeChip badge={b.badge} earned awardedAt={b.awardedAt} size={64} />
+        </div>
       ))}
     </div>
   )

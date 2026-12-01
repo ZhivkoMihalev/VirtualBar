@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { bg } from './support'
 
 /**
  * E2E coverage for the Badges / Achievements frontend feature.
@@ -89,6 +90,16 @@ async function createBottle(token: string, name: string) {
   })
   if (!res.ok) throw new Error(`createBottle failed: ${res.status} ${await res.text()}`)
   return res.json()
+}
+
+// The viewer follows the owner. Triggers BadgeTrigger.FollowerGained → the owner's FirstFollower award, committed
+// before this resolves (UserFollowService awaits badgeService.EvaluateAsync).
+async function follow(token: string, userId: string) {
+  const res = await fetch(`${API}/users/${userId}/follow`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+  })
+  if (!res.ok) throw new Error(`follow failed: ${res.status} ${await res.text()}`)
 }
 
 // ---- Page helpers ----
@@ -298,6 +309,58 @@ test.describe('Badges / Achievements (frontend)', () => {
       await expect(page.getByText(BG.firstBottle, { exact: true })).toHaveCount(0)
       await expect(page.getByText(BG.collector5, { exact: true })).toHaveCount(0)
     })
+
+    await test.step('zero console errors', async () => {
+      expect(appIssues(issues), appIssues(issues).join('\n')).toEqual([])
+    })
+  })
+
+  /**
+   * The public strip stood its badges one under another, each across the whole width, so every badge pushed the
+   * shelves about 105 px further down (#156). jsdom has no layout, so only a browser shows it: two badges on a public
+   * bar have the same top, on a desktop and on a phone.
+   */
+  test('Г · public bar · the earned badges stand side by side, on a desktop and on a phone (#156)', async ({ page }) => {
+    test.setTimeout(120_000)
+
+    const owner = await registerUser('row') // FirstBottle from the bottle, FirstFollower from the viewer
+    await createBottle(owner.token, `Row Bottle ${Math.random().toString(36).slice(2, 7)}`)
+    const viewer = await registerUser('row-viewer')
+    await follow(viewer.token, owner.id)
+
+    const issues = captureConsole(page)
+    await seedSession(page, { token: viewer.token, user: viewer.user })
+    await page.goto(`/bar/${owner.id}`)
+    await expect(page.getByRole('heading', { name: owner.displayName })).toBeVisible()
+
+    const firstBottle = page.getByText(bg.badges.FirstBottle.name, { exact: true })
+    const firstFollower = page.getByText(bg.badges.FirstFollower.name, { exact: true })
+
+    for (const viewport of [
+      { name: 'desktop', width: 1280, height: 800 },
+      { name: 'phone', width: 390, height: 844 },
+    ]) {
+      await test.step(`${viewport.name} (${viewport.width} px): both badges in one row`, async () => {
+        await page.setViewportSize({ width: viewport.width, height: viewport.height })
+        await expect(firstBottle).toBeVisible()
+        await expect(firstFollower).toBeVisible()
+        await expect
+          .poll(async () => {
+            const [a, b] = await Promise.all([firstBottle.boundingBox(), firstFollower.boundingBox()])
+            return a && b ? Math.abs(a.y - b.y) : Infinity
+          })
+          .toBeLessThan(1)
+
+        try {
+          await test.info().attach(`public-strip-${viewport.name}`, {
+            body: await page.screenshot(),
+            contentType: 'image/png',
+          })
+        } catch {
+          /* best-effort */
+        }
+      })
+    }
 
     await test.step('zero console errors', async () => {
       expect(appIssues(issues), appIssues(issues).join('\n')).toEqual([])

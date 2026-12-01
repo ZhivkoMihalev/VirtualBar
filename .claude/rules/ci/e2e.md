@@ -37,7 +37,7 @@ failing does not cancel the other.
   label gets a `labeled` event at the same moment, and an `opened` run would cancel it or be cancelled by it in the
   shared concurrency group, leaving a cancelled E2E check that greys out the merge button (#105).
 - Adding any other label starts a run in a concurrency group of its own, whose job is skipped.
-- It is therefore not a required check.
+- It is therefore not a required check. Which PRs must carry the label: `.claude/rules/e2e-label.md`.
 
 ## CI-only config overrides
 Set as environment variables in the workflow:

@@ -20,6 +20,7 @@ import {
   cancelDeal,
 } from '../api/offersApi'
 import type { ApiErrorBody, Offer, OfferStatus } from '../types'
+import { formatDate } from '@/lib/localeFormat'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -76,10 +77,6 @@ function ErrorBanner({ text }: { text: string }) {
   )
 }
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
-}
-
 /** Whether a deal can still be rated: its rating window has not closed yet (#128). */
 function ratingOpen(offer: Offer): boolean {
   return offer.ratingClosesAt != null && new Date(offer.ratingClosesAt).getTime() > Date.now()
@@ -90,14 +87,14 @@ function ratingOpen(offer: Offer): boolean {
  * hidden until the other side rates too, and a way to change them until then.
  */
 function DealRatingSection({ offer, counterpartyName }: { offer: Offer; counterpartyName: string }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [open, setOpen] = useState(false)
   const rating = offer.myRating
 
   if (!offer.ratingClosesAt) return null
   if (!rating && !ratingOpen(offer)) return null
 
-  const closesOn = formatDate(offer.ratingClosesAt)
+  const closesOn = formatDate(offer.ratingClosesAt, i18n.language)
 
   return (
     <div className="flex max-w-[260px] flex-col items-end gap-2">
@@ -158,6 +155,8 @@ function OfferCard({
   actions: ReactNode
   t: TFunction
 }) {
+  const { i18n } = useTranslation()
+
   return (
     <Card>
       <CardContent className="flex flex-wrap items-start justify-between gap-4">
@@ -174,7 +173,7 @@ function OfferCard({
               “{offer.message}”
             </p>
           )}
-          <div className="text-xs text-muted-foreground">{formatDate(offer.createdAt)}</div>
+          <div className="text-xs text-muted-foreground">{formatDate(offer.createdAt, i18n.language)}</div>
         </div>
 
         <div className="flex flex-col items-end gap-3">

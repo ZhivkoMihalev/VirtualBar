@@ -53,8 +53,14 @@ paths:
 - Every page and component uses `const { t } = useTranslation()`.
 - A text never has a full stop right after `{{date}}`: a Bulgarian date ends with one of its own ("15.12.2026 г."), so
   it would show two (#128).
-- Known gap: #152. Most dates follow the browser's language, not the one chosen here, and the news dates are always
-  in English.
+- Dates follow the interface's language, never the browser's (#152): every date goes through `formatDate` /
+  `formatTime` in `src/lib/localeFormat.ts`, with the `i18n.language` of the component's own `useTranslation()`, so it
+  changes with the language switch.
+  - `localeOf` reads the language as i18n does: `en-GB` for any English ("15 Dec 2026", "18:05"), `bg-BG` for anything
+    else ("15.12.2026 г.").
+  - The default style is `dateStyle: 'medium'`; a news post uses `LONG_DATE` ("15 декември 2026 г."). Never call
+    `toLocaleDateString()` without a locale, nor with a fixed one.
+- Known gap: #171. Numbers (prices, scores, ABV) still follow the browser's language or are written as is.
 - The `LanguageSwitcher` component (`src/components/LanguageSwitcher.tsx`) renders a speakeasy-styled dropdown (БГ/EN)
   placed inside the NavBar of every page.
 

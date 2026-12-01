@@ -6,6 +6,7 @@ import { useAuth } from '../contexts/useAuth'
 import { useChat } from '../contexts/useChat'
 import { getInbox, getConversation, sendMessage, markRead } from '../api/messagesApi'
 import type { ConversationSummary, Message } from '../types'
+import { formatDate, formatTime } from '@/lib/localeFormat'
 import { cn } from '@/lib/utils'
 import Avatar from './Avatar'
 import { Button } from '@/components/ui/button'
@@ -13,7 +14,11 @@ import { Badge } from '@/components/ui/badge'
 import { Textarea } from '@/components/ui/textarea'
 import { ScrollArea } from '@/components/ui/scroll-area'
 
-function formatTime(iso: string): string {
+/** "15 дек" / "15 Dec": the day of a message sent before today. */
+const DAY_AND_MONTH: Intl.DateTimeFormatOptions = { day: '2-digit', month: 'short' }
+
+/** When a message was sent, in the interface's language (#152): the time for today's, the day for older ones. */
+function formatSentAt(iso: string, language: string): string {
   const date = new Date(iso)
   const now = new Date()
   const sameDay =
@@ -21,11 +26,7 @@ function formatTime(iso: string): string {
     date.getMonth() === now.getMonth() &&
     date.getDate() === now.getDate()
 
-  if (sameDay) {
-    return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-  }
-
-  return date.toLocaleDateString([], { day: '2-digit', month: 'short' })
+  return sameDay ? formatTime(date, language) : formatDate(date, language, DAY_AND_MONTH)
 }
 
 function ConversationCard({
@@ -39,6 +40,7 @@ function ConversationCard({
   you: string
   onSelect: (userId: string) => void
 }) {
+  const { i18n } = useTranslation()
   const preview =
     conversation.lastMessageContent.length > 40
       ? `${conversation.lastMessageContent.slice(0, 40)}…`
@@ -63,7 +65,7 @@ function ConversationCard({
             {conversation.otherUserDisplayName}
           </span>
           <span className="shrink-0 text-[10px] text-muted-foreground">
-            {formatTime(conversation.lastMessageAt)}
+            {formatSentAt(conversation.lastMessageAt, i18n.language)}
           </span>
         </div>
         <div className="mt-0.5 flex items-center justify-between gap-2">
@@ -82,6 +84,8 @@ function ConversationCard({
 }
 
 function MessageBubble({ message, mine }: { message: Message; mine: boolean }) {
+  const { i18n } = useTranslation()
+
   return (
     <div className={cn('flex', mine ? 'justify-end' : 'justify-start')}>
       <div
@@ -94,7 +98,7 @@ function MessageBubble({ message, mine }: { message: Message; mine: boolean }) {
           {message.content}
         </div>
         <div className="mt-1 text-right text-[10px] text-muted-foreground">
-          {formatTime(message.createdAt)}
+          {formatSentAt(message.createdAt, i18n.language)}
         </div>
       </div>
     </div>

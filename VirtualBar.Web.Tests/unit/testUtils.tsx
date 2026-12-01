@@ -1,6 +1,7 @@
 import { useEffect, type ReactElement } from 'react'
 import { render } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import { vi } from 'vitest'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { AxiosError, AxiosHeaders } from 'axios'
@@ -83,6 +84,26 @@ export function apiError(status: number, data: ApiErrorBody = {}): AxiosError<Ap
     config,
     data,
   })
+}
+
+/**
+ * Sets the browser's own language to `locale`: a date written with no locale (`toLocaleDateString()`, or `[]`) comes
+ * out in it, whatever the machine running the tests is set to. A page must never write a date that way (#152), so a
+ * test sets the browser to one language and the page to the other, and checks that the page's language wins.
+ */
+export function setBrowserLocale(locale: string) {
+  const methods = ['toLocaleDateString', 'toLocaleTimeString', 'toLocaleString'] as const
+  for (const method of methods) {
+    const original = Date.prototype[method] as (this: Date, ...args: unknown[]) => string
+    vi.spyOn(Date.prototype, method).mockImplementation(function (
+      this: Date,
+      locales?: Intl.LocalesArgument,
+      options?: Intl.DateTimeFormatOptions,
+    ) {
+      const none = locales === undefined || (Array.isArray(locales) && locales.length === 0)
+      return original.call(this, none ? locale : locales, options)
+    })
+  }
 }
 
 /** The error axios rejects with when no answer arrives at all. */

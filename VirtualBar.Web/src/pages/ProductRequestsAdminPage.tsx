@@ -23,6 +23,7 @@ import type {
   SpiritCategory,
 } from '../types'
 import { CATEGORY_COLORS } from '../lib/bottlePalette'
+import { formatDate } from '@/lib/localeFormat'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -84,10 +85,6 @@ const makeApproveSchema = (t: TFn) =>
   })
 
 type ApproveValues = z.infer<ReturnType<typeof makeApproveSchema>>
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
-}
 
 function toText(value: string): string | null {
   const trimmed = value.trim()
@@ -526,7 +523,7 @@ function RejectDialog({
 }
 
 function RequestCard({ request }: { request: ProductRequest }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [approveOpen, setApproveOpen] = useState(false)
   const [rejectOpen, setRejectOpen] = useState(false)
 
@@ -547,7 +544,7 @@ function RequestCard({ request }: { request: ProductRequest }) {
 
           <div className="text-sm text-muted-foreground">
             {t('productRequests.requestedBy', { name: request.requesterDisplayName })} ·{' '}
-            {formatDate(request.createdAt)}
+            {formatDate(request.createdAt, i18n.language)}
           </div>
 
           {request.userNote && (

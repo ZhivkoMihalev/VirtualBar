@@ -75,20 +75,31 @@ public sealed class WishListServiceTests
         return user;
     }
 
-    private static Distillery SeedDistillery(AppDbContext db, string name = "Lagavulin")
+    private static Distillery SeedDistillery(AppDbContext db, string name = "Lagavulin", bool isDeleted = false)
     {
-        var distillery = new Distillery { Name = name };
+        var distillery = new Distillery
+        {
+            Name = name,
+            IsDeleted = isDeleted,
+            DeletedAt = isDeleted ? DateTime.UtcNow : null
+        };
         db.Distilleries.Add(distillery);
         db.SaveChanges();
         return distillery;
     }
 
-    private static Product SeedProduct(AppDbContext db, string name = "Lagavulin 16", bool isDeleted = false)
+    private static Product SeedProduct(
+        AppDbContext db,
+        string name = "Lagavulin 16",
+        bool isDeleted = false,
+        string? brand = "Lagavulin",
+        Distillery? distillery = null)
     {
         var product = new Product
         {
             Name = name,
-            Brand = "Lagavulin",
+            Brand = brand,
+            DistilleryId = distillery?.Id,
             Category = SpiritCategory.Whisky,
             CanonicalKey = $"lagavulin|{name.ToLowerInvariant()}|whisky",
             Origin = ProductOrigin.Seeded,
@@ -210,6 +221,7 @@ public sealed class WishListServiceTests
         var item = Assert.Single(result.Data!);
         Assert.Null(item.ProductId);
         Assert.Null(item.ProductName);
+        Assert.Null(item.ProductBrand);
     }
 
     [Fact]
@@ -227,6 +239,56 @@ public sealed class WishListServiceTests
         var item = Assert.Single(result.Data!);
         Assert.Equal(product.Id, item.ProductId);
         Assert.Null(item.ProductName);
+        Assert.Null(item.ProductBrand);
+    }
+
+    /// <summary>
+    /// A catalog name leaves the brand out ("16 Year Old"), so a wish showed only that and nobody could tell whose
+    /// product was wanted (#159). The wish carries the product's brand.
+    /// </summary>
+    [Fact]
+    public async Task GetWishListAsync_WhenItemTargetsProduct_ReturnsProductBrand()
+    {
+        var db = CreateDbContext();
+        var user = SeedUser(db);
+        var product = SeedProduct(db, "16 Year Old", brand: "Lagavulin");
+        SeedItem(db, user.Id, category: null, productId: product.Id);
+        var service = CreateService(db, user.Id);
+
+        var result = await service.GetWishListAsync(CancellationToken.None);
+
+        Assert.Equal("Lagavulin", Assert.Single(result.Data!).ProductBrand);
+    }
+
+    /// <summary>A product with no brand of its own is named by its live distillery, as in the catalog (#159).</summary>
+    [Fact]
+    public async Task GetWishListAsync_WhenProductHasNoBrand_ReturnsDistilleryAsBrand()
+    {
+        var db = CreateDbContext();
+        var user = SeedUser(db);
+        var product = SeedProduct(db, "10 Year Old", brand: null, distillery: SeedDistillery(db, "Ardbeg"));
+        SeedItem(db, user.Id, category: null, productId: product.Id);
+        var service = CreateService(db, user.Id);
+
+        var result = await service.GetWishListAsync(CancellationToken.None);
+
+        Assert.Equal("Ardbeg", Assert.Single(result.Data!).ProductBrand);
+    }
+
+    /// <summary>A deleted distillery names nothing, so a product with no brand has none (#159).</summary>
+    [Fact]
+    public async Task GetWishListAsync_WhenProductHasNoBrandAndItsDistilleryIsDeleted_ReturnsNullBrand()
+    {
+        var db = CreateDbContext();
+        var user = SeedUser(db);
+        var distillery = SeedDistillery(db, "Closed", isDeleted: true);
+        var product = SeedProduct(db, "10 Year Old", brand: null, distillery: distillery);
+        SeedItem(db, user.Id, category: null, productId: product.Id);
+        var service = CreateService(db, user.Id);
+
+        var result = await service.GetWishListAsync(CancellationToken.None);
+
+        Assert.Null(Assert.Single(result.Data!).ProductBrand);
     }
 
     [Fact]
@@ -336,6 +398,56 @@ public sealed class WishListServiceTests
         var item = Assert.Single(result.Data!);
         Assert.Equal(product.Id, item.ProductId);
         Assert.Null(item.ProductName);
+        Assert.Null(item.ProductBrand);
+    }
+
+    /// <summary>
+    /// The marketplace's "Looking for" card showed only "16 Year Old", with no brand, so a seller could not tell what
+    /// was wanted (#159). Every wish carries the product's brand.
+    /// </summary>
+    [Fact]
+    public async Task GetAllAsync_WhenItemTargetsProduct_ReturnsProductBrand()
+    {
+        var db = CreateDbContext();
+        var user = SeedUser(db);
+        var product = SeedProduct(db, "16 Year Old", brand: "Lagavulin");
+        SeedItem(db, user.Id, category: null, productId: product.Id);
+        var service = CreateService(db, user.Id);
+
+        var result = await service.GetAllAsync(CancellationToken.None);
+
+        Assert.Equal("Lagavulin", Assert.Single(result.Data!).ProductBrand);
+    }
+
+    /// <summary>A product with no brand of its own is named by its live distillery, as in the catalog (#159).</summary>
+    [Fact]
+    public async Task GetAllAsync_WhenProductHasNoBrand_ReturnsDistilleryAsBrand()
+    {
+        var db = CreateDbContext();
+        var user = SeedUser(db);
+        var product = SeedProduct(db, "10 Year Old", brand: null, distillery: SeedDistillery(db, "Ardbeg"));
+        SeedItem(db, user.Id, category: null, productId: product.Id);
+        var service = CreateService(db, user.Id);
+
+        var result = await service.GetAllAsync(CancellationToken.None);
+
+        Assert.Equal("Ardbeg", Assert.Single(result.Data!).ProductBrand);
+    }
+
+    /// <summary>A deleted distillery names nothing, so a product with no brand has none (#159).</summary>
+    [Fact]
+    public async Task GetAllAsync_WhenProductHasNoBrandAndItsDistilleryIsDeleted_ReturnsNullBrand()
+    {
+        var db = CreateDbContext();
+        var user = SeedUser(db);
+        var distillery = SeedDistillery(db, "Closed", isDeleted: true);
+        var product = SeedProduct(db, "10 Year Old", brand: null, distillery: distillery);
+        SeedItem(db, user.Id, category: null, productId: product.Id);
+        var service = CreateService(db, user.Id);
+
+        var result = await service.GetAllAsync(CancellationToken.None);
+
+        Assert.Null(Assert.Single(result.Data!).ProductBrand);
     }
 
     [Fact]
@@ -565,6 +677,59 @@ public sealed class WishListServiceTests
         Assert.True(result.Success);
         Assert.Null(result.Data!.ProductId);
         Assert.Null(result.Data.ProductName);
+        Assert.Null(result.Data.ProductBrand);
+    }
+
+    /// <summary>The added wish answers with the product's brand, so the list shows it at once (#159).</summary>
+    [Fact]
+    public async Task AddItemAsync_WhenOnlyProduct_ReturnsProductBrand()
+    {
+        var db = CreateDbContext();
+        var user = SeedUser(db);
+        var product = SeedProduct(db, "16 Year Old", brand: "Lagavulin");
+        var service = CreateService(db, user.Id);
+
+        var request = new AddWishListItemRequest { ProductId = product.Id };
+
+        var result = await service.AddItemAsync(request, CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.Equal("Lagavulin", result.Data!.ProductBrand);
+    }
+
+    /// <summary>A product with no brand of its own is named by its live distillery, as in the catalog (#159).</summary>
+    [Fact]
+    public async Task AddItemAsync_WhenProductHasNoBrand_ReturnsDistilleryAsBrand()
+    {
+        var db = CreateDbContext();
+        var user = SeedUser(db);
+        var product = SeedProduct(db, "10 Year Old", brand: null, distillery: SeedDistillery(db, "Ardbeg"));
+        var service = CreateService(db, user.Id);
+
+        var request = new AddWishListItemRequest { ProductId = product.Id };
+
+        var result = await service.AddItemAsync(request, CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.Equal("Ardbeg", result.Data!.ProductBrand);
+    }
+
+    /// <summary>A deleted distillery names nothing, so a product with no brand has none (#159).</summary>
+    [Fact]
+    public async Task AddItemAsync_WhenProductHasNoBrandAndItsDistilleryIsDeleted_ReturnsNullBrand()
+    {
+        var db = CreateDbContext();
+        var user = SeedUser(db);
+        var distillery = SeedDistillery(db, "Closed", isDeleted: true);
+        var product = SeedProduct(db, "10 Year Old", brand: null, distillery: distillery);
+        var service = CreateService(db, user.Id);
+
+        var request = new AddWishListItemRequest { ProductId = product.Id };
+
+        var result = await service.AddItemAsync(request, CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.Null(result.Data!.ProductBrand);
     }
 
     [Fact]

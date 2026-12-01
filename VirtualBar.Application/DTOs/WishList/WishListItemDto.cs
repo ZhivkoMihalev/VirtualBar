@@ -18,6 +18,11 @@ public sealed class WishListItemDto
 
     public string? ProductName { get; set; }
 
+    /// <summary>
+    /// The product's brand, or its live distillery when it has none (#159); null when <see cref="ProductName"/> is.
+    /// </summary>
+    public string? ProductBrand { get; set; }
+
     public string? ImageUrl { get; set; }
 
     public DateTime CreatedAt { get; set; }

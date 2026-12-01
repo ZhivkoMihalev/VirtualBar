@@ -45,6 +45,16 @@ paths:
     everyone) that closes the panel and opens `/product/:id`.
   - The distillery name under the bottle's name links to `/distillery/:id` and closes the panel, when the bottle has a
     `distilleryId` (#129).
+- `src/components/BarShelf.tsx` — `VirtualBarScene`, the bar itself, on the public bar (`PublicBarPage`) and on "МОЯТ
+  БАР" (`DashboardPage`).
+  - Shelves of eight bottles in the bar's order, as many as the bar needs and never fewer than two (#155). Two shelves
+    keep the scene at 560 px; each further shelf adds 205 px.
+  - A shelf wider than the screen scrolls sideways, its scrollbar hidden, so a phone reaches every bottle.
+  - With `onReorder` (the owner's bar, not while a category is chosen) a bottle dragged onto another takes its place,
+    across every shelf; dropped on a shelf's empty space it goes last.
+  - The bottles rise in one after another: the first 16 staggered, the rest together with the 16th.
+  - Its `BottleSvg` also draws the bottle in the add form, the bottle panel, `ProductCardView`, the marketplace and the
+    product page.
 - Bottle cards (`BarShelf`, Marketplace) show a gold `★ <avg>` badge when `reviewsCount > 0`.
 - `src/components/reviews/ReviewsAggregate.tsx` (average/100, count, top flavors; takes the three values, plus an
   optional `emptyLabel`) and `src/components/reviews/ReviewCard.tsx` — shared by the bottle panel and the product page.

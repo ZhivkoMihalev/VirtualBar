@@ -110,9 +110,14 @@ public sealed class BottleServiceTests
         return bottle;
     }
 
-    private static Distillery SeedDistillery(AppDbContext db, string name = "Lagavulin")
+    private static Distillery SeedDistillery(AppDbContext db, string name = "Lagavulin", bool isDeleted = false)
     {
-        var distillery = new Distillery { Name = name };
+        var distillery = new Distillery
+        {
+            Name = name,
+            IsDeleted = isDeleted,
+            DeletedAt = isDeleted ? DateTime.UtcNow : null
+        };
         db.Distilleries.Add(distillery);
         db.SaveChanges();
         return distillery;
@@ -126,12 +131,14 @@ public sealed class BottleServiceTests
         int? age = null,
         int? volumeMl = null,
         bool isDeleted = false,
-        int? vintageYear = null)
+        int? vintageYear = null,
+        Guid? distilleryId = null)
     {
         var product = new Product
         {
             Name = name,
             Brand = producerName,
+            DistilleryId = distilleryId,
             Category = category,
             Age = age,
             VintageYear = vintageYear,
@@ -969,6 +976,150 @@ public sealed class BottleServiceTests
             bottle.Id,
             "Glenfarclas 25",
             CancellationToken.None), Times.Once);
+    }
+
+
+    /// <summary>
+    /// The catalog's names often leave the brand out, so "16 Year Old" alone did not say whose bottle a follower's
+    /// notification was about (#179). A bottle linked to a product is named with the product's brand.
+    /// </summary>
+    [Fact]
+    public async Task AddBottleAsync_WhenBottleIsLinkedToABrandedProduct_NamesItWithTheBrand()
+    {
+        var db = CreateDbContext();
+        var user = SeedUser(db);
+        var follower = SeedUser(db, "Follower");
+        db.UserFollows.Add(new UserFollow { FollowerId = follower.Id, FollowedId = user.Id, FollowedAt = DateTime.UtcNow });
+        db.SaveChanges();
+        var product = SeedProduct(db, "16 Year Old", producerName: "Lagavulin", age: 16);
+        var notificationMock = new Mock<INotificationService>();
+        var service = CreateBottleService(db, user.Id, notificationMock.Object);
+        var request = new AddBottleRequest
+        {
+            Name = "16 Year Old",
+            Category = SpiritCategory.Whisky,
+            Condition = BottleCondition.Sealed,
+            ProductId = product.Id
+        };
+
+        await service.AddBottleAsync(request, CancellationToken.None);
+
+        notificationMock.Verify(n => n.CreateBulkAsync(
+            It.Is<IEnumerable<Guid>>(ids => ids.Contains(follower.Id)),
+            NotificationType.NewBottleFromFollowing,
+            It.IsAny<Guid?>(),
+            "Lagavulin · 16 Year Old",
+            CancellationToken.None), Times.Once);
+    }
+
+    /// <summary>
+    /// A wish match and a "listed for sale" read "16 Year Old" with no brand (#179). A bottle linked to a product is
+    /// named with the product's brand in both.
+    /// </summary>
+    [Fact]
+    public async Task ListForSaleAsync_WhenBottleIsLinkedToABrandedProduct_NamesItWithTheBrand()
+    {
+        var notificationMock = await ListLinkedBottleAsync(db =>
+            SeedProduct(db, "16 Year Old", producerName: "Lagavulin"));
+
+        VerifyListingNotificationsName(notificationMock, "Lagavulin · 16 Year Old");
+    }
+
+    /// <summary>A product with no brand of its own is named by its live distillery, as in the catalog (#179).</summary>
+    [Fact]
+    public async Task ListForSaleAsync_WhenProductHasNoBrand_NamesItWithTheDistillery()
+    {
+        var notificationMock = await ListLinkedBottleAsync(db =>
+            SeedProduct(db, "16 Year Old", distilleryId: SeedDistillery(db, "Lagavulin").Id));
+
+        VerifyListingNotificationsName(notificationMock, "Lagavulin · 16 Year Old");
+    }
+
+    /// <summary>A deleted distillery names nothing, so the bottle keeps its own name (#179).</summary>
+    [Fact]
+    public async Task ListForSaleAsync_WhenProductHasNoBrandAndItsDistilleryIsDeleted_KeepsTheBottleName()
+    {
+        var notificationMock = await ListLinkedBottleAsync(db =>
+            SeedProduct(db, "16 Year Old", distilleryId: SeedDistillery(db, "Closed", isDeleted: true).Id));
+
+        VerifyListingNotificationsName(notificationMock, "16 Year Old");
+    }
+
+    /// <summary>A product with neither a brand nor a distillery: the bottle keeps its own name (#179).</summary>
+    [Fact]
+    public async Task ListForSaleAsync_WhenProductHasNeitherBrandNorDistillery_KeepsTheBottleName()
+    {
+        var notificationMock = await ListLinkedBottleAsync(db => SeedProduct(db, "16 Year Old"));
+
+        VerifyListingNotificationsName(notificationMock, "16 Year Old");
+    }
+
+    /// <summary>A product that left the catalog names nothing, so the bottle keeps its own name (#179).</summary>
+    [Fact]
+    public async Task ListForSaleAsync_WhenProductIsDeleted_KeepsTheBottleName()
+    {
+        var notificationMock = await ListLinkedBottleAsync(db =>
+            SeedProduct(db, "16 Year Old", producerName: "Lagavulin", isDeleted: true));
+
+        VerifyListingNotificationsName(notificationMock, "16 Year Old");
+    }
+
+    /// <summary>
+    /// Some catalog names already start with the brand ("Aperol", "Roku Gin"): the notification does not say it twice
+    /// (#179).
+    /// </summary>
+    [Fact]
+    public async Task ListForSaleAsync_WhenNameStartsWithTheBrand_DoesNotRepeatIt()
+    {
+        var notificationMock = await ListLinkedBottleAsync(
+            db => SeedProduct(db, "Roku Gin", SpiritCategory.Gin, producerName: "roku gin"),
+            bottleName: "Roku Gin");
+
+        VerifyListingNotificationsName(notificationMock, "Roku Gin");
+    }
+
+    /// <summary>
+    /// Lists a bottle linked to the product <paramref name="seedProduct"/> seeds, with a follower and a wish for that
+    /// product, and returns the notification mock.
+    /// </summary>
+    private static async Task<Mock<INotificationService>> ListLinkedBottleAsync(
+        Func<AppDbContext, Product> seedProduct,
+        string bottleName = "16 Year Old")
+    {
+        var db = CreateDbContext();
+        var seller = SeedUser(db, "Seller");
+        var wisher = SeedUser(db, "Wisher");
+        var product = seedProduct(db);
+        var bottle = SeedBottle(db, seller.Id, bottleName, category: product.Category, productId: product.Id);
+        db.UserFollows.Add(new UserFollow { FollowerId = wisher.Id, FollowedId = seller.Id, FollowedAt = DateTime.UtcNow });
+        db.WishListItems.Add(new WishListItem { UserId = wisher.Id, ProductId = product.Id });
+        db.SaveChanges();
+        var notificationMock = new Mock<INotificationService>();
+        var service = CreateBottleService(db, seller.Id, notificationMock.Object);
+
+        var result = await service.ListForSaleAsync(
+            bottle.Id,
+            new ListForSaleRequest { AskingPrice = 500m, Currency = "USD" },
+            CancellationToken.None);
+
+        Assert.True(result.Success);
+        return notificationMock;
+    }
+
+    /// <summary>
+    /// Both notifications a listing sends, to followers and to wishers, name the bottle <paramref name="name"/>.
+    /// </summary>
+    private static void VerifyListingNotificationsName(Mock<INotificationService> notificationMock, string name)
+    {
+        foreach (var type in new[] { NotificationType.BottleListedForSale, NotificationType.WishListMatch })
+        {
+            notificationMock.Verify(n => n.CreateBulkAsync(
+                It.Is<IEnumerable<Guid>>(ids => ids.Any()),
+                type,
+                It.IsAny<Guid?>(),
+                name,
+                CancellationToken.None), Times.Once);
+        }
     }
 
     #endregion

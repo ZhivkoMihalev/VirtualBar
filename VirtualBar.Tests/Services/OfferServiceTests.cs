@@ -1350,14 +1350,19 @@ public sealed class OfferServiceTests
 
     /// <summary>A seller's bottle with every identity field set, reserved for a deal awaiting receipt.</summary>
     private static (AppUser Seller, AppUser Buyer, Bottle Bottle, Offer Offer) SeedDealAwaitingReceipt(
-        AppDbContext db, int quantity = 1, Guid? productId = null, Guid? distilleryId = null, string? barcode = null)
+        AppDbContext db,
+        int quantity = 1,
+        Guid? productId = null,
+        Guid? distilleryId = null,
+        string? barcode = null,
+        string name = "Lagavulin 16")
     {
         var seller = SeedUser(db, "Seller");
         var buyer = SeedUser(db, "Buyer");
         var bottle = new Bottle
         {
             UserId = seller.Id,
-            Name = "Lagavulin 16",
+            Name = name,
             Category = SpiritCategory.Whisky,
             Condition = BottleCondition.Sealed,
             Region = "Islay",
@@ -1616,6 +1621,35 @@ public sealed class OfferServiceTests
         badgeMock.Verify(b => b.EvaluateAsync(seller.Id, BadgeTrigger.OfferAccepted, It.IsAny<CancellationToken>()), Times.Once);
         badgeMock.Verify(b => b.EvaluateAsync(buyer.Id, BadgeTrigger.OfferAccepted, It.IsAny<CancellationToken>()), Times.Once);
         badgeMock.Verify(b => b.EvaluateAsync(buyer.Id, BadgeTrigger.BottleAdded, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    /// <summary>
+    /// The buyer's followers read "16 Year Old" with no brand (#179). A bought bottle linked to a product is named with
+    /// the product's brand, as when a collector adds it.
+    /// </summary>
+    [Fact]
+    public async Task ConfirmReceiptAsync_WhenTheBottleIsLinkedToABrandedProduct_NamesItWithTheBrandForTheFollowers()
+    {
+        var db = CreateSqliteDbContext();
+        var product = SeedProduct(db);
+        var (seller, buyer, _, offer) = SeedDealAwaitingReceipt(db, productId: product.Id, name: "16 Year Old");
+        var follower = SeedUser(db, "Follower");
+        db.UserFollows.Add(new UserFollow { FollowerId = follower.Id, FollowedId = buyer.Id });
+        db.SaveChanges();
+        var notificationMock = new Mock<INotificationService>();
+        var service = CreateOfferService(db, buyer.Id, notificationMock.Object);
+
+        var result = await service.ConfirmReceiptAsync(offer.Id, CancellationToken.None);
+
+        Assert.True(result.Success);
+        var bought = await BoughtBottleAsync(db, buyer.Id);
+        notificationMock.Verify(n => n.CreateBulkAsync(
+            It.Is<IEnumerable<Guid>>(ids => ids.SequenceEqual(new[] { follower.Id })),
+            NotificationType.NewBottleFromFollowing, bought.Id, "Lagavulin · 16 Year Old", It.IsAny<CancellationToken>()),
+            Times.Once);
+        // The seller's own "sale completed" is about their own bottle and keeps its name.
+        notificationMock.Verify(n => n.CreateAsync(
+            seller.Id, NotificationType.SaleCompleted, offer.Id, "16 Year Old", It.IsAny<CancellationToken>()), Times.Once);
     }
 
     /// <summary>An uploaded cover is copied, so the seller deleting their own image later leaves the buyer's (#130).</summary>

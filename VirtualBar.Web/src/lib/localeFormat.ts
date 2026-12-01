@@ -1,7 +1,7 @@
 /**
- * Dates in the language of the interface, never the browser's (#152): Bulgarian "15.12.2026 г.", English
- * "15 Dec 2026". Pass the `i18n.language` of the component's `useTranslation()`, so the date changes as soon as the
- * language switch does.
+ * Dates (#152) and numbers (#171) in the language of the interface, never the browser's: Bulgarian "15.12.2026 г." and
+ * "12 345,5", English "15 Dec 2026" and "12,345.5". Pass the `i18n.language` of the component's `useTranslation()`, so
+ * the text changes as soon as the language switch does.
  */
 
 /** "15.12.2026 г." / "15 Dec 2026": the date of most pages. */
@@ -12,6 +12,12 @@ export const LONG_DATE: Intl.DateTimeFormatOptions = { dateStyle: 'long' }
 
 /** "18:05" in both languages. */
 const TIME_OF_DAY: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit' }
+
+/** "85,5" / "85.5" with exactly one decimal, "85,0" too: an average score or rating. */
+export const ONE_DECIMAL: Intl.NumberFormatOptions = { minimumFractionDigits: 1, maximumFractionDigits: 1 }
+
+/** "12 345,50" / "12,345.50": a price with both its cents. */
+export const TWO_DECIMALS: Intl.NumberFormatOptions = { minimumFractionDigits: 2, maximumFractionDigits: 2 }
 
 /**
  * The locale of an interface language, read as i18n reads it: English for any English, Bulgarian (the default
@@ -33,4 +39,12 @@ export function formatDate(
 /** The time of day in the interface's language, on a 24-hour clock in both. */
 export function formatTime(value: string | Date, language: string | undefined): string {
   return new Date(value).toLocaleTimeString(localeOf(language), TIME_OF_DAY)
+}
+
+/**
+ * A number in the interface's language: "12 345,5" / "12,345.5", "46,3" / "46.3". With no `options` it keeps up to
+ * three decimals and drops trailing zeros; `ONE_DECIMAL` or `TWO_DECIMALS` fix the count.
+ */
+export function formatNumber(value: number, language: string | undefined, options?: Intl.NumberFormatOptions): string {
+  return value.toLocaleString(localeOf(language), options)
 }

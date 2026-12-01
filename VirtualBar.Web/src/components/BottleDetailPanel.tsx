@@ -36,6 +36,7 @@ import { CURRENCIES, DEFAULT_CURRENCY, formCurrency } from '../lib/currencies'
 import { NOTE_FIELDS, formatRelativeTime, hasAnyNote } from '../lib/reviewFormat'
 import type { NoteField } from '../lib/reviewFormat'
 import { toBarcode } from '@/lib/barcode'
+import { formatNumber } from '@/lib/localeFormat'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -677,7 +678,7 @@ function BarcodeSection({ bottle, userId }: { bottle: Bottle; userId: string }) 
 }
 
 function SaleSection({ bottle, userId }: { bottle: Bottle; userId: string }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
   const [price, setPrice] = useState(bottle.askingPrice?.toString() ?? '')
   const [currency, setCurrency] = useState(formCurrency(bottle.currency))
@@ -717,7 +718,8 @@ function SaleSection({ bottle, userId }: { bottle: Bottle; userId: string }) {
         <div>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="font-heading text-xl font-semibold text-success">
-              {bottle.currency ?? DEFAULT_CURRENCY} {bottle.askingPrice?.toLocaleString() ?? '—'}
+              {bottle.currency ?? DEFAULT_CURRENCY}{' '}
+              {bottle.askingPrice != null ? formatNumber(bottle.askingPrice, i18n.language) : '—'}
               {isStack && (
                 <span className="ml-1.5 text-sm font-normal text-muted-foreground">
                   {t('bottle.perBottle')}
@@ -1035,7 +1037,7 @@ function DetailRow({ label, value }: { label: string; value: string | number }) 
  * marketplace: the API sends a visitor no price, so a visitor sees a login link in its place (#103).
  */
 function ListingSection({ bottle }: { bottle: Bottle }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { isAuthenticated } = useAuth()
   // The seller's deal ratings are for logged-in collectors only, like the price (#128).
   const { data: sellerRatings } = useUserRatings(bottle.userId, isAuthenticated)
@@ -1048,7 +1050,7 @@ function ListingSection({ bottle }: { bottle: Bottle }) {
         <span className="text-xs uppercase tracking-wide text-success">{t('bottle.askingPrice')}</span>
         {isAuthenticated && bottle.askingPrice != null ? (
           <span className="font-heading text-xl font-semibold text-success">
-            {bottle.currency ?? DEFAULT_CURRENCY} {bottle.askingPrice.toLocaleString()}
+            {bottle.currency ?? DEFAULT_CURRENCY} {formatNumber(bottle.askingPrice, i18n.language)}
             {bottle.forSaleQuantity > 1 && (
               <span className="ml-1.5 text-sm font-normal text-success/70">{t('bottle.perBottle')}</span>
             )}
@@ -1087,7 +1089,7 @@ export default function BottleDetailPanel({
   onClose: () => void
   onDelete?: () => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const col = CATEGORY_COLORS[bottle.category]
   const primaryImage = bottle.images.find(i => i.isPrimary) ?? bottle.images[0]
   const galleryImages = bottle.images.filter(i => !i.isPrimary).sort((a, b) => a.sortOrder - b.sortOrder)
@@ -1193,7 +1195,7 @@ export default function BottleDetailPanel({
           {(bottle.age != null || bottle.abvPercent != null || bottle.volumeMl != null || bottle.vintageYear != null) && (
             <div className="mb-5 grid grid-cols-[repeat(auto-fit,minmax(90px,1fr))] gap-x-6 gap-y-4 rounded-md border border-primary/10 bg-primary/[0.04] p-5">
               {bottle.age != null && <DetailRow label={t('bottle.age')} value={`${bottle.age} yr`} />}
-              {bottle.abvPercent != null && <DetailRow label={t('bottle.abv')} value={`${bottle.abvPercent}%`} />}
+              {bottle.abvPercent != null && <DetailRow label={t('bottle.abv')} value={`${formatNumber(bottle.abvPercent, i18n.language)}%`} />}
               {bottle.volumeMl != null && <DetailRow label={t('bottle.volume')} value={t('products.volumeSuffix', { volume: bottle.volumeMl })} />}
               {bottle.vintageYear != null && <DetailRow label={t('bottle.vintage')} value={bottle.vintageYear} />}
             </div>

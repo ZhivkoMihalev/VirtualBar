@@ -19,7 +19,7 @@ import {
 import { getFeed } from '../api/feedApi'
 import type { CreateNewsPostPayload, DistilleryLink, FeedItem, NewsPost } from '../types'
 import { feedItemKey, uniqueFeedItems } from '../lib/feedItems'
-import { formatDate, LONG_DATE } from '@/lib/localeFormat'
+import { formatDate, formatNumber, LONG_DATE, TWO_DECIMALS } from '@/lib/localeFormat'
 import NavBar from '../components/NavBar'
 import Avatar from '../components/Avatar'
 import DistillerySelect from '../components/DistillerySelect'
@@ -156,7 +156,7 @@ function BottleActivityCard({ item }: { item: FeedItem }) {
           )}
           {forSale && item.askingPrice != null && (
             <span className="text-base font-semibold text-primary">
-              {item.currency} {item.askingPrice.toFixed(2)}
+              {item.currency} {formatNumber(item.askingPrice, i18n.language, TWO_DECIMALS)}
             </span>
           )}
           <span className="text-xs italic text-muted-foreground">{formatDate(item.timestamp, i18n.language, LONG_DATE)}</span>

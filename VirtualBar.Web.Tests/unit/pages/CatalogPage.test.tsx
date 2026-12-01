@@ -1,12 +1,12 @@
-import { screen, waitFor, within } from '@testing-library/react'
+import { act, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { browseProducts } from '@/api/productsApi'
 import i18n from '@/i18n'
 import bg from '@/i18n/bg.json'
 import CatalogPage from '@/pages/CatalogPage'
 import { paged, productCard } from '../fixtures/products'
-import { networkError, renderWithProviders } from '../testUtils'
+import { networkError, renderWithProviders, setBrowserLocale } from '../testUtils'
 
 vi.mock('@/api/productsApi')
 
@@ -90,7 +90,7 @@ describe('CatalogPage', () => {
     renderCatalog()
 
     const popular = await screen.findByRole('link', { name: /Popular/ })
-    expect(popular).toHaveTextContent('★ 91.5')
+    expect(popular).toHaveTextContent('★ 91,5')
     expect(popular).toHaveTextContent(`(${i18n.t('catalog.reviews', { count: 3 })})`)
     expect(popular).toHaveTextContent(i18n.t('catalog.owners', { count: 2 }))
     expect(popular).toHaveTextContent(i18n.t('catalog.forSale', { count: 1 }))
@@ -325,5 +325,28 @@ describe('CatalogPage', () => {
       await waitFor(() => expect(browseProducts).toHaveBeenCalled())
       expect(lastSort()).toBe('Name')
     })
+  })
+})
+
+describe('CatalogPage — a score in the language of the interface (#171)', () => {
+  afterEach(async () => {
+    await i18n.changeLanguage('bg')
+  })
+
+  /** A score with a fraction was always written with a decimal point ("★ 91.5"), whatever the language (#171). */
+  it('writes a score with a fraction in Bulgarian on a browser set to English, and in English once the interface switches', async () => {
+    setBrowserLocale('en-US')
+    vi.mocked(browseProducts).mockResolvedValue(
+      paged([productCard({ name: 'Popular', averageScore: 91.5, reviewsCount: 3 })]),
+    )
+
+    renderCatalog()
+
+    const card = await screen.findByRole('link', { name: /Popular/ })
+    expect(card).toHaveTextContent('★ 91,5')
+
+    await act(() => i18n.changeLanguage('en'))
+
+    expect(card).toHaveTextContent('★ 91.5')
   })
 })

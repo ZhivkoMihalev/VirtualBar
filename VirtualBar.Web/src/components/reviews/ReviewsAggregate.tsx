@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { FlavorTag } from '../../types'
+import { formatNumber, ONE_DECIMAL } from '@/lib/localeFormat'
 import { Badge } from '@/components/ui/badge'
 
 /**
@@ -18,7 +19,7 @@ export default function ReviewsAggregate({
   /** Shown instead of the count when there are no reviews; defaults to the bottle's "be the first" invite. */
   emptyLabel?: string
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
 
   return (
     <div className="mb-5 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-md border border-primary/15 bg-primary/[0.04] p-4">
@@ -26,7 +27,7 @@ export default function ReviewsAggregate({
         <div className="flex items-baseline gap-1">
           {averageScore != null ? (
             <>
-              <span className="font-heading text-4xl font-bold text-primary">{averageScore.toFixed(1)}</span>
+              <span className="font-heading text-4xl font-bold text-primary">{formatNumber(averageScore, i18n.language, ONE_DECIMAL)}</span>
               <span className="text-sm text-muted-foreground">/100</span>
             </>
           ) : (

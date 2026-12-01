@@ -11,6 +11,7 @@ import { addWishListItem, getWishList } from '../api/wishListApi'
 import { useAuth } from '../contexts/useAuth'
 import type { ProductDetail, ProductListing } from '../types'
 import { CATEGORY_COLORS } from '../lib/bottlePalette'
+import { formatNumber } from '@/lib/localeFormat'
 import NavBar from '../components/NavBar'
 import Avatar from '../components/Avatar'
 import OwnerChip from '../components/OwnerChip'
@@ -87,7 +88,7 @@ function WantItButton({ productId }: { productId: string }) {
 }
 
 function ProductHeader({ product }: { product: ProductDetail }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { isAuthenticated } = useAuth()
   const cat = CATEGORY_COLORS[product.category]
   // The distillery is worth a second mention only when the label says something else.
@@ -155,7 +156,7 @@ function ProductHeader({ product }: { product: ProductDetail }) {
         {(product.age != null || product.abvPercent != null || product.volumeMl != null || origin) && (
           <div className="mt-6 grid grid-cols-[repeat(auto-fit,minmax(110px,1fr))] gap-x-6 gap-y-4 rounded-md border border-primary/10 bg-primary/[0.04] p-5">
             {product.age != null && <Fact label={t('bottle.age')} value={t('products.ageSuffix', { age: product.age })} />}
-            {product.abvPercent != null && <Fact label={t('bottle.abv')} value={`${product.abvPercent}%`} />}
+            {product.abvPercent != null && <Fact label={t('bottle.abv')} value={`${formatNumber(product.abvPercent, i18n.language)}%`} />}
             {product.volumeMl != null && (
               <Fact label={t('bottle.volume')} value={t('products.volumeSuffix', { volume: product.volumeMl })} />
             )}
@@ -176,7 +177,7 @@ function ProductHeader({ product }: { product: ProductDetail }) {
  * and the others linked to their own pages. Rendered only when the line has other years.
  */
 function LineYears({ product }: { product: ProductDetail }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const year = product.vintageYear ?? product.releaseYear
   if (year == null || product.otherYears.length === 0) return null
 
@@ -196,7 +197,7 @@ function LineYears({ product }: { product: ProductDetail }) {
                 {y.current
                   ? t('product.thisYear')
                   : [
-                      y.averageScore != null ? `★ ${y.averageScore}` : null,
+                      y.averageScore != null ? `★ ${formatNumber(y.averageScore, i18n.language)}` : null,
                       y.listingsCount > 0 ? t('catalog.forSale', { count: y.listingsCount }) : null,
                     ]
                       .filter(Boolean)
@@ -237,7 +238,7 @@ function ListingRow({
   opening: boolean
   onOpen: () => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
 
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
@@ -264,7 +265,7 @@ function ListingRow({
       <div className="ml-auto flex items-center gap-3">
         <span className="font-heading text-base font-semibold text-primary">
           {listing.askingPrice != null
-            ? `${listing.currency ?? ''} ${listing.askingPrice.toLocaleString()}`.trim()
+            ? `${listing.currency ?? ''} ${formatNumber(listing.askingPrice, i18n.language)}`.trim()
             : t('marketplace.priceOnRequest')}
           {listing.askingPrice != null && listing.forSaleQuantity > 1 && (
             <span className="ml-1 text-xs font-normal text-muted-foreground">{t('bottle.perBottle')}</span>

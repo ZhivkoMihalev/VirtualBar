@@ -177,3 +177,4 @@ The Collection Value feature calls the **Anthropic Messages API** (`web_search` 
 - **Cost guardrails** (all in `appsettings.json`): `Anthropic:DailyCallBudget` caps billed calls per UTC day; `Pricing:SnapshotTtlDays` (5-day cache) + `Pricing:PreWarmTopNBottles` bound total spend. Tune to your budget.
 - **Kill switches:** `Anthropic:UseProviderStats` toggles the Claude provider entirely; `Pricing:RefreshEnabled` toggles the pre-warm background job.
 - **Legal:** estimates are indicative and always display their citations (Anthropic requirement). Get legal sign-off before a public/commercial launch.
+

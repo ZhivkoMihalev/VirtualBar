@@ -253,7 +253,8 @@ public sealed class OfferService(
             .Select(f => f.FollowerId)
             .ToListAsync(cancellationToken);
 
-        await notificationService.CreateBulkAsync(followerIds, NotificationType.NewBottleFromFollowing, bought.Id, bought.Name, cancellationToken);
+        var notificationName = await BottleNotificationName.OfAsync(db, bought, cancellationToken);
+        await notificationService.CreateBulkAsync(followerIds, NotificationType.NewBottleFromFollowing, bought.Id, notificationName, cancellationToken);
 
         // A completed deal is what FirstSale / FirstPurchase count, so they are evaluated here, not on accept.
         await badgeService.EvaluateAsync(offer.SellerId, BadgeTrigger.OfferAccepted, cancellationToken);

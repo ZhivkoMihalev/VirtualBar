@@ -136,7 +136,8 @@ public sealed class BottleService(
             .Select(f => f.FollowerId)
             .ToListAsync(cancellationToken);
 
-        await notificationService.CreateBulkAsync(followerIds, NotificationType.NewBottleFromFollowing, bottle.Id, bottle.Name, cancellationToken);
+        var notificationName = await BottleNotificationName.OfAsync(db, bottle, cancellationToken);
+        await notificationService.CreateBulkAsync(followerIds, NotificationType.NewBottleFromFollowing, bottle.Id, notificationName, cancellationToken);
 
         await badgeService.EvaluateAsync(currentUser.UserId, BadgeTrigger.BottleAdded, cancellationToken);
 
@@ -276,7 +277,8 @@ public sealed class BottleService(
             .Select(f => f.FollowerId)
             .ToListAsync(cancellationToken);
 
-        await notificationService.CreateBulkAsync(followerIds, NotificationType.BottleListedForSale, bottle.Id, bottle.Name, cancellationToken);
+        var notificationName = await BottleNotificationName.OfAsync(db, bottle, cancellationToken);
+        await notificationService.CreateBulkAsync(followerIds, NotificationType.BottleListedForSale, bottle.Id, notificationName, cancellationToken);
 
         var matchingUserIds = await db.WishListItems
             .Where(w => !w.IsDeleted
@@ -288,7 +290,7 @@ public sealed class BottleService(
             .Distinct()
             .ToListAsync(cancellationToken);
 
-        await notificationService.CreateBulkAsync(matchingUserIds, NotificationType.WishListMatch, bottle.Id, bottle.Name, cancellationToken);
+        await notificationService.CreateBulkAsync(matchingUserIds, NotificationType.WishListMatch, bottle.Id, notificationName, cancellationToken);
 
         await badgeService.EvaluateAsync(currentUser.UserId, BadgeTrigger.BottleListed, cancellationToken);
 

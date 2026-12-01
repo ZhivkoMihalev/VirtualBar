@@ -313,6 +313,19 @@ const hoverPhotoStyle: CSSProperties = {
   background: '#1C0E06',
 }
 
+// A bar has as many shelves of eight as its bottles need, never fewer than two (#155). The scene's
+// height is that of two shelves, and each shelf past two adds one shelf pitch, so a bar of up to 16
+// bottles looks as it always did.
+const SHELF_SIZE = 8
+const MIN_SHELVES = 2
+const SHELF_PITCH = 205
+const FLOOR_HEIGHT = 60
+const TWO_SHELF_SCENE_HEIGHT = 560
+
+// Bottles appear one after another, but past the first two shelves at once: otherwise the last
+// bottle of a large bar would take seconds to show.
+const MAX_STAGGERED_BOTTLES = 16
+
 export interface ShelfDnd {
   dragIndex: number | null
   overIndex: number | null
@@ -400,7 +413,7 @@ export function BottleCard({
         cursor: dnd ? 'grab' : 'pointer',
         opacity: isDragging ? 0.35 : 1,
         animation: 'bottleIn 0.4s ease-out both',
-        animationDelay: `${index * 0.06}s`,
+        animationDelay: `${Math.min(index, MAX_STAGGERED_BOTTLES - 1) * 0.06}s`,
         transition: 'transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease',
         transform: lifted ? 'translateY(-10px)' : 'translateY(0)',
         zIndex: hover ? 30 : 1,
@@ -543,8 +556,10 @@ export function VirtualBarScene({
   const { t } = useTranslation()
   const [dragIndex, setDragIndex] = useState<number | null>(null)
   const [overIndex, setOverIndex] = useState<number | null>(null)
-  const shelf1Bottles = bottles.slice(0, 8)
-  const shelf2Bottles = bottles.slice(8, 16)
+  const shelfCount = Math.max(MIN_SHELVES, Math.ceil(bottles.length / SHELF_SIZE))
+  const shelves = Array.from({ length: shelfCount }, (_, i) =>
+    bottles.slice(i * SHELF_SIZE, (i + 1) * SHELF_SIZE),
+  )
 
   const resetDrag = () => {
     setDragIndex(null)
@@ -585,7 +600,7 @@ export function VirtualBarScene({
     <div
       style={{
         position: 'relative',
-        height: 560,
+        height: TWO_SHELF_SCENE_HEIGHT + (shelfCount - MIN_SHELVES) * SHELF_PITCH,
         overflow: 'hidden',
         background: 'linear-gradient(180deg, #0A0503 0%, #100704 50%, #080402 100%)',
         border: '1px solid rgba(201,168,76,0.12)',
@@ -629,13 +644,19 @@ export function VirtualBarScene({
         — {t('barShelf.virtualBar')} —
       </div>
 
-      <div style={{ position: 'absolute', bottom: 265, left: 0, right: 0 }}>
-        <Shelf bottles={shelf1Bottles} startIndex={0} onSelect={onSelect} dnd={dnd} />
-      </div>
-
-      <div style={{ position: 'absolute', bottom: 60, left: 0, right: 0 }}>
-        <Shelf bottles={shelf2Bottles} startIndex={8} onSelect={onSelect} dnd={dnd} />
-      </div>
+      {shelves.map((shelfBottles, i) => (
+        <div
+          key={i}
+          style={{
+            position: 'absolute',
+            bottom: FLOOR_HEIGHT + (shelfCount - 1 - i) * SHELF_PITCH,
+            left: 0,
+            right: 0,
+          }}
+        >
+          <Shelf bottles={shelfBottles} startIndex={i * SHELF_SIZE} onSelect={onSelect} dnd={dnd} />
+        </div>
+      ))}
 
       <div
         style={{
@@ -643,7 +664,7 @@ export function VirtualBarScene({
           bottom: 0,
           left: 0,
           right: 0,
-          height: 60,
+          height: FLOOR_HEIGHT,
           background: 'linear-gradient(180deg, #160806, #0E0502)',
           borderTop: '2px solid rgba(201,168,76,0.3)',
           boxShadow: 'inset 0 3px 12px rgba(0,0,0,0.6)',

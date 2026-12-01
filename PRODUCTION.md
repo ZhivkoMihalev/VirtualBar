@@ -178,3 +178,4 @@ The Collection Value feature calls the **Anthropic Messages API** (`web_search` 
 - **Kill switches:** `Anthropic:UseProviderStats` toggles the Claude provider entirely; `Pricing:RefreshEnabled` toggles the pre-warm background job.
 - **Legal:** estimates are indicative and always display their citations (Anthropic requirement). Get legal sign-off before a public/commercial launch.
 
+

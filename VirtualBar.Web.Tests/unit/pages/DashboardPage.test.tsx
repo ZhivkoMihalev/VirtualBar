@@ -5,6 +5,7 @@ import { addBottle, getBottlesByUser, linkBottleImage, lookupBarcode } from '@/a
 import { getDistilleries } from '@/api/distilleriesApi'
 import { getNotifications } from '@/api/notificationsApi'
 import { getCollectionValue } from '@/api/pricesApi'
+import { searchProducts } from '@/api/productsApi'
 import i18n from '@/i18n'
 import bg from '@/i18n/bg.json'
 import DashboardPage from '@/pages/DashboardPage'
@@ -257,6 +258,104 @@ describe('DashboardPage: add a bottle by barcode', () => {
     expect(await screen.findByText(i18n.t('addBottle.barcodeSuggested', { count: 1 }))).toBeInTheDocument()
     expect(screen.queryByText(bg.products.linkedChip)).not.toBeInTheDocument()
     expect(screen.getByLabelText(bg.addBottle.name)).toHaveValue('Unknown Cask')
+  })
+})
+
+describe('DashboardPage: the vintage of a catalog product', () => {
+  const millesime = catalogProduct({ name: 'Millésime 1988', brand: 'Frapin', category: 'Cognac', vintageYear: 1988 })
+  // An edition year is not a vintage, so this product has none.
+  const edition = catalogProduct({ name: '12 Year Old Special Release 2021', brand: 'Lagavulin' })
+
+  const vintageField = () => screen.getByLabelText(bg.addBottle.vintage)
+
+  async function pick(product: Product) {
+    vi.mocked(searchProducts).mockResolvedValue([product])
+    await userEvent.click(screen.getByRole('combobox', { name: bg.products.searchLabel }))
+    await fill(await screen.findByPlaceholderText(bg.products.searchPlaceholder), product.name)
+    await userEvent.click(await screen.findByRole('option', { name: new RegExp(product.name) }))
+  }
+
+  /**
+   * The vintage the first product filled stayed when another one was picked instead, so a Lagavulin was saved with the
+   * vintage of a cognac (#59).
+   */
+  it('clears the vintage an earlier pick filled when the next product has none', async () => {
+    await openAddForm()
+    await pick(millesime)
+    expect(vintageField()).toHaveValue('1988')
+
+    await pick(edition)
+
+    expect(vintageField()).toHaveValue('')
+    await userEvent.click(screen.getByRole('button', { name: bg.addBottle.submit }))
+    await vi.waitFor(() => expect(addBottle).toHaveBeenCalled())
+    expect(addBottle).toHaveBeenCalledWith(expect.objectContaining({ productId: edition.id, vintageYear: undefined }))
+  })
+
+  it('clears it for a barcode hit too, also after the first link was removed (#59)', async () => {
+    vi.mocked(lookupBarcode).mockResolvedValue(fromCatalog(edition))
+    await openAddForm()
+    await pick(millesime)
+    await userEvent.click(screen.getByRole('button', { name: bg.products.unlink }))
+    expect(vintageField()).toHaveValue('1988')
+
+    await findByBarcode(BARCODE)
+
+    expect(await screen.findByText(bg.addBottle.barcodeSuccess)).toBeInTheDocument()
+    expect(vintageField()).toHaveValue('')
+  })
+
+  it("clears the one a barcode's suggestion filled (#59)", async () => {
+    const suggestion: BarcodeSuggestion = {
+      name: 'Unknown Cask',
+      category: 'Rum',
+      distilleryId: null,
+      distilleryName: null,
+      age: null,
+      vintageYear: 2008,
+      abvPercent: null,
+      volumeMl: null,
+      country: null,
+      region: null,
+    }
+    vi.mocked(lookupBarcode).mockResolvedValue({ source: 'Bottles', product: null, suggestion, collectors: 1 })
+    await openAddForm()
+    await findByBarcode(BARCODE)
+    await vi.waitFor(() => expect(vintageField()).toHaveValue('2008'))
+
+    await pick(edition)
+
+    expect(vintageField()).toHaveValue('')
+  })
+
+  it('keeps a vintage the collector typed', async () => {
+    await openAddForm()
+    await fill(vintageField(), '2005')
+
+    await pick(edition)
+
+    expect(vintageField()).toHaveValue('2005')
+  })
+
+  it('keeps a vintage the collector typed over the one a pick filled', async () => {
+    await openAddForm()
+    await pick(millesime)
+    await userEvent.clear(vintageField())
+    await fill(vintageField(), '1983')
+
+    await pick(edition)
+
+    expect(vintageField()).toHaveValue('1983')
+  })
+
+  it('keeps a vintage the collector typed before picking the product of that very year', async () => {
+    await openAddForm()
+    await fill(vintageField(), '1988')
+    await pick(millesime)
+
+    await pick(edition)
+
+    expect(vintageField()).toHaveValue('1988')
   })
 })
 

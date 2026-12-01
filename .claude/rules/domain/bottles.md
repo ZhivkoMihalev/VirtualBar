@@ -86,6 +86,8 @@ paths:
   the request gives none; a different year from the collector is kept (#59).
   - The add form shows a warning then (`VintageMismatch`), offering the matching vintage of the line or
     "Request vintage <year>", which unlinks the bottle and renames it so saving files the request.
+  - In the add form a product fills the field with its vintage. The next product without one clears a vintage the form
+    filled (from a product or a barcode's suggestion) and keeps one the collector typed.
 
 ### Barcode (#49)
 - Set on add and assigned on update from the request (`AddBottleRequest`/`UpdateBottleRequest.Barcode`), trimmed, blank

@@ -21,6 +21,8 @@ paths:
   `Product not found.`).
 - `WishListItemDto` and `PublicWishListItemDto` carry `ProductId` plus `ProductName`, which is null once the product is
   soft-deleted (the same rule as `DistilleryName`).
+  - They also carry `ProductBrand` (#159): the product's `Brand`, or its live distillery's name when it has none, as
+    `ProductMapping` does; null when `ProductName` is. The catalog's names often leave the brand out ("16 Year Old").
 
 ## Matching
 - Runs in `BottleService.ListForSaleAsync` and uses the AND of all non-null criteria:
@@ -43,9 +45,13 @@ paths:
 - Visible to logged-in collectors in the Marketplace "LOOKING FOR" tab (`GET /api/wishlist/all`, `[Authorize]`): other
   users can click "СЪОБЩЕНИЕ" to open a chat with the searcher. A visitor sees the marketplace login gate instead
   (`.claude/rules/frontend/routing.md`, #100).
-  - A product wish with no `BottleName` is titled by the product name, linked to `/product/:id`; with a label of its
-    own, the product shows as a linked badge next to it. A deleted product (`ProductName` null) gets no link.
+  - A product wish with no `BottleName` is titled by the product name, linked to `/product/:id`, with its brand under
+    it as the catalog card shows it (#159).
+  - With a label of its own, the product shows as a linked badge next to it, named with its brand
+    ("Lagavulin · 16 Year Old", `withBrand` in `MarketplacePage`).
+  - A deleted product (`ProductName` null) gets no link.
 - The "post a search" form on `MarketplacePage` offers `ProductSelect` above the other fields.
+  - The picked product shows on a chip with its brand ("Точен продукт: Lagavulin · 16 Year Old", #159).
   - Picking a product clears and hides the distillery and category fields: next to a product they could only rule out
     listings of that very bottle. Removing the product brings them back.
 - The product page (`ProductPage`) has a "Want it" button for a logged-in collector (`WantItButton`).

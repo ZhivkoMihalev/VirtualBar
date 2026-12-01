@@ -613,6 +613,8 @@ export interface WishListItem {
   productId: string | null
   /** Null when the product was removed from the catalog. */
   productName: string | null
+  /** The product's brand, or its distillery when it has none (#159); null when `productName` is. */
+  productBrand: string | null
   imageUrl: string | null
   createdAt: string
 }
@@ -625,6 +627,7 @@ export interface PublicWishListItem {
   category: SpiritCategory | null
   productId: string | null
   productName: string | null
+  productBrand: string | null
   imageUrl: string | null
   userId: string
   userDisplayName: string

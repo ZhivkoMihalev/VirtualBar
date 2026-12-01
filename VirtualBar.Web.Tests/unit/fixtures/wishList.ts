@@ -13,6 +13,7 @@ export function wishListItem(overrides: Partial<WishListItem> = {}): WishListIte
     category: 'Whisky',
     productId: null,
     productName: null,
+    productBrand: null,
     imageUrl: null,
     createdAt: '2026-11-01T10:00:00Z',
     ...overrides,

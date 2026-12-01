@@ -10,6 +10,7 @@ ConfigureAppConfiguration   # WebApplicationFactory; testing/http.md says why it
 waitForTimeout              # Playwright; the e2e agent says never to use it
 toHaveScreenshot            # Playwright; no screenshot baselines exist on purpose
 dangerouslySetInnerHTML     # React; the frontend reviewer checks it is not used
+toFixed                     # JS; frontend/conventions.md says never to write a number with it (#171)
 
 # Deliberate counter-examples and removed things.
 btl                         # backend/conventions.md: "`bottle`, never `btl`"

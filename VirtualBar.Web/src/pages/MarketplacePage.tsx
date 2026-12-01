@@ -76,6 +76,11 @@ import type { TFn } from '@/lib/validation'
 const CATEGORIES = Object.keys(CATEGORY_COLORS) as SpiritCategory[]
 const ANY = 'any'
 
+/** A product with its brand, "Lagavulin · 16 Year Old": the catalog's names leave the brand out (#159). */
+function withBrand(name: string | null, brand: string | null): string {
+  return [brand, name].filter(Boolean).join(' · ')
+}
+
 type SortOption = 'price_asc' | 'price_desc' | 'newest'
 type MarketTab = 'sale' | 'search'
 
@@ -284,10 +289,14 @@ function WishCard({
             )}
           </div>
         )}
+        {/* Under a title that is the product, its brand, as the catalog card shows it (#159). */}
+        {productPath && !item.bottleName && item.productBrand && (
+          <div className="text-sm italic text-muted-foreground">{item.productBrand}</div>
+        )}
         <div className="mt-1.5 flex flex-wrap items-center gap-2">
           {productPath && item.bottleName && (
             <Badge asChild variant="outline" className="border-primary/40 text-primary">
-              <Link to={productPath}>{item.productName}</Link>
+              <Link to={productPath}>{withBrand(item.productName, item.productBrand)}</Link>
             </Badge>
           )}
           {item.distilleryName && <Badge variant="outline">{item.distilleryName}</Badge>}
@@ -349,7 +358,7 @@ const makePublishSchema = (t: TFn) =>
   z
     .object({
       bottleName: z.string(),
-      product: z.object({ id: z.string(), name: z.string() }).nullable(),
+      product: z.object({ id: z.string(), name: z.string(), brand: z.string().nullable() }).nullable(),
       distilleryId: z.string().nullable(),
       category: z.string(),
       imageUrl: z.string(),
@@ -416,7 +425,7 @@ function PublishDialogBody({ onPosted }: { onPosted: () => void }) {
               <ProductSelect
                 category={categoryValue === ANY ? undefined : (categoryValue as SpiritCategory)}
                 onSelect={picked => {
-                  field.onChange({ id: picked.id, name: picked.name })
+                  field.onChange({ id: picked.id, name: picked.name, brand: picked.brand })
                   // The product is the whole criterion. A distillery or category next to it could only rule
                   // out listings of the very bottle that was asked for, so both are cleared and hidden.
                   form.setValue('distilleryId', null)
@@ -431,7 +440,7 @@ function PublishDialogBody({ onPosted }: { onPosted: () => void }) {
                       <span className="text-xs uppercase tracking-wide opacity-80">
                         {t('wishList.productChip')}
                       </span>{' '}
-                      {field.value.name}
+                      {withBrand(field.value.name, field.value.brand)}
                     </div>
                     <div className="mt-0.5 text-xs text-muted-foreground">{t('wishList.productHint')}</div>
                   </div>

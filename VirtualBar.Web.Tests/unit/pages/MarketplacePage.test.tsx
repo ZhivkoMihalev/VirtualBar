@@ -11,7 +11,7 @@ import bg from '@/i18n/bg.json'
 import MarketplacePage from '@/pages/MarketplacePage'
 import type { PublicWishListItem } from '@/types'
 import { bottle } from '../fixtures/bottles'
-import { productCard } from '../fixtures/products'
+import { catalogProduct, productCard } from '../fixtures/products'
 import { publicWishListItem, wishListItem } from '../fixtures/wishList'
 import { fill, renderWithProviders, setBrowserLocale, signIn } from '../testUtils'
 
@@ -147,6 +147,39 @@ describe('MarketplacePage — wish list by product (#51)', () => {
       expect(screen.getByRole('link', { name: 'Lagavulin 16' })).toHaveAttribute('href', '/product/lagavulin-16')
     })
 
+    /** The catalog's names leave the brand out, so "16 Year Old" alone did not say whose bottle was wanted (#159). */
+    it("shows the product's brand under a product wish titled by the product (#159)", async () => {
+      await openLookingFor([
+        publicWishListItem({
+          productId: 'lagavulin-16',
+          productName: '16 Year Old',
+          productBrand: 'Lagavulin',
+          category: null,
+        }),
+      ])
+
+      const title = await screen.findByRole('link', { name: '16 Year Old' })
+      expect(title).toHaveAttribute('href', '/product/lagavulin-16')
+      expect(screen.getByText('Lagavulin')).toBeInTheDocument()
+    })
+
+    it("names the product with its brand next to the collector's own label (#159)", async () => {
+      await openLookingFor([
+        publicWishListItem({
+          bottleName: 'A birthday dram',
+          productId: 'lagavulin-16',
+          productName: '16 Year Old',
+          productBrand: 'Lagavulin',
+          category: null,
+        }),
+      ])
+
+      expect(await screen.findByRole('link', { name: 'Lagavulin · 16 Year Old' })).toHaveAttribute(
+        'href',
+        '/product/lagavulin-16',
+      )
+    })
+
     it('links no product once it has left the catalog', async () => {
       await openLookingFor([
         publicWishListItem({ bottleName: 'An old wish', productId: 'removed', productName: null, category: null }),
@@ -197,6 +230,23 @@ describe('MarketplacePage — wish list by product (#51)', () => {
           category: undefined,
           imageUrl: undefined,
         }),
+      )
+    })
+
+    /** The chip read "Точен продукт: 16 Year Old", with no brand (#159). */
+    it("names the picked product with its brand on the form's chip (#159)", async () => {
+      vi.mocked(getDistilleries).mockResolvedValue([])
+      vi.mocked(searchProducts).mockResolvedValue([catalogProduct({ name: '16 Year Old', brand: 'Lagavulin' })])
+      await openLookingFor([])
+      await userEvent.click(screen.getByRole('button', { name: bg.wishList.publishSearch }))
+      const dialog = await screen.findByRole('dialog')
+
+      await userEvent.click(within(dialog).getByRole('combobox', { name: bg.products.searchLabel }))
+      await fill(await screen.findByPlaceholderText(bg.products.searchPlaceholder), '16 Year')
+      await userEvent.click(await screen.findByRole('option', { name: /16 Year Old/ }))
+
+      expect(within(dialog).getByText(bg.wishList.productChip).parentElement).toHaveTextContent(
+        `${bg.wishList.productChip} Lagavulin · 16 Year Old`,
       )
     })
 

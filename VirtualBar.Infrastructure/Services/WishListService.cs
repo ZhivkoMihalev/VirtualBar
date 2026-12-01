@@ -35,6 +35,14 @@ public sealed class WishListService(
                 Category = w.Category,
                 ProductId = w.ProductId,
                 ProductName = w.Product != null && !w.Product.IsDeleted ? w.Product.Name : null,
+                // The catalog's names leave the brand out ("16 Year Old"), so the wish carries it, falling back to the
+                // live distillery as ProductMapping does (#159).
+                ProductBrand = w.Product != null && !w.Product.IsDeleted
+                    ? w.Product.Brand
+                        ?? (w.Product.Distillery != null && !w.Product.Distillery.IsDeleted
+                            ? w.Product.Distillery.Name
+                            : null)
+                    : null,
                 ImageUrl = w.ImageUrl,
                 CreatedAt = w.CreatedAt,
             })
@@ -57,6 +65,14 @@ public sealed class WishListService(
                 Category = w.Category,
                 ProductId = w.ProductId,
                 ProductName = w.Product != null && !w.Product.IsDeleted ? w.Product.Name : null,
+                // The catalog's names leave the brand out ("16 Year Old"), so the wish carries it, falling back to the
+                // live distillery as ProductMapping does (#159).
+                ProductBrand = w.Product != null && !w.Product.IsDeleted
+                    ? w.Product.Brand
+                        ?? (w.Product.Distillery != null && !w.Product.Distillery.IsDeleted
+                            ? w.Product.Distillery.Name
+                            : null)
+                    : null,
                 ImageUrl = w.ImageUrl,
                 UserId = w.UserId,
                 UserDisplayName = w.User.DisplayName,
@@ -89,11 +105,15 @@ public sealed class WishListService(
                 .Select(d => d.Name)
                 .FirstOrDefaultAsync(cancellationToken);
 
-        var productName = item.ProductId is null
+        var product = item.ProductId is null
             ? null
             : await db.Products
                 .Where(p => p.Id == item.ProductId && !p.IsDeleted)
-                .Select(p => p.Name)
+                .Select(p => new
+                {
+                    p.Name,
+                    Brand = p.Brand ?? (p.Distillery != null && !p.Distillery.IsDeleted ? p.Distillery.Name : null),
+                })
                 .FirstOrDefaultAsync(cancellationToken);
 
         return Result<WishListItemDto>.Ok(new WishListItemDto
@@ -104,7 +124,8 @@ public sealed class WishListService(
             DistilleryName = distilleryName,
             Category = item.Category,
             ProductId = item.ProductId,
-            ProductName = productName,
+            ProductName = product?.Name,
+            ProductBrand = product?.Brand,
             ImageUrl = item.ImageUrl,
             CreatedAt = item.CreatedAt,
         });

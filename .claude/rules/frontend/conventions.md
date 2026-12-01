@@ -51,6 +51,10 @@ paths:
 - Translation files: `src/i18n/bg.json` and `src/i18n/en.json`. i18next is initialised in `src/i18n/index.ts` and
   imported as the first line of `src/main.tsx`.
 - Every page and component uses `const { t } = useTranslation()`.
+- A text never has a full stop right after `{{date}}`: a Bulgarian date ends with one of its own ("15.12.2026 г."), so
+  it would show two (#128).
+- Known gap: #152. Most dates follow the browser's language, not the one chosen here, and the news dates are always
+  in English.
 - The `LanguageSwitcher` component (`src/components/LanguageSwitcher.tsx`) renders a speakeasy-styled dropdown (БГ/EN)
   placed inside the NavBar of every page.
 

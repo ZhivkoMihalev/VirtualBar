@@ -24,7 +24,7 @@ paths:
 - Assert translated text from the translation files (`bg.confirmEmail.invalidLink`, or `i18n.t(...)` for interpolated text), never a hard-coded string.
 - Query by role and accessible name first (`getByRole('button', { name: … })`), then text.
 - `unit/setup.ts` unmounts after every test and clears `localStorage`; mocks are reset between tests (`mockReset`, `restoreMocks`).
-- `unit/i18n/translations.test.ts` pins that `bg.json` and `en.json` have the same keys, the same `{{placeholders}}` per key, and no empty value. A new i18n key therefore goes into **both** files in the same change.
+- `unit/i18n/translations.test.ts` pins that `bg.json` and `en.json` have the same keys, the same `{{placeholders}}` per key, no empty value, and no full stop right after a `{{date}}`. A new i18n key therefore goes into **both** files in the same change.
 - Code under test is never changed to make a test pass. A test exists to fail on the bug it names, so check that it does once: break the code, watch it go red, restore.
 
 ## Time limits (#140)

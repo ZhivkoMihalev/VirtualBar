@@ -65,6 +65,14 @@ describe('BottleDetailPanel', () => {
     expect(screen.queryByRole('link', { name: 'Lagavulin' })).not.toBeInTheDocument()
   })
 
+  /** The age read "12 yr" in the Bulgarian interface, while the catalog wrote "12 год." (#175). */
+  it("writes the bottle's age in the language of the interface (#175)", async () => {
+    renderPanel(bottle({ age: 12 }))
+
+    expect(await screen.findByText(i18n.t('products.ageSuffix', { age: 12 }))).toBeInTheDocument()
+    expect(screen.queryByText('12 yr')).not.toBeInTheDocument()
+  })
+
   /** A visitor sees that the bottle is for sale and how many, but a login link instead of the price (#103). */
   it('shows a visitor a listed bottle without its price, with a link to log in', async () => {
     // The API sends a visitor no price.

@@ -1194,7 +1194,7 @@ export default function BottleDetailPanel({
 
           {(bottle.age != null || bottle.abvPercent != null || bottle.volumeMl != null || bottle.vintageYear != null) && (
             <div className="mb-5 grid grid-cols-[repeat(auto-fit,minmax(90px,1fr))] gap-x-6 gap-y-4 rounded-md border border-primary/10 bg-primary/[0.04] p-5">
-              {bottle.age != null && <DetailRow label={t('bottle.age')} value={`${bottle.age} yr`} />}
+              {bottle.age != null && <DetailRow label={t('bottle.age')} value={t('products.ageSuffix', { age: bottle.age })} />}
               {bottle.abvPercent != null && <DetailRow label={t('bottle.abv')} value={`${formatNumber(bottle.abvPercent, i18n.language)}%`} />}
               {bottle.volumeMl != null && <DetailRow label={t('bottle.volume')} value={t('products.volumeSuffix', { volume: bottle.volumeMl })} />}
               {bottle.vintageYear != null && <DetailRow label={t('bottle.vintage')} value={bottle.vintageYear} />}

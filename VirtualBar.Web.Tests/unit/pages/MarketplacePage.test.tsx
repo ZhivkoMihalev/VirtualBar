@@ -106,6 +106,17 @@ describe('MarketplacePage', () => {
     expect(await screen.findByText('EUR 12 345,5')).toBeInTheDocument()
     expect(screen.getByText('46,3% ABV')).toBeInTheDocument()
   })
+
+  /** The age read "12 yr" in the Bulgarian interface, while the catalog wrote "12 год." (#175). */
+  it("writes a listing's age in the language of the interface (#175)", async () => {
+    signInCollector()
+    vi.mocked(getMarketplace).mockResolvedValue([bottle({ name: 'Aged listing', isForSale: true, askingPrice: 90, age: 12 })])
+
+    renderWithProviders(<MarketplacePage />, { route: '/marketplace' })
+
+    expect(await screen.findByText(i18n.t('products.ageSuffix', { age: 12 }))).toBeInTheDocument()
+    expect(screen.queryByText('12 yr')).not.toBeInTheDocument()
+  })
 })
 
 describe('MarketplacePage — wish list by product (#51)', () => {

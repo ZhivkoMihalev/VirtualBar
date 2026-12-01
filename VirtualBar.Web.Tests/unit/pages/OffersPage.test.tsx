@@ -15,7 +15,7 @@ import i18n from '@/i18n'
 import bg from '@/i18n/bg.json'
 import OffersPage from '@/pages/OffersPage'
 import { dealRating, offer } from '../fixtures/offers'
-import { apiError, fill, renderWithProviders, signIn } from '../testUtils'
+import { apiError, fill, renderWithProviders, setBrowserLocale, signIn } from '../testUtils'
 
 vi.mock('@/api/messagesApi')
 vi.mock('@/api/notificationsApi')
@@ -113,14 +113,42 @@ describe('OffersPage', () => {
 })
 
 describe('OffersPage — rating a deal (#128)', () => {
-  const OPEN = '2099-01-01T10:00:00Z'
-  const CLOSED = '2020-01-01T10:00:00Z'
-  const formatted = (iso: string) =>
-    new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+  // Midday UTC, so the date is the same in every time zone a test machine may be in.
+  const OPEN = '2099-01-01T12:00:00Z'
+  const CLOSED = '2020-01-01T12:00:00Z'
+  /** OPEN as the Bulgarian page writes it. */
+  const OPEN_BG = '1.01.2099 г.'
 
   beforeEach(() => {
     vi.mocked(getReceivedOffers).mockResolvedValue([])
     vi.mocked(getSentOffers).mockResolvedValue([])
+  })
+
+  /** The rating window's end was written in the browser's language: "До Jan 1, 2099 можеш да оцениш …" (#152). */
+  it('dates the rating window in Bulgarian on a browser set to English', async () => {
+    setBrowserLocale('en-US')
+    vi.mocked(getReceivedOffers).mockResolvedValue([offer({ status: 'Accepted', ratingClosesAt: OPEN })])
+    renderOffers()
+
+    expect(
+      await screen.findByText(i18n.t('ratings.rateHint', { name: 'Buyer', date: OPEN_BG })),
+    ).toBeInTheDocument()
+  })
+
+  /** The other way round (#152): "Until 1.01.2099 г. you can rate …" on a browser set to Bulgarian. */
+  it('dates the rating window in English on a browser set to Bulgarian once the page is in English', async () => {
+    setBrowserLocale('bg-BG')
+    await i18n.changeLanguage('en')
+    try {
+      vi.mocked(getReceivedOffers).mockResolvedValue([offer({ status: 'Accepted', ratingClosesAt: OPEN })])
+      renderOffers()
+
+      expect(
+        await screen.findByText(i18n.t('ratings.rateHint', { name: 'Buyer', date: '1 Jan 2099' })),
+      ).toBeInTheDocument()
+    } finally {
+      await i18n.changeLanguage('bg')
+    }
   })
 
   it('lets the seller rate a completed deal, and sends the stars and the trimmed comment', async () => {
@@ -130,13 +158,13 @@ describe('OffersPage — rating a deal (#128)', () => {
     renderOffers()
 
     expect(
-      await screen.findByText(i18n.t('ratings.rateHint', { name: 'Buyer', date: formatted(OPEN) })),
+      await screen.findByText(i18n.t('ratings.rateHint', { name: 'Buyer', date: OPEN_BG })),
     ).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: bg.ratings.rate }))
 
     const dialog = await screen.findByRole('dialog', { name: i18n.t('ratings.rateTitle', { name: 'Buyer' }) })
     expect(
-      within(dialog).getByText(i18n.t('ratings.rateExplanation', { name: 'Buyer', date: formatted(OPEN) })),
+      within(dialog).getByText(i18n.t('ratings.rateExplanation', { name: 'Buyer', date: OPEN_BG })),
     ).toBeInTheDocument()
     const save = within(dialog).getByRole('button', { name: bg.ratings.save })
     expect(save).toBeDisabled()
@@ -174,7 +202,7 @@ describe('OffersPage — rating a deal (#128)', () => {
     await userEvent.click(screen.getByRole('tab', { name: bg.offers.tabSent }))
     expect(await screen.findByRole('img', { name: i18n.t('ratings.starsOutOf', { stars: 3 }) })).toBeInTheDocument()
     expect(
-      screen.getByText(i18n.t('ratings.hiddenUntil', { name: 'Seller', date: formatted(OPEN) })),
+      screen.getByText(i18n.t('ratings.hiddenUntil', { name: 'Seller', date: OPEN_BG })),
     ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: bg.ratings.rate })).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: bg.ratings.edit }))

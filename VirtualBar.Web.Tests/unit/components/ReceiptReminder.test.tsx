@@ -38,7 +38,7 @@ describe('ReceiptReminder', () => {
       status: 'AwaitingReceipt',
       bottleName: 'Springbank 21',
       sellerDisplayName: 'Ivan',
-      respondedAt: '2026-11-02T10:00:00Z',
+      respondedAt: '2026-11-02T12:00:00Z',
     })
     vi.mocked(getSentOffers).mockResolvedValue([waiting, offer({ status: 'Pending', bottleName: 'Still pending' })])
     vi.mocked(confirmReceipt).mockResolvedValue({ ...waiting, status: 'Accepted' })
@@ -48,7 +48,7 @@ describe('ReceiptReminder', () => {
     expect(screen.getByText('Springbank 21')).toBeInTheDocument()
     expect(
       screen.getByText(
-        i18n.t('offers.reminderFrom', { name: 'Ivan', date: new Date('2026-11-02T10:00:00Z').toLocaleDateString() }),
+        i18n.t('offers.reminderFrom', { name: 'Ivan', date: '2.11.2026 г.' }),
       ),
     ).toBeInTheDocument()
     expect(screen.queryByText('Still pending')).not.toBeInTheDocument()

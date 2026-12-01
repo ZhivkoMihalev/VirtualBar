@@ -19,6 +19,7 @@ import {
 import { getFeed } from '../api/feedApi'
 import type { CreateNewsPostPayload, DistilleryLink, FeedItem, NewsPost } from '../types'
 import { feedItemKey, uniqueFeedItems } from '../lib/feedItems'
+import { formatDate, LONG_DATE } from '@/lib/localeFormat'
 import NavBar from '../components/NavBar'
 import Avatar from '../components/Avatar'
 import DistillerySelect from '../components/DistillerySelect'
@@ -58,10 +59,6 @@ const FEED_PAGE_SIZE = 20
 
 /** How many distilleries one news post can name; the API refuses more (#142). */
 const MAX_POST_DISTILLERIES = 10
-
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
-}
 
 const makeSchema = (t: TFn) =>
   z.object({
@@ -129,7 +126,7 @@ function BottleThumb({ url, category }: { url?: string; category?: string }) {
 }
 
 function BottleActivityCard({ item }: { item: FeedItem }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const forSale = item.type === 'ForSale'
   const headerText = forSale ? t('home.listedForSale') : t('home.addedToCollection')
   const linkTo = forSale ? '/marketplace' : `/bar/${item.bottleUserId}`
@@ -162,7 +159,7 @@ function BottleActivityCard({ item }: { item: FeedItem }) {
               {item.currency} {item.askingPrice.toFixed(2)}
             </span>
           )}
-          <span className="text-xs italic text-muted-foreground">{formatDate(item.timestamp)}</span>
+          <span className="text-xs italic text-muted-foreground">{formatDate(item.timestamp, i18n.language, LONG_DATE)}</span>
         </div>
       </div>
 
@@ -177,7 +174,7 @@ function BottleActivityCard({ item }: { item: FeedItem }) {
  * bar when it is not the reviewer's own.
  */
 function ReviewActivityCard({ item }: { item: FeedItem }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const linked = item.productId != null
   const title = linked ? item.productName : item.bottleName
   const linkTo = linked ? `/product/${item.productId}` : `/bar/${item.bottleUserId}`
@@ -217,7 +214,7 @@ function ReviewActivityCard({ item }: { item: FeedItem }) {
               {item.bottleCategory}
             </Badge>
           )}
-          <span className="text-xs italic text-muted-foreground">{formatDate(item.timestamp)}</span>
+          <span className="text-xs italic text-muted-foreground">{formatDate(item.timestamp, i18n.language, LONG_DATE)}</span>
         </div>
 
         {item.reviewSummary && (

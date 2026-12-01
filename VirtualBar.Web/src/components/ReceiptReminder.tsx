@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { PackageCheck } from 'lucide-react'
 import { confirmReceipt, getSentOffers } from '../api/offersApi'
 import { useAuth } from '../contexts/useAuth'
+import { formatDate } from '@/lib/localeFormat'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -40,7 +41,7 @@ function writeDismissed(token: string) {
  * next login. It renders nothing for a visitor, or when no purchase waits.
  */
 export default function ReceiptReminder() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { isAuthenticated, token } = useAuth()
   const queryClient = useQueryClient()
   const [dismissed, setDismissed] = useState(readDismissed)
@@ -88,7 +89,7 @@ export default function ReceiptReminder() {
                 <div className="text-xs text-muted-foreground">
                   {t('offers.reminderFrom', {
                     name: offer.sellerDisplayName,
-                    date: new Date(offer.respondedAt ?? offer.createdAt).toLocaleDateString(),
+                    date: formatDate(offer.respondedAt ?? offer.createdAt, i18n.language),
                   })}
                 </div>
               </div>

@@ -3,15 +3,12 @@ import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, Factory, Pencil, Trash2 } from 'lucide-react'
 import type { NewsPost } from '../types'
+import { formatDate, LONG_DATE } from '@/lib/localeFormat'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 
 const PREVIEW_LENGTH = 280
-
-function formatDate(iso: string) {
-  return new Date(iso).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })
-}
 
 /**
  * A news post: the home feed's card and the distillery page's (#142). It names the distilleries the post is about, each
@@ -26,7 +23,7 @@ export default function NewsPostCard({
   onEdit?: () => void
   onDelete?: () => void
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const [expanded, setExpanded] = useState(false)
 
   const isLong = post.content.length > PREVIEW_LENGTH
@@ -91,7 +88,7 @@ export default function NewsPostCard({
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-7 py-4">
         <div className="text-sm italic text-muted-foreground">
-          {t('home.authorBy', { name: post.authorDisplayName })} · {formatDate(post.createdAt)}
+          {t('home.authorBy', { name: post.authorDisplayName })} · {formatDate(post.createdAt, i18n.language, LONG_DATE)}
         </div>
 
         {(onEdit || onDelete) && (

@@ -27,6 +27,7 @@ import ProductSelect from '../components/ProductSelect'
 import VintageMismatch from '../components/VintageMismatch'
 import { isYear, latestYear } from '../lib/productYears'
 import { toBarcode } from '@/lib/barcode'
+import { formatDate } from '@/lib/localeFormat'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -744,10 +745,7 @@ export default function DashboardPage() {
     },
   })
 
-  const asOfDate = useMemo(
-    () => new Date().toLocaleDateString(i18n.language === 'bg' ? 'bg-BG' : 'en-GB', { dateStyle: 'medium' }),
-    [i18n.language],
-  )
+  const asOfDate = useMemo(() => formatDate(new Date(), i18n.language), [i18n.language])
 
   const displayedBottles = useMemo(
     () => (activeCategory ? bottles.filter(b => b.category === activeCategory) : bottles),

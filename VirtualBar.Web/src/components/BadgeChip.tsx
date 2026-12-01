@@ -9,6 +9,7 @@ import {
 import type { LucideIcon } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import type { BadgeType } from '../types'
+import { formatDate } from '@/lib/localeFormat'
 
 const BADGE_ICONS: Record<BadgeType, LucideIcon> = {
   FirstBottle: Wine,
@@ -85,12 +86,12 @@ interface BadgeChipProps {
 }
 
 export default function BadgeChip({ badge, earned, awardedAt, size = 72 }: BadgeChipProps) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const Icon = BADGE_ICONS[badge]
   const name = t(`badges.${badge}.name`)
   const description = t(`badges.${badge}.description`)
   const tooltip = earned && awardedAt
-    ? `${description} · ${t('badges.earnedOn', { date: new Date(awardedAt).toLocaleDateString() })}`
+    ? `${description} · ${t('badges.earnedOn', { date: formatDate(awardedAt, i18n.language) })}`
     : description
 
   return (

@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import type { PriceConfidence, PriceEstimate } from '../types'
+import { formatDate } from '@/lib/localeFormat'
 import { Badge } from '@/components/ui/badge'
 
 const CONFIDENCE_VARIANT: Record<PriceConfidence, 'success' | 'secondary' | 'outline'> = {
@@ -21,9 +22,6 @@ export default function PriceEstimateView({
   isLoading: boolean
 }) {
   const { t, i18n } = useTranslation()
-
-  const formatDate = (iso: string) =>
-    new Date(iso).toLocaleDateString(i18n.language === 'bg' ? 'bg-BG' : 'en-GB', { dateStyle: 'medium' })
 
   return (
     <div className="mb-5 rounded-md border border-primary/15 bg-primary/[0.04] p-4">
@@ -66,7 +64,7 @@ export default function PriceEstimateView({
               ? t('collectionValue.sourceResearched')
               : t('collectionValue.sourceCommunity')}
             {' · '}
-            {t('collectionValue.asOf', { date: formatDate(estimate.asOf) })}
+            {t('collectionValue.asOf', { date: formatDate(estimate.asOf, i18n.language) })}
           </div>
 
           {estimate.sources.length > 0 && (

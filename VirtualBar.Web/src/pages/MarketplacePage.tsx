@@ -21,6 +21,7 @@ import type { AddWishListItemRequest } from '../api/wishListApi'
 import type { Bottle, SpiritCategory, PublicWishListItem } from '../types'
 import { BottleSvg } from '../components/BarShelf'
 import { CATEGORY_COLORS } from '../lib/bottlePalette'
+import { formatDate } from '@/lib/localeFormat'
 import BottleDetailPanel from '../components/BottleDetailPanel'
 import DistillerySelect from '../components/DistillerySelect'
 import ProductSelect from '../components/ProductSelect'
@@ -93,10 +94,6 @@ function useDebounced<T>(value: T, delay: number): T {
   }, [value, delay])
 
   return debounced
-}
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
 }
 
 function MarketplaceCard({ bottle, onView }: { bottle: Bottle; onView: () => void }) {
@@ -257,7 +254,7 @@ function WishCard({
   isOwn: boolean
   canContact: boolean
 }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
 
   const removeMutation = useMutation({
@@ -296,7 +293,7 @@ function WishCard({
           {item.distilleryName && <Badge variant="outline">{item.distilleryName}</Badge>}
           {item.category && <Badge variant="secondary">{CATEGORY_COLORS[item.category].label}</Badge>}
         </div>
-        <div className="mt-2 text-xs text-muted-foreground">{formatDate(item.createdAt)}</div>
+        <div className="mt-2 text-xs text-muted-foreground">{formatDate(item.createdAt, i18n.language)}</div>
       </div>
 
       {item.imageUrl && (

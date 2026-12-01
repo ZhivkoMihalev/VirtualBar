@@ -7,6 +7,7 @@ import { AlertTriangle, Search } from 'lucide-react'
 import NavBar from '../components/NavBar'
 import { getProductBarcodes, removeProductBarcode } from '../api/productBarcodesApi'
 import type { ProductBarcode } from '../types'
+import { formatDate } from '@/lib/localeFormat'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -23,12 +24,8 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog'
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString()
-}
-
 function PairRow({ pair }: { pair: ProductBarcode }) {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
 
   const mutation = useMutation({
@@ -57,7 +54,7 @@ function PairRow({ pair }: { pair: ProductBarcode }) {
             {pair.productBrand ? `${pair.productBrand} · ${pair.productName}` : pair.productName}
           </Link>
           <div className="text-xs text-muted-foreground">
-            {t('productBarcodes.addedBy', { name: pair.addedByDisplayName, date: formatDate(pair.createdAt) })}
+            {t('productBarcodes.addedBy', { name: pair.addedByDisplayName, date: formatDate(pair.createdAt, i18n.language) })}
             {' · '}
             {t('productBarcodes.collectors', { count: pair.collectors })}
           </div>

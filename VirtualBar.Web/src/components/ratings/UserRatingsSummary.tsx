@@ -4,6 +4,7 @@ import { useInfiniteQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { getUserRatings } from '../../api/usersApi'
 import type { DealRating } from '../../types'
+import { formatDate } from '@/lib/localeFormat'
 import Avatar from '../Avatar'
 import RatingSummaryBadge from './RatingSummaryBadge'
 import { Stars } from './Stars'
@@ -13,10 +14,6 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 
 /** Ratings per page of the list. */
 const PAGE_SIZE = 10
-
-function formatDate(iso: string, language: string): string {
-  return new Date(iso).toLocaleDateString(language, { year: 'numeric', month: 'short', day: 'numeric' })
-}
 
 /**
  * A collector's deal ratings on their bar (#128): "★ 4,8 (12 оценки)", which opens the list. Render it only for a

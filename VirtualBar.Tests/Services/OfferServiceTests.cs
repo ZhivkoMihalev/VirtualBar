@@ -1,6 +1,8 @@
+using System.Data.Common;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -39,6 +41,36 @@ public sealed class OfferServiceTests
         var db = new AppDbContext(options);
         db.Database.EnsureCreated();
         return db;
+    }
+
+    /// <summary>
+    /// Withdraws an offer just before the update that would change it, as its buyer may at that very moment.
+    /// </summary>
+    private sealed class WithdrawBeforeUpdateInterceptor : DbCommandInterceptor
+    {
+        public Guid? OfferId { get; set; }
+
+        public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<int> result,
+            CancellationToken cancellationToken = default)
+        {
+            var updatesTheOffer = OfferId is not null && command.Parameters
+                .Cast<DbParameter>()
+                .Any(p => string.Equals(p.Value?.ToString(), OfferId.ToString(), StringComparison.OrdinalIgnoreCase));
+
+            if (updatesTheOffer)
+            {
+                var options = new DbContextOptionsBuilder<AppDbContext>().UseSqlite(command.Connection!).Options;
+                await using var buyersContext = new AppDbContext(options);
+                await buyersContext.Offers
+                    .Where(o => o.Id == OfferId)
+                    .ExecuteUpdateAsync(setters => setters.SetProperty(o => o.Status, OfferStatus.Withdrawn), cancellationToken);
+            }
+
+            return result;
+        }
     }
 
     private static ICurrentUser CreateCurrentUser(Guid userId)
@@ -1011,6 +1043,45 @@ public sealed class OfferServiceTests
             withdrawer.Id, It.IsAny<NotificationType>(), It.IsAny<Guid?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
         notificationMock.Verify(n => n.CreateAsync(
             deleter.Id, It.IsAny<NotificationType>(), It.IsAny<Guid?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    /// <summary>
+    /// A buyer who withdraws their offer between the two steps, after it was found pending and before it is declined, is
+    /// not declined and not told they were (#130).
+    /// </summary>
+    [Fact]
+    public async Task AcceptAsync_WhenAnotherOfferIsWithdrawnMeanwhile_LeavesItWithdrawnWithoutNotification()
+    {
+        using var connection = new SqliteConnection("DataSource=:memory:");
+        connection.Open();
+        var interceptor = new WithdrawBeforeUpdateInterceptor();
+        var db = new AppDbContext(
+            new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).AddInterceptors(interceptor).Options);
+        db.Database.EnsureCreated();
+        var seller = SeedUser(db, "Seller");
+        var buyer = SeedUser(db, "Buyer");
+        var withdrawer = SeedUser(db, "Withdrawer");
+        var other = SeedUser(db, "Other");
+        var bottle = SeedBottle(db, seller.Id);
+        var offer = SeedOffer(db, bottle.Id, buyer.Id, seller.Id);
+        var withdrawnOffer = SeedOffer(db, bottle.Id, withdrawer.Id, seller.Id);
+        var otherOffer = SeedOffer(db, bottle.Id, other.Id, seller.Id);
+        var notificationMock = new Mock<INotificationService>();
+        var service = CreateOfferService(db, seller.Id, notificationMock.Object);
+        interceptor.OfferId = withdrawnOffer.Id;
+
+        var result = await service.AcceptAsync(offer.Id, CancellationToken.None);
+
+        Assert.True(result.Success);
+        db.ChangeTracker.Clear();
+        var stored = (await db.Offers.FindAsync(withdrawnOffer.Id))!;
+        Assert.Equal(OfferStatus.Withdrawn, stored.Status);
+        Assert.Null(stored.RespondedAt);
+        Assert.Equal(OfferStatus.Declined, (await db.Offers.FindAsync(otherOffer.Id))!.Status);
+        notificationMock.Verify(n => n.CreateAsync(
+            withdrawer.Id, It.IsAny<NotificationType>(), It.IsAny<Guid?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+        notificationMock.Verify(n => n.CreateAsync(
+            other.Id, NotificationType.OfferDeclined, otherOffer.Id, bottle.Name, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]

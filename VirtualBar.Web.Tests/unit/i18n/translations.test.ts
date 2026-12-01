@@ -28,6 +28,13 @@ function placeholders(text: unknown): string {
     .join(',')
 }
 
+/** The keys of one language whose text has a full stop right after a date, under `language: key`. */
+function dateBeforeFullStop(language: string, entries: Map<string, unknown>): string[] {
+  return [...entries]
+    .filter(([, text]) => /{{\s*date[^}]*}}\./.test(String(text)))
+    .map(([key]) => `${language}: ${key}`)
+}
+
 const bgEntries = flatten(bg)
 const enEntries = flatten(en)
 
@@ -51,6 +58,12 @@ describe('translations', () => {
       .filter(([, , value]) => typeof value !== 'string' || value.trim() === '')
       .map(([language, key]) => `${language}: ${key}`)
     expect(invalid).toEqual([])
+  })
+
+  // A Bulgarian date ends with a full stop of its own ("15.12.2026 г."), so a full stop after it shows as two (#128).
+  // Dates are formatted for the browser's language, which can be Bulgarian with the English texts too.
+  it('no text has a full stop right after a date', () => {
+    expect([...dateBeforeFullStop('bg', bgEntries), ...dateBeforeFullStop('en', enEntries)]).toEqual([])
   })
 
   it('a key uses the same placeholders in both languages', () => {

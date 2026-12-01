@@ -67,6 +67,9 @@ codes, JWT validation and the startup guards. They are not a place for branch co
   - `DealRatingFlowTests` (#128): both sides rate a completed deal, each rating hidden (from the summary and the
     marketplace card too) until the other has rated, then final; a rating shows once the window has closed (the test
     moves the deal back in the app's own database); a cancelled deal can be rated, one awaiting receipt cannot.
+  - `RacingDealTests` (#130): requests sent at the same moment, which only SQL Server can deadlock. Accepts racing for
+    the last bottle give one winner per bottle and one `409`; an accept does not wait for another seller's locked offer
+    (the test holds the lock in a transaction of its own); offers made during an accept are made or refused.
 - Method naming as in the service tests: `<Endpoint>_When<Condition>_<ExpectedOutcome>`.
 
 ## Folders
@@ -99,5 +102,5 @@ codes, JWT validation and the startup guards. They are not a place for branch co
     moves a collector's bottle and its barcode to the product that stays.
 - `Uploads/`: the six multipart upload endpoints: saved + served, wrong type and oversized refused
 - `Flows/`: cross-user flows end to end (offer → accept → confirm receipt or cancel → notifications + badges; deal
-  ratings)
+  ratings; deals racing each other)
 - `Startup/`: configuration Program.cs refuses to start with

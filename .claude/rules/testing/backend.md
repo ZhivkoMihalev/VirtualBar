@@ -29,6 +29,8 @@ paths:
   - A test of what a decorator does when EF itself throws makes EF throw instead: an `IQueryExpressionInterceptor`
     that throws on query compilation, with `EnableServiceProviderCaching(false)` so the context compiles its own
     queries (`ProductLookupServiceTests.CreateFailingDbContext`).
+  - A row another user changes between two steps of a method: a `DbCommandInterceptor` that changes it just before the
+    method's own update runs (`WithdrawBeforeUpdateInterceptor` in `OfferServiceTests`).
 - Services that depend on `INotificationService` / `IBadgeService` / `IProductRequestService` receive `Mock.Of<T>()` in
   their `CreateXxxService` helper (optional parameters with defaults).
 - Pass `CancellationToken.None` as the `cancellationToken` argument.

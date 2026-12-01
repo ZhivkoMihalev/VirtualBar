@@ -82,7 +82,7 @@ All `[Authorize]`: a visitor gets `401`, so the frontend never asks for ratings 
 - **"ОФЕРТИ"** (`OffersPage`): a deal that ended shows "Оцени" while its window lasts (`ratings.rateHint` names the last
   day). `RateDealDialog` takes 1–5 stars and a comment of up to 500 characters, and says first that the rating stays
   hidden until that day (`ratings.rateExplanation`), never a number of days, which is a setting.
-  - Once rated, the deal shows the stars given, "hidden until … rates you too or until <date>" (`ratings.hiddenUntil`)
+  - Once rated, the deal shows the stars given, "hidden until <date>, or until … rates you too" (`ratings.hiddenUntil`)
     and "Промени оценката" while hidden, or that it shows and is final (`ratings.shown`).
   - A refusal shows `ratings.errorSave` and reloads the offers, since the deal may have moved on.
 - **The public bar:** for a logged-in collector, `UserRatingsSummary` under the stats shows "★ 4,8 (12 оценки)",

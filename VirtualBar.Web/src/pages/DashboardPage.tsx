@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { isAxiosError } from 'axios'
 import { useTranslation } from 'react-i18next'
@@ -125,6 +125,9 @@ function AddBottlePanel({ onSuccess }: { onSuccess: () => void }) {
   const vintage = useWatch({ control: form.control, name: 'vintage' })
   // The name a "request vintage" gave the bottle (#59): saving it unlinked files the request.
   const [requestedName, setRequestedName] = useState<string | null>(null)
+  // The vintage the form itself put in the field, from a product or a barcode's suggestion: unlike a typed one, the next
+  // product clears it (#59).
+  const filledVintage = useRef<string | null>(null)
 
   const [imageFile, setImageFile] = useState<File | null>(null)
   const [imagePreview, setImagePreview] = useState<string | null>(null)
@@ -185,8 +188,17 @@ function AddBottlePanel({ onSuccess }: { onSuccess: () => void }) {
     form.setValue('age', pickedAge)
     form.setValue('abv', product.abvPercent != null ? String(product.abvPercent) : '')
     form.setValue('volume', pickedVolume)
-    // A vintage product is one year of distillation (#59); a product without one leaves the field as it is.
-    if (product.vintageYear != null) form.setValue('vintage', String(product.vintageYear), { shouldValidate: true })
+    // A vintage product is one year of distillation (#59). One without it clears the year the form filled before,
+    // as every other field is replaced, and keeps a year the collector typed.
+    const currentVintage = form.getValues('vintage').trim()
+    if (product.vintageYear != null) {
+      const productVintage = String(product.vintageYear)
+      if (productVintage !== currentVintage) filledVintage.current = productVintage
+      form.setValue('vintage', productVintage, { shouldValidate: true })
+    } else if (filledVintage.current !== null && currentVintage === filledVintage.current) {
+      filledVintage.current = null
+      form.setValue('vintage', '', { shouldValidate: true })
+    }
 
     setLinkedProduct(product)
     setLinkedIdentity(source === 'pick' ? identityKey(product.name, product.category, pickedAge, pickedVolume) : null)
@@ -213,7 +225,8 @@ function AddBottlePanel({ onSuccess }: { onSuccess: () => void }) {
     form.setValue('age', suggestion.age != null ? String(suggestion.age) : '')
     form.setValue('abv', suggestion.abvPercent != null ? String(suggestion.abvPercent) : '')
     form.setValue('volume', suggestion.volumeMl != null ? String(suggestion.volumeMl) : '')
-    form.setValue('vintage', suggestion.vintageYear != null ? String(suggestion.vintageYear) : '', { shouldValidate: true })
+    filledVintage.current = suggestion.vintageYear != null ? String(suggestion.vintageYear) : null
+    form.setValue('vintage', filledVintage.current ?? '', { shouldValidate: true })
   }
 
   const handleBarcodeChange = (value: string) => {

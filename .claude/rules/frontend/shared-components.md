@@ -65,8 +65,9 @@ paths:
 - `src/components/CategoryPill.tsx` — the round category filter button (`aria-pressed`) used by Marketplace and the
   catalog.
 - `src/components/ProductCardView.tsx` — a catalog product card, used by `/catalog` and the distillery page (#129).
-  - The product link holds the image, category, age and volume badges, the name, the brand (only when it differs from
-    the distillery name) and the community counts.
+  - The product link holds the image, category, age and volume badges, the name, the brand and the community counts.
+  - The brand shows only when it is not the distillery's name and the name does not already start with it, ignoring
+    case: no brand under "Aperol" or "Jameson 18 Year Old" (`brandToShow` in `src/lib/productName.ts`, #183).
   - The distillery gets a link of its own under the card, outside the product link, since a link cannot hold another
     one; `showDistillery={false}` leaves it out (the distillery page, where every card is of that distillery).
 - `src/components/NewsPostCard.tsx` — a news post card: the home feed's and the distillery page's (#142).

@@ -76,7 +76,7 @@ codes, JWT validation and the startup guards. They are not a place for branch co
     moves the deal back in the app's own database); a cancelled deal can be rated, one awaiting receipt cannot.
   - `RacingDealTests` (#130): requests sent at the same moment, which only SQL Server can deadlock. Accepts racing for
     the last bottle give one winner per bottle and one `409`; an accept does not wait for another seller's locked offer
-    (the test holds the lock in a transaction of its own); offers made during an accept are made or refused.
+    (the test holds the lock in a transaction of its own); offers made during an accept are made or refused, and none of them is left pending on the sold-out bottle (#151).
 - Method naming as in the service tests: `<Endpoint>_When<Condition>_<ExpectedOutcome>`.
 
 ## Folders

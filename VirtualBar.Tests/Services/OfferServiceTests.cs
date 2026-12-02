@@ -31,9 +31,10 @@ public sealed class OfferServiceTests
 
     // SQLite in-memory is required for the ExecuteUpdateAsync paths (Accept/Decline/Withdraw) and for the
     // filtered unique index semantics — InMemory neither supports ExecuteUpdate nor honors index filters.
-    private static AppDbContext CreateSqliteDbContext()
+    // enforceForeignKeys: false only for a row whose user does not exist, which the foreign keys would refuse.
+    private static AppDbContext CreateSqliteDbContext(bool enforceForeignKeys = true)
     {
-        var conn = new SqliteConnection("DataSource=:memory:");
+        var conn = new SqliteConnection($"DataSource=:memory:;Foreign Keys={enforceForeignKeys}");
         conn.Open();
         var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseSqlite(conn)
@@ -237,7 +238,7 @@ public sealed class OfferServiceTests
     [Fact]
     public async Task CreateAsync_WhenCurrencyInLowerCase_StoresTheUpperCaseCode()
     {
-        var db = CreateDbContext();
+        var db = CreateSqliteDbContext();
         var seller = SeedUser(db, "Seller");
         var buyer = SeedUser(db, "Buyer");
         var bottle = SeedBottle(db, seller.Id);
@@ -355,10 +356,64 @@ public sealed class OfferServiceTests
             It.IsAny<Guid>(), It.IsAny<NotificationType>(), It.IsAny<Guid?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
+    /// <summary>
+    /// Lost race with an accept of the last bottle (#151): the inner service is called directly, as if the decorator's
+    /// free-bottle check passed just before the accept reserved the bottle. The offer is refused with NoBottleLeft and
+    /// nothing is saved, so no offer stays pending on a bottle nobody can buy.
+    /// </summary>
+    [Fact]
+    public async Task CreateAsync_WhenLastBottleReservedAfterValidation_ReturnsNoBottleLeftAndSavesNothing()
+    {
+        var db = CreateSqliteDbContext();
+        var seller = SeedUser(db, "Seller");
+        var buyer = SeedUser(db, "Buyer");
+        var bottle = SeedBottle(db, seller.Id, quantity: 1, reservedQuantity: 1);
+        var notificationMock = new Mock<INotificationService>();
+        var inner = CreateInnerOfferService(db, buyer.Id, notificationMock.Object);
+        var request = new CreateOfferRequest { BottleId = bottle.Id, OfferedPrice = 75m, Currency = "USD" };
+
+        var result = await inner.CreateAsync(request, CancellationToken.None);
+
+        Assert.Equal(ErrorCode.Conflict, result.ErrorCode);
+        Assert.Equal(OfferService.NoBottleLeftMessage, result.Error);
+        Assert.Equal(OfferErrorReasons.NoBottleLeft, result.Reason);
+
+        db.ChangeTracker.Clear();
+        Assert.Equal(0, await db.Offers.CountAsync());
+        var stored = await db.Bottles.SingleAsync(b => b.Id == bottle.Id);
+        Assert.Equal(1, stored.ReservedQuantity);
+        notificationMock.Verify(n => n.CreateAsync(
+            It.IsAny<Guid>(), It.IsAny<NotificationType>(), It.IsAny<Guid?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    /// <summary>The bottle lock of #151 changes nothing on the bottle: a free bottle keeps its quantities and listing.</summary>
+    [Fact]
+    public async Task CreateAsync_WhenBottleFree_SavesOfferAndLeavesTheBottleUnchanged()
+    {
+        var db = CreateSqliteDbContext();
+        var seller = SeedUser(db, "Seller");
+        var buyer = SeedUser(db, "Buyer");
+        var bottle = SeedBottle(db, seller.Id, quantity: 2, reservedQuantity: 1);
+        var before = await db.Bottles.AsNoTracking().SingleAsync(b => b.Id == bottle.Id);
+        var inner = CreateInnerOfferService(db, buyer.Id);
+        var request = new CreateOfferRequest { BottleId = bottle.Id, OfferedPrice = 75m, Currency = "USD" };
+
+        var result = await inner.CreateAsync(request, CancellationToken.None);
+
+        Assert.True(result.Success);
+        db.ChangeTracker.Clear();
+        Assert.Equal(OfferStatus.Pending, (await db.Offers.SingleAsync()).Status);
+        var after = await db.Bottles.SingleAsync(b => b.Id == bottle.Id);
+        Assert.Equal(before.Quantity, after.Quantity);
+        Assert.Equal(before.ReservedQuantity, after.ReservedQuantity);
+        Assert.Equal(before.IsForSale, after.IsForSale);
+        Assert.Equal(before.UpdatedAt, after.UpdatedAt);
+    }
+
     [Fact]
     public async Task CreateAsync_WhenValid_SavesOfferAndNotifiesSeller()
     {
-        var db = CreateDbContext();
+        var db = CreateSqliteDbContext();
         var seller = SeedUser(db, "Seller");
         var buyer = SeedUser(db, "Buyer");
         var bottle = SeedBottle(db, seller.Id, name: "Macallan 18");
@@ -398,7 +453,7 @@ public sealed class OfferServiceTests
     [Fact]
     public async Task CreateAsync_WhenBuyerMissing_UsesEmptyBuyerDisplayName()
     {
-        var db = CreateDbContext();
+        var db = CreateSqliteDbContext(enforceForeignKeys: false);
         var seller = SeedUser(db, "Seller");
         var bottle = SeedBottle(db, seller.Id);
         var orphanBuyerId = Guid.NewGuid();

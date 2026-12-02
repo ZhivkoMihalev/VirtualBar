@@ -45,6 +45,21 @@ public sealed class OfferService(
             Status = OfferStatus.Pending,
         };
 
+        // The bottle lock and the new offer stand or fall together; leaving early rolls the transaction back.
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+        // Lock the bottle row while one of its bottles is still free (#151), with an update that changes nothing. An
+        // accept reserving the last bottle updates the same row, so the two take turns: either this offer is saved
+        // before the accept reserves, and the accept declines it with the others, or the accept came first and no
+        // bottle is free here. The decorator's check alone let an offer slip in between and stay pending.
+        var locked = await db.Bottles
+            .Where(b => b.Id == request.BottleId && !b.IsDeleted && b.Quantity - b.ReservedQuantity >= 1)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(b => b.ReservedQuantity, b => b.ReservedQuantity), cancellationToken);
+
+        if (locked == 0)
+            return Result<OfferDto>.Conflict(NoBottleLeftMessage, OfferErrorReasons.NoBottleLeft);
+
         db.Offers.Add(offer);
 
         try
@@ -57,6 +72,8 @@ public sealed class OfferService(
             // filtered unique index (one pending offer per buyer per bottle) rejected this insert.
             return Result<OfferDto>.Conflict("You already have a pending offer on this bottle.");
         }
+
+        await transaction.CommitAsync(cancellationToken);
 
         await notificationService.CreateAsync(offer.SellerId, NotificationType.OfferReceived, offer.Id, bottle.Name, cancellationToken);
 

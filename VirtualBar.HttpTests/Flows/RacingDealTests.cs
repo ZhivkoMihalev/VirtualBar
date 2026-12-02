@@ -94,7 +94,8 @@ public sealed class RacingDealTests(ApiHosts hosts)
 
     /// <summary>
     /// Collectors make offers on a bottle at the moment the seller accepts another one (#130): the accept succeeds, and
-    /// every offer is either made or refused because no bottle is left.
+    /// every offer is either made or refused because no bottle is left. An offer that was made is declined with the
+    /// others, never left pending on the sold-out bottle (#151).
     /// </summary>
     [SqlServerFact]
     public async Task AcceptOffer_WhenOthersMakeOffersAtTheSameTime_NobodyGetsAnError()
@@ -124,6 +125,11 @@ public sealed class RacingDealTests(ApiHosts hosts)
                 Assert.Equal(HttpStatusCode.Conflict, offer.StatusCode);
                 Assert.Equal("NoBottleLeft", (await offer.JsonAsync()).GetProperty("reason").GetString());
             }
+
+            var pending = (await OffersAsync(seller, "received"))
+                .Where(offer => offer.GetProperty("bottleId").GetGuid() == bottleId)
+                .Count(offer => offer.GetProperty("status").GetString() == "Pending");
+            Assert.True(pending == 0, $"Round {round}: {pending} offer(s) left pending on the sold-out bottle.");
         }
     }
 

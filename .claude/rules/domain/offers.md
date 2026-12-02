@@ -28,7 +28,8 @@ paths:
 
 ## Design
 - Offers can be made on **any** non-deleted bottle, regardless of `IsForSale`, as long as one of its bottles is free
-  (`Quantity - ReservedQuantity >= 1`); otherwise `409` with reason `NoBottleLeft`.
+  (`Quantity - ReservedQuantity >= 1`); otherwise `409` with reason `NoBottleLeft`. The decorator checks it as a fast
+  path, and `CreateAsync` checks it again while it locks the bottle row (#151, see the accept below).
 - One pending offer per buyer per bottle — DB-enforced via a **filtered unique index** on `(BottleId, BuyerId)` where
   `Status = Pending AND IsDeleted = 0`.
   - The decorator's pre-check is only a friendly fast path.
@@ -51,7 +52,11 @@ either side may cancel while the deal waits, and nothing completes a deal by its
      conditional update, and the buyers it declined get `OfferDeclined`. A failure in between leaves them pending.
    - Keep the transaction to its own offer and the bottle, and never query other offers in it: declining them there made
      accepts at the same moment deadlock on SQL Server, even of two sellers, and the losers answered `500`.
-   - Known gap: #151. An offer made within milliseconds of the accept can stay pending on the sold-out bottle.
+   - An offer made at the same moment cannot stay pending on the sold-out bottle (#151): `CreateAsync` saves it in a
+     transaction that first locks the bottle row with a conditional update that changes nothing
+     (`ReservedQuantity` to itself, `WHERE Quantity - ReservedQuantity >= 1`). The accept and the create take turns on
+     that row: the offer is saved before the reservation and declined with the others, or it finds no bottle free and
+     answers `409` (`NoBottleLeft`), saving nothing. The owner approved this update on `Bottles` on 2026-12-02.
    - The buyer gets `OfferAccepted`. No badges yet.
 2. **The buyer confirms** (`ConfirmReceiptAsync`, one transaction): `AwaitingReceipt` → `Accepted`, `CompletedAt`.
    - The seller's entry loses the bottle (`Quantity - 1`, `ReservedQuantity - 1`) and is soft-deleted with its last one,

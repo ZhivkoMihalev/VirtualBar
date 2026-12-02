@@ -34,10 +34,20 @@ public sealed partial class PickupMailbox
     /// The <c>email</c> and <c>token</c> of the confirmation link in <paramref name="message"/>, decoded the way the
     /// frontend's <c>/confirm-email</c> page reads them from its query string.
     /// </summary>
-    public static (string Email, string Token) ConfirmationLink(MimeMessage message)
+    public static (string Email, string Token) ConfirmationLink(MimeMessage message) =>
+        LinkQuery(message, ConfirmationHref(), "/confirm-email");
+
+    /// <summary>
+    /// The <c>email</c> and <c>token</c> of the reset link in <paramref name="message"/>, decoded the way the frontend's
+    /// <c>/reset-password</c> page reads them from its query string.
+    /// </summary>
+    public static (string Email, string Token) ResetLink(MimeMessage message) =>
+        LinkQuery(message, ResetHref(), "/reset-password");
+
+    private static (string Email, string Token) LinkQuery(MimeMessage message, Regex href, string page)
     {
-        var match = ConfirmationHref().Match(message.HtmlBody ?? "");
-        Assert.True(match.Success, "The email has no /confirm-email link.");
+        var match = href.Match(message.HtmlBody ?? "");
+        Assert.True(match.Success, $"The email has no {page} link.");
 
         var link = new Uri(WebUtility.HtmlDecode(match.Groups["link"].Value));
         var query = QueryHelpers.ParseQuery(link.Query);
@@ -52,4 +62,7 @@ public sealed partial class PickupMailbox
 
     [GeneratedRegex("href=\"(?<link>[^\"]*/confirm-email\\?[^\"]*)\"")]
     private static partial Regex ConfirmationHref();
+
+    [GeneratedRegex("href=\"(?<link>[^\"]*/reset-password\\?[^\"]*)\"")]
+    private static partial Regex ResetHref();
 }

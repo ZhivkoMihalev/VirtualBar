@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -8,7 +9,7 @@ using VirtualBar.Infrastructure.Persistence.Conversions;
 namespace VirtualBar.Infrastructure.Persistence;
 
 public class AppDbContext(DbContextOptions<AppDbContext> options)
-    : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>(options)
+    : IdentityDbContext<AppUser, IdentityRole<Guid>, Guid>(options), IDataProtectionKeyContext
 {
     public DbSet<Bottle> Bottles => Set<Bottle>();
     public DbSet<BottleImage> BottleImages => Set<BottleImage>();
@@ -35,6 +36,12 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<ProductRequest> ProductRequests => Set<ProductRequest>();
     public DbSet<ProductBarcode> ProductBarcodes => Set<ProductBarcode>();
     public DbSet<ProductRetiredKey> ProductRetiredKeys => Set<ProductRetiredKey>();
+
+    /// <summary>
+    /// The Data Protection keys that sign the confirmation and reset links (#187), kept here so that a link made before
+    /// a restart or a deploy, or by another instance, still works.
+    /// </summary>
+    public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {

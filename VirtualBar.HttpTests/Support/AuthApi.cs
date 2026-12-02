@@ -26,6 +26,9 @@ internal static class AuthApi
     public static Task<HttpResponseMessage> ResendConfirmationAsync(this HttpClient client, string email) =>
         client.PostAsJsonAsync("/api/auth/resend-confirmation", new { email });
 
+    public static Task<HttpResponseMessage> ForgotPasswordAsync(this HttpClient client, string email) =>
+        client.PostAsJsonAsync("/api/auth/forgot-password", new { email });
+
     public static Task<HttpResponseMessage> ResetPasswordAsync(this HttpClient client, string email, string token, string newPassword) =>
         client.PostAsJsonAsync("/api/auth/reset-password", new { email, token, newPassword });
 

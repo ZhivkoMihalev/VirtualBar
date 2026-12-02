@@ -24,8 +24,9 @@ codes, JWT validation and the startup guards. They are not a place for branch co
   `WithWebApp` (as the Docker image: a stand-in React build, `WebAppBuild`, in its web root, #185), `BehindProxy` and
   `BehindProxyWithoutForwardedHeaders` (every request from the proxy's address, `ProxyConnection`, a startup filter
   passed through `ApiFactory`'s `configureServices`; an auth rate limit of `AuthPermitLimitBehindProxy` = 3; with and
-  without `ForwardedHeaders:Enabled`, #186). A new configuration
-  is a new lazy host in `ApiHosts`, not a new database.
+  without `ForwardedHeaders:Enabled`, #186), `Container` and `OtherContainer` (confirmation on, each with a user
+  profile of its own that starts empty, `FreshUserProfile`, as two containers on one database have, #187). A new
+  configuration is a new lazy host in `ApiHosts`, not a new database.
 - **Settings go in through `UseSetting`** (`Support/ApiFactory.cs`), never `ConfigureAppConfiguration`: Program.cs reads
   `Jwt:Key`, `Email:PickupDirectory` and `Identity:RequireConfirmedEmail` before `Build()`, and only `UseSetting` reaches
   it that early. The defaults match the E2E workflow: emails to a temporary pickup folder (`Mailbox` reads them back
@@ -83,7 +84,8 @@ codes, JWT validation and the startup guards. They are not a place for branch co
   collectors + admins, setup calls, catalog products with an image and distilleries of their own (`CatalogData`,
   written to the database since no endpoint creates a product outside the admin request flow, nor any distillery)
 - `Access/`: access matrix (anonymous list, 401 without a token), other collectors' resources, admin-only actions
-- `Auth/`: email confirmation, email failure, error reasons, JWT + logout, password reset (#81)
+- `Auth/`: email confirmation, email failure, error reasons, JWT + logout, password reset (#81); a confirmation and a
+  reset link made by one container work on another (`EmailLinkAcrossRestartTests`, #187)
 - `Bottles/`: bottle routes: an image is deleted only through its own bottle's route (#72); linking takes a catalog
   product and gives the bottle its image, while an address sent as `{ url }` answers 400 and stores nothing (#131); a
   visitor gets a public bar's bottles without `askingPrice`/`currency`, a collector with them (#103)

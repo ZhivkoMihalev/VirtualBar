@@ -33,8 +33,6 @@ Server and the app on http://localhost:8080.
 
 **Before a deploy behind a proxy** (Azure App Service, Container Apps):
 - Set `ForwardedHeaders__Enabled=true` (section 14), or the auth rate limit is shared by every user.
-- #187: the Data Protection keys must survive a restart. Until then every confirmation and reset link stops working
-  after one.
 
 ---
 
@@ -189,6 +187,11 @@ console, which `docker logs` and the host's log service collect.
 ---
 
 ## 11. Password Reset Token Lifetime
+
+The confirmation and reset links are signed with the Data Protection keys, which the app keeps in the database
+(`DataProtectionKeys` table, #187): a link sent before a restart, a deploy or by another instance still works. Nothing
+to set. The keys are stored unencrypted, hence the "No XML encryptor configured" warning at startup; anyone who can
+read the database can make a valid reset link, so protect the database accordingly.
 
 ASP.NET Core Identity generates reset tokens valid for **1 day** by default. To change:
 

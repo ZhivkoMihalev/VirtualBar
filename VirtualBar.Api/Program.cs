@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
@@ -45,6 +46,14 @@ builder.Services.AddIdentity<AppUser, IdentityRole<Guid>>(options =>
 })
 .AddEntityFrameworkStores<AppDbContext>()
 .AddDefaultTokenProviders();
+
+// Identity signs the confirmation and reset tokens in the emails with the Data Protection keys. By default they live in
+// the user profile, which a container loses on every restart and deploy, and which two instances do not share: every
+// link sent before is then refused. The database keeps them for every restart and every instance (#187). The fixed
+// name keeps them valid whatever path the app runs from.
+builder.Services.AddDataProtection()
+    .SetApplicationName("VirtualBar")
+    .PersistKeysToDbContext<AppDbContext>();
 
 var jwtKey = builder.Configuration["Jwt:Key"]
     ?? throw new InvalidOperationException("Jwt:Key is not configured.");

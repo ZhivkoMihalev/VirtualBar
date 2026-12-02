@@ -64,6 +64,22 @@ describe('ProductBarcodesAdminPage (#49)', () => {
     expect(getProductBarcodes).toHaveBeenCalledWith('', 1)
   })
 
+  /** A product whose name starts with its brand is named once, as on the catalog (#189). */
+  it('names the brand once when the product name starts with it (#189)', async () => {
+    vi.mocked(getProductBarcodes).mockResolvedValue({
+      items: [
+        pair({ barcode: '5011007003227', productName: 'Jameson 18 Year Old', productBrand: 'Jameson' }),
+        pair({ barcode: '8002230000302', productName: 'Aperol', productBrand: 'Aperol' }),
+      ],
+      hasMore: false,
+    })
+
+    openAsAdmin()
+
+    expect(await screen.findByRole('link', { name: 'Jameson 18 Year Old' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Aperol' })).toBeInTheDocument()
+  })
+
   it('searches by the term the admin submits', async () => {
     vi.mocked(getProductBarcodes).mockResolvedValue({ items: [], hasMore: false })
     openAsAdmin()

@@ -59,7 +59,7 @@ public sealed class AuthServiceTests
             new[] { mockPwdValidator.Object },
             new UpperInvariantLookupNormalizer(),
             new IdentityErrorDescriber(),
-            null,
+            null!,
             mockLogger.Object);
 
         // Add token provider with mock data protection

@@ -44,7 +44,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 9.0.x
+          dotnet-version: 10.0.x
 
       - uses: actions/cache@v6
         with:
@@ -105,7 +105,8 @@ jobs:
           --results-directory ./test-results
 
       # Informational for now: the coverage steps never fail the build.
-      # Migrations are generated code with no tests of their own, so they are left out of the numbers.
+      # Generated code has no tests of its own, so it is left out of the numbers: the migrations, and the code the .NET 10
+      # SDK generates into the API at build time (the OpenAPI source generator and its compiler attributes, #174).
       - name: Coverage report
         id: coverage
         if: always() && hashFiles('test-results/**/coverage.cobertura.xml') != ''
@@ -117,7 +118,7 @@ jobs:
             -reports:"test-results/**/coverage.cobertura.xml" \
             -targetdir:coverage-report \
             -reporttypes:"Html;MarkdownSummaryGithub" \
-            -classfilters:"-VirtualBar.Infrastructure.Migrations.*"
+            -classfilters:"-VirtualBar.Infrastructure.Migrations.*;-Microsoft.AspNetCore.OpenApi.Generated*;-System.Runtime.CompilerServices*"
           cat coverage-report/SummaryGithub.md >> "$GITHUB_STEP_SUMMARY"
 
       # One comment per PR, edited in place on every push. Dependabot PRs and forks get a read-only
@@ -166,7 +167,7 @@ jobs:
         env:
           ConnectionStrings__Default: Server=unused;Database=unused
         run: |
-          dotnet tool install --global dotnet-ef --version "9.*"
+          dotnet tool install --global dotnet-ef --version "10.*"
           export PATH="$PATH:$HOME/.dotnet/tools"
           Jwt__Key="$(openssl rand -base64 48)"
           export Jwt__Key

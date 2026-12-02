@@ -12,8 +12,10 @@ paths:
 2. **HTTP tests** (`VirtualBar.HttpTests`) with coverage, against a SQL Server 2022 service container
    (`VIRTUALBAR_TEST_SQL`). They run even when the unit tests failed, so one push shows every failure; raw results of
    both are in the `backend-test-results` artifact.
-3. **Coverage report**, merging both test projects (ReportGenerator, `VirtualBar.Infrastructure.Migrations.*`
-   excluded). Informational: it never fails the build. It is:
+3. **Coverage report**, merging both test projects (ReportGenerator). Generated code is excluded: the migrations
+   (`VirtualBar.Infrastructure.Migrations.*`) and what the .NET 10 SDK generates into the API at build time
+   (`Microsoft.AspNetCore.OpenApi.Generated`, `System.Runtime.CompilerServices`, #174). Informational: it never fails
+   the build. It is:
    - written to the job summary;
    - posted as one PR comment that is edited in place on every push (skipped on Dependabot and fork PRs, whose token
      is read-only);

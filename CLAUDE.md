@@ -54,7 +54,7 @@ VirtualBar/
 │   └── skills/                # project skills
 └── package.json               # npm workspaces root: VirtualBar.Web + VirtualBar.Web.Tests, one lockfile
 
-**Target framework:** .NET 9 (`net9.0`)
+**Target framework:** .NET 10 LTS (`net10.0`, #174)
 ```
 
 The frontend is two **npm workspaces** with one root lockfile; how the test workspace uses the app's packages:

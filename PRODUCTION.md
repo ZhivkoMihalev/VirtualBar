@@ -33,6 +33,8 @@ Server and the app on http://localhost:8080.
 
 **Before a deploy behind a proxy** (Azure App Service, Container Apps):
 - Set `ForwardedHeaders__Enabled=true` (section 14), or the auth rate limit is shared by every user.
+- The API runs on **.NET 10** (#174). The image brings its own runtime; a host that runs the published app without the
+  image (an App Service code deploy) must be set to the .NET 10 stack.
 
 ---
 

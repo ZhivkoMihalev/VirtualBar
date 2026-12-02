@@ -1,6 +1,8 @@
+using Microsoft.AspNetCore.DataProtection.KeyManagement;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using VirtualBar.Infrastructure.Persistence;
 
 namespace VirtualBar.HttpTests.Support;
@@ -29,6 +31,12 @@ public sealed class ApiHosts : IAsyncLifetime
     private readonly Lazy<ApiFactory> _behindProxy;
 
     private readonly Lazy<ApiFactory> _behindProxyWithoutForwardedHeaders;
+
+    private readonly List<FreshUserProfile> _profiles = [];
+
+    private readonly Lazy<ApiFactory> _container;
+
+    private readonly Lazy<ApiFactory> _otherContainer;
 
     public ApiHosts()
     {
@@ -63,6 +71,8 @@ public sealed class ApiHosts : IAsyncLifetime
 
         _behindProxy = new(() => StartBehindProxy(forwardedHeaders: true));
         _behindProxyWithoutForwardedHeaders = new(() => StartBehindProxy(forwardedHeaders: false));
+        _container = new(StartInContainer);
+        _otherContainer = new(StartInContainer);
     }
 
     /// <summary>As in production: a new account has to confirm its email before it can log in.</summary>
@@ -90,6 +100,17 @@ public sealed class ApiHosts : IAsyncLifetime
     /// <summary>The same proxy without <c>ForwardedHeaders:Enabled</c>, the default.</summary>
     public ApiFactory BehindProxyWithoutForwardedHeaders => _behindProxyWithoutForwardedHeaders.Value;
 
+    /// <summary>
+    /// As the app runs in a container: confirmation on, and a user profile of its own that starts empty
+    /// (<see cref="FreshUserProfile"/>, #187).
+    /// </summary>
+    public ApiFactory Container => _container.Value;
+
+    /// <summary>
+    /// Another container on the same database, like the app after a restart or a deploy, or a second instance (#187).
+    /// </summary>
+    public ApiFactory OtherContainer => _otherContainer.Value;
+
     public Task InitializeAsync() => Task.CompletedTask;
 
     public async Task DisposeAsync()
@@ -97,8 +118,24 @@ public sealed class ApiHosts : IAsyncLifetime
         foreach (var factory in _started)
             await factory.DisposeAsync();
 
+        foreach (var profile in _profiles)
+            profile.Delete();
+
         if (_started.Count > 0)
             await DropDatabaseAsync();
+    }
+
+    private ApiFactory StartInContainer()
+    {
+        var profile = new FreshUserProfile();
+        _profiles.Add(profile);
+
+        return Start(
+            new Dictionary<string, string>
+            {
+                ["Identity:RequireConfirmedEmail"] = "true",
+            },
+            services => services.AddSingleton<IPostConfigureOptions<KeyManagementOptions>>(profile));
     }
 
     private ApiFactory StartBehindProxy(bool forwardedHeaders) => Start(

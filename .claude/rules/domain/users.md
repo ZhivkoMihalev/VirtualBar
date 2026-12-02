@@ -52,3 +52,16 @@ Every action is rate-limited by the `auth` policy (`[EnableRateLimiting("auth")]
     they are reachable only with a real link.
 - Frontend: `/forgot-password` (`ForgotPasswordPage`) and `/reset-password` (`ResetPasswordPage`, which reads `email`
   and `token` from the query string), both public.
+
+## The keys that sign the email links
+- Identity signs the confirmation and reset tokens with the ASP.NET Core Data Protection keys.
+- `Program.cs` keeps the keys in the database, the `DataProtectionKeys` table of `AppDbContext`
+  (`PersistKeysToDbContext`, #187):
+  - a link made before a restart or a deploy, or by another instance, still works;
+  - by default they would live in the user profile, which a container loses on every restart.
+- `SetApplicationName("VirtualBar")` keeps the keys valid whatever path the app runs from.
+- The keys are stored unencrypted, so the app logs "No XML encryptor configured" at startup. Whoever can read the
+  table can make a valid reset link: they are as sensitive as the database itself. Encrypting them (e.g. with Azure Key
+  Vault) was deliberately left out.
+- The login token is not affected: the JWT is signed with `Jwt:Key`.
+- `VirtualBar.HttpTests/Auth/EmailLinkAcrossRestartTests.cs` pins it (`.claude/rules/testing/http.md`).

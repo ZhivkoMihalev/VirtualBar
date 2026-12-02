@@ -54,6 +54,7 @@ paths:
 | `ProductRequests` | User-filed requests to add a missing catalog product — admin approves/rejects; one pending per canonical key |
 | `ProductBarcodes` | Barcodes collectors gave a catalog product by saving a linked bottle with one (#49) — the barcode lookup's second source; a removed row is an admin's rejection |
 | `ProductRetiredKeys` | Canonical keys an admin edit took off a product (#126); the seeder treats them as present |
+| `DataProtectionKeys` | The Data Protection keys that sign the confirmation and reset links (`IDataProtectionKeyContext`, #187), so the links survive a restart — see `.claude/rules/domain/users.md` |
 
 ## BaseEntity and soft delete
 - All entities extend `BaseEntity` which adds `Id (Guid)`, `CreatedAt`, `UpdatedAt`, `IsDeleted`, `DeletedAt`.

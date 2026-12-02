@@ -72,8 +72,6 @@ The **Docker image** job of `ci.yml` builds the image on every PR and checks it 
 `docker compose up`.
 
 ## Known gaps
-- Known gap: #187. The Data Protection keys live inside the container, so confirmation and reset links stop working
-  after a restart. The app logs a warning about it at startup.
 - Nothing pushes the image to a registry or deploys it yet.
 
 ## Related rules

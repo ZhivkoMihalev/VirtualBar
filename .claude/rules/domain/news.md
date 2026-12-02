@@ -73,6 +73,11 @@ Composite PK: `(PostId, LanguageCode)`. Cascade delete from `NewsPost`.
 - **The admin's form** (`PostFormSheetBody` in `HomePage`) has a "Дестилерии" field (`home.postDistilleriesLabel`):
   `DistillerySelect` adds one distillery at a time as a removable chip, up to 10, and the form sends them as
   `distilleryIds` on create and update.
+  - It asks for what `NewsValidationDecorator` requires (#157): the Bulgarian title and content, and in English both
+    or neither. A missing field is named under itself (`home.postValidationRequired`,
+    `home.postValidationContentRequired`, `home.postValidationEnTitleRequired`,
+    `home.postValidationEnContentRequired`), the tab with an error gets a red dot and opens, Bulgarian first, and
+    nothing is sent. Before, the API's `400` showed only a generic error.
 - **Followed activity**, only for a logged-in collector who follows someone:
   - `NewBottle`: a followed collector's non-deleted bottle, at its `CreatedAt`;
   - `ForSale`: their listed bottle, at its `ForSaleAt`;

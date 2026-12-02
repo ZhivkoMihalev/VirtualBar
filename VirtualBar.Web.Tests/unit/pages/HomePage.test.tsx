@@ -232,6 +232,7 @@ describe('HomePage — news about distilleries (#142)', () => {
 
     await userEvent.click(await screen.findByRole('button', { name: bg.home.newPost }))
     await fill(screen.getAllByPlaceholderText(bg.home.postTitlePlaceholder)[0], 'Islay festival')
+    await fill(screen.getAllByPlaceholderText(bg.home.postContentPlaceholder)[0], 'Three days on Islay.')
 
     const pick = async (name: string) => {
       // A combobox takes no accessible name from its text, so the picker is found by its placeholder.
@@ -249,6 +250,88 @@ describe('HomePage — news about distilleries (#142)', () => {
 
     await waitFor(() => expect(createNewsPost).toHaveBeenCalledTimes(1))
     expect(vi.mocked(createNewsPost).mock.calls[0][0]).toMatchObject({ distilleryIds: [ARDBEG.id] })
+  })
+})
+
+describe('HomePage — the news form asks for what the API requires (#157)', () => {
+  // The sheet is a Radix component; jsdom has no layout or pointer capture.
+  beforeEach(() => {
+    globalThis.ResizeObserver ??= class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+    Element.prototype.scrollIntoView ??= () => {}
+    Element.prototype.hasPointerCapture ??= () => false
+  })
+
+  async function openNewPostForm() {
+    signIn({ ...signedInUser, isAdmin: true })
+    vi.mocked(getNotifications).mockResolvedValue({ notifications: [], unreadCount: 0 })
+    vi.mocked(getFeed).mockResolvedValue([])
+    vi.mocked(getDistilleries).mockResolvedValue([])
+    vi.mocked(createNewsPost).mockImplementation(async payload => ({
+      id: 'new', title: '', content: '', authorId: '', authorDisplayName: '', createdAt: '', updatedAt: '',
+      translations: payload.translations,
+    }))
+    renderWithProviders(<HomePage />)
+    await userEvent.click(await screen.findByRole('button', { name: bg.home.newPost }))
+  }
+
+  const titleField = () => screen.getByPlaceholderText(bg.home.postTitlePlaceholder)
+  const contentField = () => screen.getByPlaceholderText(bg.home.postContentPlaceholder)
+  const publish = () => userEvent.click(screen.getByRole('button', { name: bg.home.submitPost }))
+  const openTab = (name: string) => userEvent.click(screen.getByRole('tab', { name: new RegExp(name) }))
+
+  it('stops a post with a Bulgarian title and no content, says so under the content, and sends nothing', async () => {
+    await openNewPostForm()
+    await fill(titleField(), 'Islay festival')
+
+    await publish()
+
+    expect(await screen.findByText(bg.home.postValidationContentRequired)).toBeInTheDocument()
+    expect(createNewsPost).not.toHaveBeenCalled()
+  })
+
+  it('stops an English title without English content, opens the English tab and says so under the content', async () => {
+    await openNewPostForm()
+    await fill(titleField(), 'Фестивал на Айла')
+    await fill(contentField(), 'Три дни на Айла.')
+    await openTab(bg.lang.en)
+    await fill(titleField(), 'Islay festival')
+    await openTab(bg.lang.bg)
+
+    await publish()
+
+    expect(await screen.findByText(bg.home.postValidationEnContentRequired)).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: new RegExp(bg.lang.en) })).toHaveAttribute('aria-selected', 'true')
+    expect(createNewsPost).not.toHaveBeenCalled()
+  })
+
+  it('stops English content without an English title, and says so under the title', async () => {
+    await openNewPostForm()
+    await fill(titleField(), 'Фестивал на Айла')
+    await fill(contentField(), 'Три дни на Айла.')
+    await openTab(bg.lang.en)
+    await fill(contentField(), 'Three days on Islay.')
+
+    await publish()
+
+    expect(await screen.findByText(bg.home.postValidationEnTitleRequired)).toBeInTheDocument()
+    expect(createNewsPost).not.toHaveBeenCalled()
+  })
+
+  it('sends a post with both fields in Bulgarian, and in English both or neither', async () => {
+    await openNewPostForm()
+    await fill(titleField(), 'Фестивал на Айла')
+    await fill(contentField(), 'Три дни на Айла.')
+
+    await publish()
+
+    await waitFor(() => expect(createNewsPost).toHaveBeenCalledTimes(1))
+    expect(vi.mocked(createNewsPost).mock.calls[0][0].translations).toEqual([
+      { languageCode: 'bg', title: 'Фестивал на Айла', content: 'Три дни на Айла.' },
+    ])
   })
 })
 

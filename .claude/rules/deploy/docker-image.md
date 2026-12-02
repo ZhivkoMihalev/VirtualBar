@@ -25,7 +25,8 @@ Three stages:
 3. `mcr.microsoft.com/dotnet/aspnet:9.0` runs `VirtualBar.Api.dll`:
    - with the React build (`VirtualBar.Web/dist`) as its `wwwroot`;
    - as the image's non-root user (`APP_UID`), who owns `wwwroot/uploads` and `logs`, where the app writes;
-   - on port 8080, plain HTTP (TLS ends at the host's proxy);
+   - on port 8080, plain HTTP (TLS ends at the host's proxy, so a deploy behind one sets `ForwardedHeaders:Enabled`,
+     see `.claude/rules/backend/middleware.md`);
    - with `ASPNETCORE_ENVIRONMENT=Production`.
 - #174 (.NET 10) moves both .NET tags to `10.0`.
 - `.dockerignore` keeps these out of the build:
@@ -71,7 +72,6 @@ The **Docker image** job of `ci.yml` builds the image on every PR and checks it 
 `docker compose up`.
 
 ## Known gaps
-- Known gap: #186. Behind a proxy the app sees the proxy's address, so the auth rate limit is shared by every user.
 - Known gap: #187. The Data Protection keys live inside the container, so confirmation and reset links stop working
   after a restart. The app logs a warning about it at startup.
 - Nothing pushes the image to a registry or deploys it yet.

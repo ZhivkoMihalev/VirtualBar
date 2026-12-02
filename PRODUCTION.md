@@ -24,6 +24,7 @@ place of `:`.
 | `Email__SmtpHost`, `Email__SmtpPort`, `Email__Username`, `Email__Password`, `Email__FromAddress`, `Email__FrontendBaseUrl` | 2 |
 | `AdminEmail` | 4 |
 | `Anthropic__ApiKey` | 13 |
+| `ForwardedHeaders__Enabled` | 14 |
 
 Mount a persistent volume at `/app/wwwroot/uploads` (section 8).
 
@@ -31,8 +32,7 @@ Mount a persistent volume at `/app/wwwroot/uploads` (section 8).
 Server and the app on http://localhost:8080.
 
 **Before a deploy behind a proxy** (Azure App Service, Container Apps):
-- #186: the app must read the client's address from the proxy's forwarded headers. Until then the auth rate limit is
-  shared by every user.
+- Set `ForwardedHeaders__Enabled=true` (section 14), or the auth rate limit is shared by every user.
 - #187: the Data Protection keys must survive a restart. Until then every confirmation and reset link stops working
   after one.
 
@@ -124,7 +124,8 @@ Or move it to `appsettings.json`:
 
 ## 6. HTTPS
 
-Add to `Program.cs` after `app.Build()`:
+Behind a proxy that ends TLS, turn on `ForwardedHeaders:Enabled` first (section 14). Then add to `Program.cs` after
+`app.Build()`:
 
 ```csharp
 if (!app.Environment.IsDevelopment())
@@ -222,3 +223,26 @@ The Collection Value feature calls the **Anthropic Messages API** (`web_search` 
 - **Cost guardrails** (all in `appsettings.json`): `Anthropic:DailyCallBudget` caps billed calls per UTC day; `Pricing:SnapshotTtlDays` (5-day cache) + `Pricing:PreWarmTopNBottles` bound total spend. Tune to your budget.
 - **Kill switches:** `Anthropic:UseProviderStats` toggles the Claude provider entirely; `Pricing:RefreshEnabled` toggles the pre-warm background job.
 - **Legal:** estimates are indicative and always display their citations (Anthropic requirement). Get legal sign-off before a public/commercial launch.
+
+---
+
+## 14. Behind a reverse proxy — `ForwardedHeaders:Enabled`
+
+Azure App Service and Container Apps put a proxy in front of the app: it ends TLS, and every request reaches the app
+from the proxy's address, over http. Without this setting the auth rate limit (10 requests a minute per address) is then
+one limit for all users together, and the request log records the proxy's address (#186).
+
+```
+ForwardedHeaders__Enabled=true
+```
+
+The app then reads, first in its pipeline:
+- the client's address from `X-Forwarded-For`, only the last one, which the proxy appended. An address a client writes
+  into the header itself comes before it and is ignored, so no client can choose its own rate limit;
+- the scheme from `X-Forwarded-Proto`, so a request the proxy received over HTTPS is `https` to the app. Needed before
+  `UseHttpsRedirection` (section 6), which would otherwise redirect in a loop.
+
+It trusts any proxy, so turn it on **only where every request comes through the proxy**. Where clients can reach the
+app directly, each one could pick its own address. It is off by default: `dotnet run`, the tests and
+`docker compose up` have no proxy.
+

@@ -2,6 +2,7 @@ using System.Security.Claims;
 using System.Text;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
@@ -118,7 +119,7 @@ builder.Services.AddAuthentication(options =>
 
 builder.Services.AddAuthorization();
 
-// 10 auth requests a minute per IP. The E2E workflow raises it, because the whole Playwright suite
+// 10 auth requests a minute per IP (the client's, behind a proxy with ForwardedHeaders:Enabled, #186). The E2E workflow raises it, because the whole Playwright suite
 // registers and logs in from one machine; nothing else sets it.
 var authPermitLimit = builder.Configuration.GetValue<int?>("RateLimiting:AuthPermitLimit") ?? 10;
 
@@ -191,6 +192,23 @@ if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
     app.MapScalarApiReference();
+}
+
+// Behind a reverse proxy (Azure App Service, Container Apps) every request comes from the proxy's address, over http.
+// ForwardedHeaders:Enabled reads the client's address and scheme from the X-Forwarded-For and X-Forwarded-Proto headers
+// the proxy adds, first in the pipeline, so the auth rate limit and the request log see each client (#186). Only the
+// last address is taken, the one the proxy appended: an X-Forwarded-For a client sends itself cannot pick its partition.
+// Any proxy is trusted, so it stays off where the app is reachable without one: dotnet run, the tests, a bare container.
+if (app.Configuration.GetValue<bool>("ForwardedHeaders:Enabled"))
+{
+    var forwardedHeaders = new ForwardedHeadersOptions
+    {
+        ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
+        ForwardLimit = 1,
+    };
+    forwardedHeaders.KnownNetworks.Clear();
+    forwardedHeaders.KnownProxies.Clear();
+    app.UseForwardedHeaders(forwardedHeaders);
 }
 
 app.UseCors();

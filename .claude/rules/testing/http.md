@@ -21,7 +21,10 @@ codes, JWT validation and the startup guards. They are not a place for branch co
   `ApiHosts`, and hosts built in parallel can catch each other's startup.
 - **Hosts per configuration**, each started once on first use: `ConfirmationOn` (production behaviour),
   `ConfirmationOff` (Development / E2E behaviour), `EmailUnreachable` (confirmation on, SMTP refuses every connection),
-  `WithWebApp` (as the Docker image: a stand-in React build, `WebAppBuild`, in its web root, #185). A new configuration
+  `WithWebApp` (as the Docker image: a stand-in React build, `WebAppBuild`, in its web root, #185), `BehindProxy` and
+  `BehindProxyWithoutForwardedHeaders` (every request from the proxy's address, `ProxyConnection`, a startup filter
+  passed through `ApiFactory`'s `configureServices`; an auth rate limit of `AuthPermitLimitBehindProxy` = 3; with and
+  without `ForwardedHeaders:Enabled`, #186). A new configuration
   is a new lazy host in `ApiHosts`, not a new database.
 - **Settings go in through `UseSetting`** (`Support/ApiFactory.cs`), never `ConfigureAppConfiguration`: Program.cs reads
   `Jwt:Key`, `Email:PickupDirectory` and `Identity:RequireConfirmedEmail` before `Build()`, and only `UseSetting` reaches
@@ -107,6 +110,9 @@ codes, JWT validation and the startup guards. They are not a place for branch co
   root exists before its host (`WebRootTests`, #68)
 - `Flows/`: cross-user flows end to end (offer → accept → confirm receipt or cancel → notifications + badges; deal
   ratings; deals racing each other)
+- `Proxy/`: behind a reverse proxy (#186): two clients through one proxy get an auth rate limit each, an
+  `X-Forwarded-For` a client writes itself does not change its partition, and with the setting off the header is
+  ignored
 - `Startup/`: configuration Program.cs refuses to start with
 - `WebApp/`: the React app served by the API (#185, `.claude/rules/deploy/docker-image.md`). Every page route, `/` and a
   deep link alike, gets `index.html` uncached, and a built file under `/assets` is cached for a year. An unknown `/api`

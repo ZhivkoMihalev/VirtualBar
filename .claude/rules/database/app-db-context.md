@@ -26,18 +26,14 @@ paths:
     InMemory returns the same CLR instance and so preserves `Kind` on its own, hiding the bug).
 
 ## Logging a failed connection
-- `Program.cs` configures the context with `UseConnectionErrorLogging`
-  (`VirtualBar.Infrastructure/Persistence/Logging/`, #194).
-- It turns off EF Core's own `RelationalEventId.ConnectionError` (`Ignore`) and adds `ConnectionErrorLoggingInterceptor`,
-  which logs the failed open in its place, with the exception:
-  - at `Debug` when the open's `cancellationToken` was cancelled: the client gave up on the request;
-  - otherwise at the level EF Core gives the event: an error, or `Debug` for an error EF Core expects, such as startup
-    checking whether a new database exists. A real failure, at startup or in a background job too, stays an error.
-- `Ignore`, not a lower level: a configured level replaces EF Core's own in the interceptor's event data too, so an
-  expected error would become indistinguishable from a real one. The first version did that, and the Docker image's
-  smoke test failed on the error it logged when starting on a new database.
-- Reason: EF Core logs a cancelled command or query at `Debug` itself, but a cancelled connection open as an error, so
-  every request a client aborted while its connection opened left an error in the log.
+- EF Core 10 logs a connection open that the request's cancellation interrupted at `Debug` ("A connection open was
+  canceled"), an error it expects (startup checking whether a new database exists) at `Debug` too, and only a real
+  failure as an error (#194). `Program.cs` therefore configures nothing for it.
+- EF Core 9 logged a cancelled open as an error, so every request a client aborted while its connection opened left
+  one in the log. #194 lowered it with an interceptor; the upgrade to EF Core 10 (#174) made it unnecessary, and it
+  went.
+- EF Core's error line carries no exception; the exception is logged where it surfaces (`GlobalExceptionMiddleware` in
+  a request, see `.claude/rules/backend/middleware.md`).
 - Pinned by `VirtualBar.Tests/Persistence/ConnectionErrorLoggingTests.cs` (SQLite on a file that cannot be opened: a
   cancelled open, a failed one) and `VirtualBar.HttpTests/Startup/NewDatabaseLoggingTests.cs` (SQL Server: a database
   that does not exist yet logs no error, a query on it one).

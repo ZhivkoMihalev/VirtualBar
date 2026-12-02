@@ -16,7 +16,6 @@ using VirtualBar.Application.Options;
 using VirtualBar.Domain.Entities;
 using VirtualBar.Infrastructure;
 using VirtualBar.Infrastructure.Persistence;
-using VirtualBar.Infrastructure.Persistence.Logging;
 using VirtualBar.Infrastructure.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -25,9 +24,10 @@ builder.Host.UseSerilog((context, config) =>
     config.ReadFrom.Configuration(context.Configuration)
           .Enrich.FromLogContext());
 
-builder.Services.AddDbContext<AppDbContext>((services, options) => options
-    .UseSqlServer(builder.Configuration.GetConnectionString("Default"))
-    .UseConnectionErrorLogging(services.GetRequiredService<ILoggerFactory>()));
+// EF Core 10 logs a connection open that a client's cancellation interrupted at Debug, and an error it expects (startup
+// checking whether a new database exists) at Debug too; only a real failure is an error (#194).
+builder.Services.AddDbContext<AppDbContext>(options =>
+    options.UseSqlServer(builder.Configuration.GetConnectionString("Default")));
 
 builder.Services.AddIdentity<AppUser, IdentityRole<Guid>>(options =>
 {
@@ -217,7 +217,7 @@ if (app.Configuration.GetValue<bool>("ForwardedHeaders:Enabled"))
         ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto,
         ForwardLimit = 1,
     };
-    forwardedHeaders.KnownNetworks.Clear();
+    forwardedHeaders.KnownIPNetworks.Clear();
     forwardedHeaders.KnownProxies.Clear();
     app.UseForwardedHeaders(forwardedHeaders);
 }

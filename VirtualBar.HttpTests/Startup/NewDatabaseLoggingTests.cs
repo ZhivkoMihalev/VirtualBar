@@ -2,15 +2,14 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using VirtualBar.HttpTests.Support;
 using VirtualBar.Infrastructure.Persistence;
-using VirtualBar.Infrastructure.Persistence.Logging;
 
 namespace VirtualBar.HttpTests.Startup;
 
 /// <summary>
-/// How the app's <see cref="AppDbContext"/>, configured with <see cref="ConnectionErrorLogging.UseConnectionErrorLogging"/>
-/// as Program.cs does, logs a database that does not exist, on SQL Server (#194). On a new database, startup first
-/// checks whether it exists, opening a connection EF Core expects to fail: that is no error, and the Docker image's
-/// smoke test fails on any error logged at startup. A query against a missing database is still an error.
+/// How the app's <see cref="AppDbContext"/>, configured as Program.cs does, logs a database that does not exist, on SQL
+/// Server (#194). On a new database, startup first checks whether it exists, opening a connection EF Core expects to
+/// fail: that is no error, and the Docker image's smoke test fails on any error logged at startup. A query against a
+/// missing database is still an error.
 /// </summary>
 [Collection(ApiCollection.Name)]
 public sealed class NewDatabaseLoggingTests
@@ -52,7 +51,6 @@ public sealed class NewDatabaseLoggingTests
         var options = new DbContextOptionsBuilder<AppDbContext>()
             .UseSqlServer(TestSqlServer.ForDatabase($"VirtualBar_HttpTests_Missing_{Guid.NewGuid():N}"))
             .UseLoggerFactory(loggerFactory)
-            .UseConnectionErrorLogging(loggerFactory)
             .Options;
         return new AppDbContext(options);
     }
@@ -84,6 +82,6 @@ public sealed class NewDatabaseLoggingTests
         var error = Assert.Single(
             logs.Entries,
             e => e.Level >= LogLevel.Error && e.Message.StartsWith("An error occurred using the connection"));
-        Assert.Equal(typeof(ConnectionErrorLoggingInterceptor).FullName, error.Category);
+        Assert.Equal("Microsoft.EntityFrameworkCore.Database.Connection", error.Category);
     }
 }

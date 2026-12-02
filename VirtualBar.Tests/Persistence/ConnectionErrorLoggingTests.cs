@@ -3,15 +3,14 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Logging;
 using VirtualBar.Infrastructure.Persistence;
-using VirtualBar.Infrastructure.Persistence.Logging;
 
 namespace VirtualBar.Tests.Persistence;
 
 /// <summary>
-/// How <see cref="AppDbContext"/> logs a connection that fails to open (#194): EF Core logs it as an error even when
-/// the open was cancelled because the client gave up on the request. With
-/// <see cref="ConnectionErrorLogging.UseConnectionErrorLogging"/>, as Program.cs configures it, a cancelled open is
-/// logged at Debug and any other failure stays an error.
+/// How <see cref="AppDbContext"/>, configured as Program.cs does, logs a connection that fails to open (#194). EF Core 9
+/// logged an open cancelled because the client gave up on the request as an error, and an interceptor of ours lowered
+/// it. EF Core 10 logs it at Debug itself ("A connection open was canceled"), so the interceptor went with the upgrade
+/// (#174); these tests keep the behaviour pinned: a cancelled open is no error, any other failure is one, once.
 /// </summary>
 public sealed class ConnectionErrorLoggingTests
 {
@@ -70,10 +69,11 @@ public sealed class ConnectionErrorLoggingTests
             .UseSqlite(UnopenableDatabase)
             .UseLoggerFactory(loggerFactory)
             .AddInterceptors(interceptors)
-            .UseConnectionErrorLogging(loggerFactory)
             .Options;
         return new AppDbContext(options);
     }
+
+    private const string ConnectionCategory = "Microsoft.EntityFrameworkCore.Database.Connection";
 
     private static List<LogEntry> ConnectionErrors(ListLoggerProvider logs) =>
         logs.Entries.Where(e => e.Message.StartsWith("An error occurred using the connection")).ToList();
@@ -92,15 +92,13 @@ public sealed class ConnectionErrorLoggingTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => db.Bottles.ToListAsync(request.Token));
 
         Assert.DoesNotContain(logs.Entries, e => e.Level >= LogLevel.Error);
-        var debug = Assert.Single(
-            ConnectionErrors(logs),
-            e => e.Category == typeof(ConnectionErrorLoggingInterceptor).FullName);
-        Assert.Equal(LogLevel.Debug, debug.Level);
-        Assert.NotNull(debug.Exception);
+        var canceled = Assert.Single(
+            logs.Entries,
+            e => e.Category == ConnectionCategory && e.Message.StartsWith("A connection open was canceled"));
+        Assert.Equal(LogLevel.Debug, canceled.Level);
     }
 
-    /// <summary>A connection that fails to open while nobody cancelled is still logged as an error, once: by the
-    /// interceptor, while EF Core's own line is at Debug (#194).</summary>
+    /// <summary>A connection that fails to open while nobody cancelled is still logged as an error, once (#194).</summary>
     [Fact]
     public async Task OpenAsync_WhenFailsWithoutCancellation_LogsOneError()
     {
@@ -110,10 +108,9 @@ public sealed class ConnectionErrorLoggingTests
         await Assert.ThrowsAnyAsync<Exception>(() => db.Bottles.ToListAsync(CancellationToken.None));
 
         var error = Assert.Single(ConnectionErrors(logs), e => e.Level >= LogLevel.Error);
-        Assert.Equal(typeof(ConnectionErrorLoggingInterceptor).FullName, error.Category);
+        Assert.Equal(ConnectionCategory, error.Category);
         Assert.Equal(LogLevel.Error, error.Level);
         Assert.Contains("virtualbar.db", error.Message);
-        Assert.NotNull(error.Exception);
     }
 
     /// <summary>A synchronous open has no token to cancel: its failure is always an error.</summary>
@@ -126,7 +123,6 @@ public sealed class ConnectionErrorLoggingTests
         Assert.ThrowsAny<Exception>(() => db.Bottles.ToList());
 
         var error = Assert.Single(ConnectionErrors(logs), e => e.Level >= LogLevel.Error);
-        Assert.Equal(typeof(ConnectionErrorLoggingInterceptor).FullName, error.Category);
-        Assert.NotNull(error.Exception);
+        Assert.Equal(ConnectionCategory, error.Category);
     }
 }

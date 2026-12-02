@@ -15,7 +15,7 @@ COPY VirtualBar.Web/ VirtualBar.Web/
 RUN npm run build
 
 # 2. The API, published in Release.
-FROM mcr.microsoft.com/dotnet/sdk:9.0 AS api
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS api
 WORKDIR /src
 # The project files first, so the restore is cached until a package changes.
 COPY VirtualBar.Domain/VirtualBar.Domain.csproj VirtualBar.Domain/
@@ -30,7 +30,7 @@ COPY VirtualBar.Api/ VirtualBar.Api/
 RUN dotnet publish VirtualBar.Api/VirtualBar.Api.csproj --configuration Release --no-restore --output /app
 
 # 3. The runtime: the API with the React app in its web root.
-FROM mcr.microsoft.com/dotnet/aspnet:9.0
+FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 COPY --from=api /app ./
 COPY --from=web /src/VirtualBar.Web/dist ./wwwroot/

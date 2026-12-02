@@ -734,7 +734,7 @@ public sealed class NewsServiceTests
         var result = await service.GetAllAsync(0, 20, "bg", ardbeg.Id, CancellationToken.None);
 
         Assert.Equal(new[] { "Newer", "Older" }, result.Data!.Select(p => p.Title));
-        Assert.Equal(new[] { "Ardbeg", "Lagavulin" }, result.Data[0].Distilleries.Select(d => d.Name));
+        Assert.Equal(new[] { "Ardbeg", "Lagavulin" }, result.Data![0].Distilleries.Select(d => d.Name));
     }
 
     [Fact]

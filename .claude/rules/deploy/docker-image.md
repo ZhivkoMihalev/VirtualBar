@@ -20,15 +20,15 @@ and the uploads share one address and need no CORS. The owner chose one image ov
 Three stages:
 1. `node:22-alpine` builds the React app, with Node 22 as in the CI's Frontend job.
    - It installs only the `VirtualBar.Web` workspace (`npm ci --workspace VirtualBar.Web`), then runs `npm run build`.
-2. `mcr.microsoft.com/dotnet/sdk:9.0` restores and publishes `VirtualBar.Api` in Release. The project files are copied
+2. `mcr.microsoft.com/dotnet/sdk:10.0` restores and publishes `VirtualBar.Api` in Release. The project files are copied
    first, so the restore is cached until a package changes.
-3. `mcr.microsoft.com/dotnet/aspnet:9.0` runs `VirtualBar.Api.dll`:
+3. `mcr.microsoft.com/dotnet/aspnet:10.0` runs `VirtualBar.Api.dll`:
    - with the React build (`VirtualBar.Web/dist`) as its `wwwroot`;
    - as the image's non-root user (`APP_UID`), who owns `wwwroot/uploads` and `logs`, where the app writes;
    - on port 8080, plain HTTP (TLS ends at the host's proxy, so a deploy behind one sets `ForwardedHeaders:Enabled`,
      see `.claude/rules/backend/middleware.md`);
    - with `ASPNETCORE_ENVIRONMENT=Production`.
-- #174 (.NET 10) moves both .NET tags to `10.0`.
+- Both .NET tags follow the projects' target framework, .NET 10 since #174.
 - `.dockerignore` keeps these out of the build:
   - every `appsettings.Development.json` and `.env`;
   - build output (`bin`, `obj`, `node_modules`, `dist`), logs and uploads;

@@ -31,7 +31,7 @@ Behind a reverse proxy (Azure App Service, Container Apps) every request comes f
   scheme are the client's;
 - `ForwardLimit = 1`: only the last address, the one the proxy appended, counts; an `X-Forwarded-For` a client sends
   itself cannot choose its rate limit partition;
-- any proxy is trusted (`KnownNetworks` and `KnownProxies` cleared), so it is on only where every request comes through
+- any proxy is trusted (`KnownIPNetworks` and `KnownProxies` cleared), so it is on only where every request comes through
   the proxy. Off, the header is ignored.
 
 `VirtualBar.HttpTests/Proxy/ForwardedHeadersTests.cs` pins it, on the `BehindProxy` hosts of `ApiHosts`
@@ -52,11 +52,8 @@ Catches all unhandled exceptions that escape the controller/service layer:
   whichever exception reports it (#150): while a query runs, the SQL client reports the cancellation as a
   `SqlException` or an `InvalidOperationException`, not an `OperationCanceledException`. A real error thrown just as the
   client leaves is logged at `Debug` too, with its exception, so it stays findable.
-  - EF Core logs a cancelled command or query at `Debug` itself, but a cancelled connection open as an error. So
-    `AppDbContext` turns off EF's `RelationalEventId.ConnectionError` and logs the failure through
-    `ConnectionErrorLoggingInterceptor` (#194): at `Debug` when the open's `cancellationToken` was cancelled, at EF's
-    own level otherwise, so a real connection failure, at startup or in a background job too, stays an error. See
-    `.claude/rules/database/app-db-context.md`.
+  - EF Core 10 logs the cancelled connection open behind such a request at `Debug` too, so it leaves no error line
+    of its own (#194). See `.claude/rules/database/app-db-context.md`.
 - Any exception while the client is still connected → `LogError` with full stack trace, returns `500` JSON:
   ```json
   { "status": 500, "title": "An unexpected error occurred.", "traceId": "..." }

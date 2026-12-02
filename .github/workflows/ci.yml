@@ -44,7 +44,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v6
         with:
-          dotnet-version: 9.0.x
+          dotnet-version: 10.0.x
 
       - uses: actions/cache@v6
         with:
@@ -166,7 +166,7 @@ jobs:
         env:
           ConnectionStrings__Default: Server=unused;Database=unused
         run: |
-          dotnet tool install --global dotnet-ef --version "9.*"
+          dotnet tool install --global dotnet-ef --version "10.*"
           export PATH="$PATH:$HOME/.dotnet/tools"
           Jwt__Key="$(openssl rand -base64 48)"
           export Jwt__Key

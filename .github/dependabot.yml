@@ -29,6 +29,18 @@ updates:
     groups:
       nuget-minor-and-patch:
         update-types: [minor, patch]
+    # The backend stays on .NET 10 (LTS) until the owner decides .NET 11 is stable (#174). Version 11 of the packages
+    # tied to the .NET version needs net11.0: Serilog.AspNetCore 11 brought them and crashed the tests on net9.0 (#168).
+    # Microsoft.NET.Test.Sdk is not tied to it, so the rule names these families, not Microsoft.* as a whole.
+    ignore:
+      - dependency-name: "Serilog.AspNetCore"
+        versions: [">= 11.0.0"]
+      - dependency-name: "Microsoft.AspNetCore.*"
+        versions: [">= 11.0.0"]
+      - dependency-name: "Microsoft.EntityFrameworkCore.*"
+        versions: [">= 11.0.0"]
+      - dependency-name: "Microsoft.Extensions.*"
+        versions: [">= 11.0.0"]
 
   - package-ecosystem: github-actions
     directory: /

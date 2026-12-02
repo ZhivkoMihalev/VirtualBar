@@ -53,9 +53,9 @@ Catches all unhandled exceptions that escape the controller/service layer:
   `SqlException` or an `InvalidOperationException`, not an `OperationCanceledException`. A real error thrown just as the
   client leaves is logged at `Debug` too, with its exception, so it stays findable.
   - EF Core logs a cancelled command or query at `Debug` itself, but a cancelled connection open as an error. So
-    `AppDbContext` lowers EF's `RelationalEventId.ConnectionError` to `Debug` and logs the failure through
-    `ConnectionErrorLoggingInterceptor` (#194): at `Debug` when the open's `cancellationToken` was cancelled, as an
-    error otherwise, so a real connection failure, at startup or in a background job too, stays an error. See
+    `AppDbContext` turns off EF's `RelationalEventId.ConnectionError` and logs the failure through
+    `ConnectionErrorLoggingInterceptor` (#194): at `Debug` when the open's `cancellationToken` was cancelled, at EF's
+    own level otherwise, so a real connection failure, at startup or in a background job too, stays an error. See
     `.claude/rules/database/app-db-context.md`.
 - Any exception while the client is still connected → `LogError` with full stack trace, returns `500` JSON:
   ```json

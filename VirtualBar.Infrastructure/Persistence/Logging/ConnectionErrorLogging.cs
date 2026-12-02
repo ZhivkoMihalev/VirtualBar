@@ -8,14 +8,15 @@ namespace VirtualBar.Infrastructure.Persistence.Logging;
 public static class ConnectionErrorLogging
 {
     /// <summary>
-    /// Lowers EF Core's own <see cref="RelationalEventId.ConnectionError"/> to Debug and logs the failure through
+    /// Turns off EF Core's own <see cref="RelationalEventId.ConnectionError"/> and logs the failure through
     /// <see cref="ConnectionErrorLoggingInterceptor"/> instead: at Debug when the open was cancelled (the client gave
-    /// up on the request), as an error otherwise.
+    /// up on the request), at EF Core's own level otherwise. <c>Ignore</c>, not a lower level: a configured level
+    /// would replace EF Core's own in the interceptor's event data too, and with it the Debug of an expected error.
     /// </summary>
     public static TBuilder UseConnectionErrorLogging<TBuilder>(this TBuilder options, ILoggerFactory loggerFactory)
         where TBuilder : DbContextOptionsBuilder
     {
-        options.ConfigureWarnings(warnings => warnings.Log((RelationalEventId.ConnectionError, LogLevel.Debug)));
+        options.ConfigureWarnings(warnings => warnings.Ignore(RelationalEventId.ConnectionError));
         options.AddInterceptors(new ConnectionErrorLoggingInterceptor(
             loggerFactory.CreateLogger<ConnectionErrorLoggingInterceptor>()));
         return options;

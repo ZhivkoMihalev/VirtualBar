@@ -115,7 +115,8 @@ codes, JWT validation and the startup guards. They are not a place for branch co
 - `Proxy/`: behind a reverse proxy (#186): two clients through one proxy get an auth rate limit each, an
   `X-Forwarded-For` a client writes itself does not change its partition, and with the setting off the header is
   ignored
-- `Startup/`: configuration Program.cs refuses to start with
+- `Startup/`: configuration Program.cs refuses to start with; how the app's `AppDbContext` logs a database that does
+  not exist yet (`NewDatabaseLoggingTests`, #194): no error for the check startup makes, one for a query
 - `WebApp/`: the React app served by the API (#185, `.claude/rules/deploy/docker-image.md`). Every page route, `/` and a
   deep link alike, gets `index.html` uncached, and a built file under `/assets` is cached for a year. An unknown `/api`
   route keeps its 404, a wrong method its 405, and a missing upload or asset is a 404. Without a build a page route is

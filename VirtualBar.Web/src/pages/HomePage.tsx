@@ -3,7 +3,7 @@ import type { ChangeEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { useForm } from 'react-hook-form'
+import { useForm, type FieldErrors } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { toast } from 'sonner'
@@ -61,14 +61,27 @@ const FEED_PAGE_SIZE = 20
 /** How many distilleries one news post can name; the API refuses more (#142). */
 const MAX_POST_DISTILLERIES = 10
 
+/**
+ * What the API requires of a post (#157): a Bulgarian title and content, and in English both or neither. A field left
+ * empty is named under itself, so the form never sends a post the API would refuse with a bare "something went wrong".
+ */
 const makeSchema = (t: TFn) =>
-  z.object({
-    coverImageUrl: z.string(),
-    bgTitle: z.string().trim().min(1, t('home.postValidationRequired')),
-    bgContent: z.string(),
-    enTitle: z.string(),
-    enContent: z.string(),
-  })
+  z
+    .object({
+      coverImageUrl: z.string(),
+      bgTitle: z.string().trim().min(1, t('home.postValidationRequired')),
+      bgContent: z.string().trim().min(1, t('home.postValidationContentRequired')),
+      enTitle: z.string(),
+      enContent: z.string(),
+    })
+    .superRefine((v, ctx) => {
+      const hasEnTitle = v.enTitle.trim().length > 0
+      const hasEnContent = v.enContent.trim().length > 0
+      if (hasEnContent && !hasEnTitle)
+        ctx.addIssue({ code: 'custom', path: ['enTitle'], message: t('home.postValidationEnTitleRequired') })
+      if (hasEnTitle && !hasEnContent)
+        ctx.addIssue({ code: 'custom', path: ['enContent'], message: t('home.postValidationEnContentRequired') })
+    })
 
 type Values = z.infer<ReturnType<typeof makeSchema>>
 
@@ -305,9 +318,15 @@ function PostFormSheetBody({
     })
   }
 
-  const onInvalid = () => {
-    if (form.formState.errors.bgTitle) setActiveTab('bg')
+  // Opens the tab whose field is wrong, Bulgarian first, so the message under it is in view.
+  const onInvalid = (errors: FieldErrors<Values>) => {
+    if (errors.bgTitle || errors.bgContent) setActiveTab('bg')
+    else if (errors.enTitle || errors.enContent) setActiveTab('en')
   }
+
+  const { errors } = form.formState
+  const bgHasError = Boolean(errors.bgTitle || errors.bgContent)
+  const enHasError = Boolean(errors.enTitle || errors.enContent)
 
   return (
     <Form {...form}>
@@ -316,12 +335,11 @@ function PostFormSheetBody({
           <TabsList className="w-full">
             <TabsTrigger value="bg" className="flex-1">
               {t('lang.bg')}
-              {form.formState.errors.bgTitle && (
-                <span className="ml-1 inline-block size-1.5 rounded-full bg-destructive" />
-              )}
+              {bgHasError && <span className="ml-1 inline-block size-1.5 rounded-full bg-destructive" />}
             </TabsTrigger>
             <TabsTrigger value="en" className="flex-1">
               {t('lang.en')}
+              {enHasError && <span className="ml-1 inline-block size-1.5 rounded-full bg-destructive" />}
             </TabsTrigger>
           </TabsList>
 

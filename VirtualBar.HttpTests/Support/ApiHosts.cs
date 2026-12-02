@@ -22,6 +22,8 @@ public sealed class ApiHosts : IAsyncLifetime
 
     private readonly Lazy<ApiFactory> _emailUnreachable;
 
+    private readonly Lazy<ApiFactory> _withWebApp;
+
     public ApiHosts()
     {
         _confirmationOn = new(() => Start(new Dictionary<string, string>
@@ -42,6 +44,16 @@ public sealed class ApiHosts : IAsyncLifetime
             ["Email:SmtpHost"] = "127.0.0.1",
             ["Email:SmtpPort"] = "1",
         }));
+
+        _withWebApp = new(() =>
+        {
+            var factory = Start(new Dictionary<string, string>
+            {
+                ["Identity:RequireConfirmedEmail"] = "false",
+            });
+            WebAppBuild.WriteTo(factory.WebRoot);
+            return factory;
+        });
     }
 
     /// <summary>As in production: a new account has to confirm its email before it can log in.</summary>
@@ -52,6 +64,9 @@ public sealed class ApiHosts : IAsyncLifetime
 
     /// <summary>Confirmation on, and no email can be sent: the SMTP server refuses every connection.</summary>
     public ApiFactory EmailUnreachable => _emailUnreachable.Value;
+
+    /// <summary>As in the Docker image: the web root holds a build of the React app (#185).</summary>
+    public ApiFactory WithWebApp => _withWebApp.Value;
 
     public Task InitializeAsync() => Task.CompletedTask;
 

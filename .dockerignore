@@ -1,0 +1,27 @@
+# What the Docker build never sees (#185): secrets, local output and everything the image does not need.
+
+# Secrets: the image takes every setting from the environment.
+**/appsettings.Development.json
+**/.env
+**/*.user
+
+# Build and runtime output
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+**/logs/
+VirtualBar.Api/wwwroot/uploads/
+coverage-results/
+
+# Tests: only the test workspace's package.json, which the root lockfile names.
+VirtualBar.Tests/
+VirtualBar.HttpTests/
+VirtualBar.Web.Tests/**
+!VirtualBar.Web.Tests/package.json
+
+# The repository's own files
+.git/
+.github/
+.claude/
+docs/

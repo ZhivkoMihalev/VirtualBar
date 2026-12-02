@@ -8,6 +8,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Scalar.AspNetCore;
 using Serilog;
+using VirtualBar.Api.Extensions;
 using VirtualBar.Api.Middleware;
 using VirtualBar.Application.Options;
 using VirtualBar.Domain.Entities;
@@ -197,7 +198,7 @@ app.UseCors();
 app.UseMiddleware<RequestResponseLoggingMiddleware>();
 app.UseMiddleware<GlobalExceptionMiddleware>();
 
-app.UseStaticFiles();
+app.UseStaticFilesOfWebApp();
 
 app.UseRateLimiter();
 
@@ -205,6 +206,7 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+app.MapWebApp();
 
 await app.RunAsync();
 

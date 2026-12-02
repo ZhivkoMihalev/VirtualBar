@@ -25,6 +25,17 @@ paths:
   - Pinned by `VirtualBar.Tests/Persistence/UtcDateTimeConverterTests.cs`, whose round-trip tests need **SQLite** (EF
     InMemory returns the same CLR instance and so preserves `Kind` on its own, hiding the bug).
 
+## Logging a failed connection
+- `Program.cs` configures the context with `UseConnectionErrorLogging`
+  (`VirtualBar.Infrastructure/Persistence/Logging/`, #194).
+- It lowers EF Core's own `RelationalEventId.ConnectionError` to `Debug` and adds `ConnectionErrorLoggingInterceptor`,
+  which logs the failed open in its place:
+  - at `Debug` when the open's `cancellationToken` was cancelled: the client gave up on the request;
+  - as an error otherwise, with the exception, as EF Core did: a real failure, at startup or in a background job too.
+- Reason: EF Core logs a cancelled command or query at `Debug` itself, but a cancelled connection open as an error, so
+  every request a client aborted while its connection opened left an error in the log.
+- Pinned by `VirtualBar.Tests/Persistence/ConnectionErrorLoggingTests.cs` (SQLite on a file that cannot be opened).
+
 ## Key DbSets
 
 | DbSet | Purpose |

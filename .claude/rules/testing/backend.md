@@ -9,7 +9,8 @@ paths:
 - `Services/`: xUnit unit tests (one file per service)
 - `Integration/`: cross-service flow tests (real service graph, no mocks)
 - `Persistence/`: EF model conventions (UTC DateTime round-trip)
-- `Api/`: API helpers (ResultExtensions: status code + error body) + controller tests
+- `Api/`: API helpers (ResultExtensions: status code + error body), `GlobalExceptionMiddleware` (a disconnected client
+  is not an error, #150) + controller tests
 
 ## Service tests
 - One test class per service: `<ServiceName>Tests` in `VirtualBar.Tests/Services/`.

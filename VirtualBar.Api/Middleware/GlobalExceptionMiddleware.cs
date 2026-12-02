@@ -11,9 +11,13 @@ public sealed class GlobalExceptionMiddleware(RequestDelegate next, ILogger<Glob
         {
             await next(context);
         }
-        catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+        // A client that has gone away is not an error, whichever exception reports it: while a query runs, the SQL
+        // client reports the cancellation as a SqlException or an InvalidOperationException, not an
+        // OperationCanceledException (#150). The exception stays in the log line, so a real error is still findable.
+        catch (Exception ex) when (context.RequestAborted.IsCancellationRequested)
         {
             logger.LogDebug(
+                ex,
                 "Request cancelled by client: {Method} {Path}",
                 context.Request.Method,
                 context.Request.Path);

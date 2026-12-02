@@ -50,7 +50,7 @@ paths:
   - With a label of its own, the product shows as a linked badge next to it, named with its brand
     ("Lagavulin · 16 Year Old").
   - A name that already starts with its brand, ignoring case, shows it once (#181): no brand line under "Aperol", and
-    the badge reads "Jameson 18 Year Old". The rule is the notifications' (#179) and the catalog's (#183);
+    the badge reads "Jameson 18 Year Old". The rule is the notifications' (#179) and the catalog's (#183, #189);
     `brandToShow` and `withBrand` in `src/lib/productName.ts` hold it.
   - A deleted product (`ProductName` null) gets no link.
 - The "post a search" form on `MarketplacePage` offers `ProductSelect` above the other fields.

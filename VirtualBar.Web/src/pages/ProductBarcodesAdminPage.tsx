@@ -8,6 +8,7 @@ import NavBar from '../components/NavBar'
 import { getProductBarcodes, removeProductBarcode } from '../api/productBarcodesApi'
 import type { ProductBarcode } from '../types'
 import { formatDate } from '@/lib/localeFormat'
+import { withBrand } from '@/lib/productName'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
@@ -51,7 +52,7 @@ function PairRow({ pair }: { pair: ProductBarcode }) {
             )}
           </div>
           <Link to={`/product/${pair.productId}`} className="block truncate text-sm text-primary hover:underline">
-            {pair.productBrand ? `${pair.productBrand} · ${pair.productName}` : pair.productName}
+            {withBrand(pair.productName, pair.productBrand)}
           </Link>
           <div className="text-xs text-muted-foreground">
             {t('productBarcodes.addedBy', { name: pair.addedByDisplayName, date: formatDate(pair.createdAt, i18n.language) })}

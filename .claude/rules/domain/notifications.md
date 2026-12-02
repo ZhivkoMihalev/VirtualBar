@@ -23,8 +23,10 @@ Both FK relations use `DeleteBehavior.Restrict`. Composite index on `(UserId, Is
 - A bottle linked to a live product is named with the product's brand: "Lagavulin · 16 Year Old". The catalog's names
   often leave the brand out, and a bottle picked from the catalog takes the product's name.
   - The brand falls back to the live distillery's name, as `ProductMapping` does.
-  - A name that already starts with the brand (case ignored, "Roku Gin") is left as it is. A wish's card on the
-    marketplace, the catalog card and the product page follow the same rule (`src/lib/productName.ts`, #181, #183).
+  - A name that already starts with the brand (case ignored, "Roku Gin") is left as it is. The frontend follows the
+    same rule wherever it names a catalog product with its brand (`src/lib/productName.ts`): a wish's card (#181), the
+    catalog card and the product page (#183), the home feed's review card, the admin's barcodes and the product picker
+    (#189).
   - So is the name of an unlinked bottle, or of a bottle whose product is deleted or has neither a brand nor a live
     distillery.
 - Every other notification keeps the bottle's plain name. It reaches the bottle's owner (`BottleLiked`,

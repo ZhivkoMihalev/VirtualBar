@@ -132,6 +132,12 @@ paths:
   - It says why it cannot scan: `insecure` (no `navigator.mediaDevices`: the page is not HTTPS), `denied`
     (`NotAllowedError`, `SecurityError`), `noCamera` (`NotFoundError`, `OverconstrainedError`), `unavailable` (any
     other, e.g. an in-app browser's `NotSupportedError`). The caller's barcode field stays the way in.
+- `src/components/ProductSelect.tsx` — the catalog picker: the add form (`DashboardPage`), the wish form on
+  `MarketplacePage`, the admin's request queue and `ProductMergeDialog`.
+  - Props: `onSelect`, `category?`; it searches `GET /api/products` from 2 characters, 250 ms after the last key.
+  - It shows up to 50 results and asks for 51, so a 51st says there are more (`products.truncated`).
+  - Each result has its name and age, and under it who made it, the volume and the category: the distillery, or else
+    the brand, unless the name already starts with it ("Aperol" has "700 мл · Other" under it, #189).
 - `src/components/DistillerySelect.tsx` — autocomplete dropdown for selecting a distillery.
   - Props: `value`, `onChange`, `category?`.
   - ARIA roles (`combobox`/`listbox`/`option`), keyboard navigation (ArrowUp/Down/Enter/Escape), scroll-into-view.

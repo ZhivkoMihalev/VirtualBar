@@ -20,6 +20,7 @@ import { getFeed } from '../api/feedApi'
 import type { CreateNewsPostPayload, DistilleryLink, FeedItem, NewsPost } from '../types'
 import { feedItemKey, uniqueFeedItems } from '../lib/feedItems'
 import { formatDate, formatNumber, LONG_DATE, TWO_DECIMALS } from '@/lib/localeFormat'
+import { brandToShow } from '@/lib/productName'
 import NavBar from '../components/NavBar'
 import Avatar from '../components/Avatar'
 import DistillerySelect from '../components/DistillerySelect'
@@ -179,6 +180,8 @@ function ReviewActivityCard({ item }: { item: FeedItem }) {
   const title = linked ? item.productName : item.bottleName
   const linkTo = linked ? `/product/${item.productId}` : `/bar/${item.bottleUserId}`
   const inOthersBar = !linked && item.bottleUserId !== item.actorUserId
+  // A product name that already starts with its brand says it: no "Jameson" under "Jameson 18 Year Old" (#189).
+  const brand = linked ? brandToShow(item.productName ?? null, item.productBrand ?? null) : null
   const flavors = item.reviewFlavors ?? []
 
   return (
@@ -195,9 +198,7 @@ function ReviewActivityCard({ item }: { item: FeedItem }) {
         <Link to={linkTo} className="hover:underline">
           <h3 className="font-heading text-lg font-semibold text-foreground">{title}</h3>
         </Link>
-        {linked && item.productBrand && (
-          <p className="text-sm italic text-primary/85">{item.productBrand}</p>
-        )}
+        {brand && <p className="text-sm italic text-primary/85">{brand}</p>}
         {inOthersBar && (
           <p className="text-xs italic text-muted-foreground">
             {t('home.fromBarOf', { name: item.bottleUserDisplayName })}

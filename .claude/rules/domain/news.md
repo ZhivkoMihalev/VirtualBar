@@ -93,9 +93,9 @@ Composite PK: `(PostId, LanguageCode)`. Cascade delete from `NewsPost`.
 - The card (`ReviewActivityCard` in `HomePage.tsx`) reads "X оцени Y" (`home.rated`). Its title links to
   `/product/:id` under the product name and brand when the bottle is linked, else to the owner's bar `/bar/:userId`
   under the bottle name, with "от бара на …" (`home.fromBarOf`) when the owner is not the reviewer.
+  - The brand under the product name follows the catalog card: none under a name that already starts with it, ignoring
+    case, such as "Jameson 18 Year Old" (`brandToShow` in `src/lib/productName.ts`, #189).
 - On a phone the card hides the bottle picture, so the review's text gets the whole width.
-- Known gap: #189. The card shows the brand under a product name that already starts with it, "Jameson 18 Year Old"
-  over "Jameson", which the catalog card does not (#183).
 
 ## Related rules
 - The feed also shows the new bottles and listings of followed collectors (`.claude/rules/domain/bottles.md`,

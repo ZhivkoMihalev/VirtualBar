@@ -29,7 +29,8 @@ paths:
 - **Admins only:** `/admin/product-requests` (`ProductRequestsAdminPage`) and `/admin/barcodes`
   (`ProductBarcodesAdminPage`: the barcodes collectors gave products, with a search, "show more" and a confirmed
   removal, #49); `AdminRoute` sends anyone else to `/`, and the NavBar links them for admins only.
-  - Known gap: #189. The barcodes list names a product "Aperol · Aperol" when its name already starts with its brand.
+  - The barcodes list names each product with its brand, "Johnnie Walker · Red Label", once: "Aperol", not "Aperol ·
+    Aperol" (`withBrand` in `src/lib/productName.ts`, #189).
 - There is **no `/messages` page** (the path redirects to `/`): messaging is handled entirely by the floating
   `ChatWidget`.
 - Any other path redirects to `/`.

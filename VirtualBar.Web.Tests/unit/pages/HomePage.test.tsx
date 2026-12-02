@@ -61,6 +61,18 @@ describe('HomePage — a followed collector rated a bottle (#57)', () => {
     expect(screen.queryByText(i18n.t('home.fromBarOf', { name: item.bottleUserDisplayName }))).not.toBeInTheDocument()
   })
 
+  /** A product name that already starts with its brand is not followed by the brand again, as on the catalog (#189). */
+  it('names the brand once when the product name starts with it (#189)', async () => {
+    renderFeed(
+      reviewedItem({ productId: 'product-1', productName: 'Jameson 18 Year Old', productBrand: 'Jameson' }),
+      reviewedItem({ productId: 'product-2', productName: 'Aperol', productBrand: 'Aperol', bottleCategory: 'Other' }),
+    )
+
+    expect(await screen.findByRole('link', { name: 'Jameson 18 Year Old' })).toHaveAttribute('href', '/product/product-1')
+    expect(screen.queryByText('Jameson')).not.toBeInTheDocument()
+    expect(screen.getAllByText('Aperol')).toHaveLength(1)
+  })
+
   it("links a review of an unlinked bottle to the owner's bar, and names that bar", async () => {
     const item = reviewedItem({ bottleName: 'Old Pulteney 12', bottleUserDisplayName: 'Ivan' })
     renderFeed(item)

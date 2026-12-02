@@ -7,6 +7,7 @@ import { ChevronsUpDown, Loader2 } from 'lucide-react'
 import { searchProducts } from '../api/productsApi'
 import type { Product, SpiritCategory } from '../types'
 import { CATEGORY_COLORS } from '../lib/bottlePalette'
+import { brandToShow } from '@/lib/productName'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import {
@@ -50,7 +51,8 @@ const LIST_STYLE: CSSProperties = {
 
 function metaLine(product: Product, t: TFunction): string {
   return [
-    product.distilleryName ?? product.brand ?? null,
+    // Who made it: the distillery, or else the brand, unless the name already starts with it ("Aperol", #189).
+    product.distilleryName ?? brandToShow(product.name, product.brand),
     product.volumeMl != null ? t('products.volumeSuffix', { volume: product.volumeMl }) : null,
     CATEGORY_COLORS[product.category]?.label ?? product.category,
   ]

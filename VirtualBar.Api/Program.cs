@@ -16,6 +16,7 @@ using VirtualBar.Application.Options;
 using VirtualBar.Domain.Entities;
 using VirtualBar.Infrastructure;
 using VirtualBar.Infrastructure.Persistence;
+using VirtualBar.Infrastructure.Persistence.Logging;
 using VirtualBar.Infrastructure.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -24,8 +25,9 @@ builder.Host.UseSerilog((context, config) =>
     config.ReadFrom.Configuration(context.Configuration)
           .Enrich.FromLogContext());
 
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseSqlServer(builder.Configuration.GetConnectionString("Default")));
+builder.Services.AddDbContext<AppDbContext>((services, options) => options
+    .UseSqlServer(builder.Configuration.GetConnectionString("Default"))
+    .UseConnectionErrorLogging(services.GetRequiredService<ILoggerFactory>()));
 
 builder.Services.AddIdentity<AppUser, IdentityRole<Guid>>(options =>
 {

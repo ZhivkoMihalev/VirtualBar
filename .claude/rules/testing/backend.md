@@ -8,7 +8,7 @@ paths:
 ## Folders
 - `Services/`: xUnit unit tests (one file per service)
 - `Integration/`: cross-service flow tests (real service graph, no mocks)
-- `Persistence/`: EF model conventions (UTC DateTime round-trip)
+- `Persistence/`: EF model conventions (UTC DateTime round-trip), how a failed connection open is logged (#194)
 - `Api/`: API helpers (ResultExtensions: status code + error body), `GlobalExceptionMiddleware` (a disconnected client
   is not an error, #150) + controller tests
 

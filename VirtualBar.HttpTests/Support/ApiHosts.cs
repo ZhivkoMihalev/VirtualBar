@@ -1,4 +1,6 @@
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using VirtualBar.Infrastructure.Persistence;
 
 namespace VirtualBar.HttpTests.Support;
@@ -23,6 +25,10 @@ public sealed class ApiHosts : IAsyncLifetime
     private readonly Lazy<ApiFactory> _emailUnreachable;
 
     private readonly Lazy<ApiFactory> _withWebApp;
+
+    private readonly Lazy<ApiFactory> _behindProxy;
+
+    private readonly Lazy<ApiFactory> _behindProxyWithoutForwardedHeaders;
 
     public ApiHosts()
     {
@@ -54,6 +60,9 @@ public sealed class ApiHosts : IAsyncLifetime
             WebAppBuild.WriteTo(factory.WebRoot);
             return factory;
         });
+
+        _behindProxy = new(() => StartBehindProxy(forwardedHeaders: true));
+        _behindProxyWithoutForwardedHeaders = new(() => StartBehindProxy(forwardedHeaders: false));
     }
 
     /// <summary>As in production: a new account has to confirm its email before it can log in.</summary>
@@ -68,6 +77,19 @@ public sealed class ApiHosts : IAsyncLifetime
     /// <summary>As in the Docker image: the web root holds a build of the React app (#185).</summary>
     public ApiFactory WithWebApp => _withWebApp.Value;
 
+    /// <summary>The auth rate limit allows <see cref="AuthPermitLimitBehindProxy"/> requests a minute.</summary>
+    public const int AuthPermitLimitBehindProxy = 3;
+
+    /// <summary>
+    /// Behind a reverse proxy, as on Azure: every request comes from <see cref="ProxyConnection.Address"/>, and
+    /// <c>ForwardedHeaders:Enabled</c> reads the client's address from <c>X-Forwarded-For</c> (#186). The auth rate
+    /// limit is low enough to reach.
+    /// </summary>
+    public ApiFactory BehindProxy => _behindProxy.Value;
+
+    /// <summary>The same proxy without <c>ForwardedHeaders:Enabled</c>, the default.</summary>
+    public ApiFactory BehindProxyWithoutForwardedHeaders => _behindProxyWithoutForwardedHeaders.Value;
+
     public Task InitializeAsync() => Task.CompletedTask;
 
     public async Task DisposeAsync()
@@ -79,12 +101,24 @@ public sealed class ApiHosts : IAsyncLifetime
             await DropDatabaseAsync();
     }
 
-    private ApiFactory Start(IReadOnlyDictionary<string, string> settings)
+    private ApiFactory StartBehindProxy(bool forwardedHeaders) => Start(
+        new Dictionary<string, string>
+        {
+            ["Identity:RequireConfirmedEmail"] = "false",
+            ["ForwardedHeaders:Enabled"] = forwardedHeaders ? "true" : "false",
+            ["RateLimiting:AuthPermitLimit"] = AuthPermitLimitBehindProxy.ToString(),
+        },
+        services => services.AddTransient<IStartupFilter, ProxyConnection>());
+
+    private ApiFactory Start(
+        IReadOnlyDictionary<string, string> settings,
+        Action<IServiceCollection>? configureServices = null)
     {
         if (TestSqlServer.UnreachableReason is { } reason)
             throw new InvalidOperationException($"The HTTP tests need SQL Server: {reason}.");
 
-        var factory = new ApiFactory(TestSqlServer.ForDatabase(_database), settings);
+        var factory = new ApiFactory(
+            TestSqlServer.ForDatabase(_database), settings, configureServices: configureServices);
         _started.Add(factory);
         return factory;
     }

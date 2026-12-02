@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
 namespace VirtualBar.HttpTests.Support;
@@ -14,7 +15,8 @@ namespace VirtualBar.HttpTests.Support;
 public sealed class ApiFactory(
     string connectionString,
     IReadOnlyDictionary<string, string> settings,
-    string environment = "Development") : WebApplicationFactory<Program>
+    string environment = "Development",
+    Action<IServiceCollection>? configureServices = null) : WebApplicationFactory<Program>
 {
     /// <summary>Where the API writes every email it sends (<c>Email:PickupDirectory</c>).</summary>
     public PickupMailbox Mailbox { get; } = PickupMailbox.CreateTemporary();
@@ -45,6 +47,9 @@ public sealed class ApiFactory(
 
         foreach (var (key, value) in settings)
             builder.UseSetting(key, value);
+
+        if (configureServices is not null)
+            builder.ConfigureServices(configureServices);
     }
 
     // The same overrides the E2E workflow gives the API: nothing leaves the machine (no emails, no Claude calls,

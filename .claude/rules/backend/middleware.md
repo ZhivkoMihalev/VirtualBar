@@ -8,7 +8,8 @@ paths:
 Located in `VirtualBar.Api/Middleware/`. Registered in `Program.cs` in this exact order:
 
 ```
-UseCors
+UseForwardedHeaders                  (only with ForwardedHeaders:Enabled, #186)
+→ UseCors
 → RequestResponseLoggingMiddleware   (outermost logger)
   → GlobalExceptionMiddleware        (catches unhandled exceptions)
     → UseStaticFilesOfWebApp         (UseDefaultFiles + UseStaticFiles: the uploads and the React build)
@@ -23,10 +24,23 @@ UseCors
 build, as in the Docker image; without one every request is answered as before. Details:
 `.claude/rules/deploy/docker-image.md`.
 
+## Forwarded headers
+Behind a reverse proxy (Azure App Service, Container Apps) every request comes from the proxy's address, over http.
+`ForwardedHeaders:Enabled` (default `false`) adds ASP.NET Core's `UseForwardedHeaders` first in the pipeline (#186):
+- it reads `X-Forwarded-For` and `X-Forwarded-Proto`, so the auth rate limit's partition, the request log and the
+  scheme are the client's;
+- `ForwardLimit = 1`: only the last address, the one the proxy appended, counts; an `X-Forwarded-For` a client sends
+  itself cannot choose its rate limit partition;
+- any proxy is trusted (`KnownNetworks` and `KnownProxies` cleared), so it is on only where every request comes through
+  the proxy. Off, the header is ignored.
+
+`VirtualBar.HttpTests/Proxy/ForwardedHeadersTests.cs` pins it, on the `BehindProxy` hosts of `ApiHosts`
+(`.claude/rules/testing/http.md`). Production: `PRODUCTION.md`, section 14.
+
 ## RequestResponseLoggingMiddleware
 
 Logs every HTTP request and response using Serilog (`ILogger<RequestResponseLoggingMiddleware>`):
-- **`→`** on arrival — method, path, query string, remote IP
+- **`→`** on arrival — method, path, query string, remote IP (the client's, behind a proxy with forwarded headers on)
 - **`←`** in `finally` — method, path, status code, elapsed ms, authenticated user ID
 
 Log level varies by status code: `Information` (2xx/3xx), `Warning` (4xx), `Error` (5xx).

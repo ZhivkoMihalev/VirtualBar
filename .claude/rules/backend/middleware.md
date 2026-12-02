@@ -48,12 +48,19 @@ Log level varies by status code: `Information` (2xx/3xx), `Warning` (4xx), `Erro
 ## GlobalExceptionMiddleware
 
 Catches all unhandled exceptions that escape the controller/service layer:
-- `OperationCanceledException` when client disconnected → `LogDebug`, no response written
-- Any other `Exception` → `LogError` with full stack trace, returns `500` JSON:
+- **Client disconnected** (`context.RequestAborted` cancelled) → `LogDebug` with the exception, no response written,
+  whichever exception reports it (#150): while a query runs, the SQL client reports the cancellation as a
+  `SqlException` or an `InvalidOperationException`, not an `OperationCanceledException`. A real error thrown just as the
+  client leaves is logged at `Debug` too, with its exception, so it stays findable.
+  - Known gap: #194. EF Core still logs its own `Error` line ("An error occurred using the connection…") when the
+    aborted request's connection open is cancelled.
+- Any exception while the client is still connected → `LogError` with full stack trace, returns `500` JSON:
   ```json
   { "status": 500, "title": "An unexpected error occurred.", "traceId": "..." }
   ```
-- If response has already started streaming → does nothing (can't change headers)
+- If response has already started streaming → logs the error but writes nothing (can't change headers)
+
+`VirtualBar.Tests/Api/GlobalExceptionMiddlewareTests.cs` pins it, with the request log after it as in the pipeline.
 
 **Order matters:** `GlobalExceptionMiddleware` is placed *inside* `RequestResponseLoggingMiddleware` so the logger reads the correct status code (500) after the exception middleware sets it.
 

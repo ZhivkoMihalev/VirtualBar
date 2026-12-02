@@ -94,6 +94,8 @@ Composite PK: `(PostId, LanguageCode)`. Cascade delete from `NewsPost`.
   `/product/:id` under the product name and brand when the bottle is linked, else to the owner's bar `/bar/:userId`
   under the bottle name, with "от бара на …" (`home.fromBarOf`) when the owner is not the reviewer.
 - On a phone the card hides the bottle picture, so the review's text gets the whole width.
+- Known gap: #189. The card shows the brand under a product name that already starts with it, "Jameson 18 Year Old"
+  over "Jameson", which the catalog card does not (#183).
 
 ## Related rules
 - The feed also shows the new bottles and listings of followed collectors (`.claude/rules/domain/bottles.md`,

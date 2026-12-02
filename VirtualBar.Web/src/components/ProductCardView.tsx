@@ -4,6 +4,7 @@ import { Factory } from 'lucide-react'
 import type { ProductCard } from '../types'
 import { CATEGORY_COLORS } from '../lib/bottlePalette'
 import { formatNumber } from '@/lib/localeFormat'
+import { brandToShow } from '@/lib/productName'
 import { BottleSvg } from './BarShelf'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
@@ -22,8 +23,9 @@ export default function ProductCardView({
 }) {
   const { t, i18n } = useTranslation()
   const cat = CATEGORY_COLORS[product.category]
-  // The brand is worth a mention only when the label says something other than the distillery.
-  const brand = product.brand !== product.distilleryName ? product.brand : null
+  // The brand is worth a mention only when the label says something other than the distillery, and the name does not
+  // already start with it ("Aperol", "Jameson 18 Year Old", #183).
+  const brand = brandToShow(product.name, product.brand !== product.distilleryName ? product.brand : null)
   const distilleryLink = showDistillery && product.distilleryId != null && product.distilleryName != null
   const hasActivity = product.reviewsCount > 0 || product.ownersCount > 0 || product.listingsCount > 0
 

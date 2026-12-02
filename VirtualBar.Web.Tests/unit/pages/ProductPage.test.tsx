@@ -46,7 +46,7 @@ describe('ProductPage', () => {
   it('shows the product with its facts and description', async () => {
     renderProduct(
       productDetail({
-        name: 'Caorunn Small Batch',
+        name: 'Small Batch Gin',
         brand: 'Caorunn',
         distilleryName: 'Balmenach',
         category: 'Gin',
@@ -59,7 +59,7 @@ describe('ProductPage', () => {
       }),
     )
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Caorunn Small Batch' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Small Batch Gin' })).toBeInTheDocument()
     expect(screen.getByText('Caorunn · Balmenach')).toBeInTheDocument()
     expect(screen.getByText(i18n.t('products.ageSuffix', { age: 12 }))).toBeInTheDocument()
     expect(screen.getByText('41,8%')).toBeInTheDocument()
@@ -75,6 +75,31 @@ describe('ProductPage', () => {
 
     expect(await screen.findByRole('link', { name: 'Balmenach' })).toHaveAttribute('href', `/distillery/${balmenach}`)
     expect(screen.getByRole('link', { name: 'Balmenach' }).parentElement).toHaveTextContent('Caorunn · Balmenach')
+  })
+
+  /** The line under the heading leaves out a brand the name already starts with; the distillery stays linked (#183). */
+  it('names the brand once when the product name starts with it (#183)', async () => {
+    const jamesonDistillery = '00000000-0000-4000-a000-000000000003'
+    renderProduct(
+      productDetail({
+        name: 'Jameson 18 Year Old',
+        brand: 'Jameson',
+        distilleryId: jamesonDistillery,
+        distilleryName: 'Jameson Distillery',
+      }),
+    )
+
+    const distillery = await screen.findByRole('link', { name: 'Jameson Distillery' })
+    expect(distillery).toHaveAttribute('href', `/distillery/${jamesonDistillery}`)
+    expect(distillery.parentElement).toHaveTextContent(/^Jameson Distillery$/)
+  })
+
+  /** A product named after its brand, with no distillery, has nothing more to say under its heading (#183). */
+  it('shows no brand under the heading of a product named after it, with no distillery (#183)', async () => {
+    renderProduct(productDetail({ name: 'Aperol', brand: 'Aperol', distilleryName: null, category: 'Other' }))
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'Aperol' })).toBeInTheDocument()
+    expect(screen.getAllByText('Aperol')).toHaveLength(1)
   })
 
   it("sums up the community's average score, review count and top flavors", async () => {

@@ -12,6 +12,7 @@ import { useAuth } from '../contexts/useAuth'
 import type { ProductDetail, ProductListing } from '../types'
 import { CATEGORY_COLORS } from '../lib/bottlePalette'
 import { formatNumber } from '@/lib/localeFormat'
+import { brandToShow } from '@/lib/productName'
 import NavBar from '../components/NavBar'
 import Avatar from '../components/Avatar'
 import OwnerChip from '../components/OwnerChip'
@@ -91,8 +92,9 @@ function ProductHeader({ product }: { product: ProductDetail }) {
   const { t, i18n } = useTranslation()
   const { isAuthenticated } = useAuth()
   const cat = CATEGORY_COLORS[product.category]
-  // The distillery is worth a second mention only when the label says something else.
-  const brand = product.brand !== product.distilleryName ? product.brand : null
+  // The brand is worth a mention only when it is not the distillery's name, and the name does not already start with it
+  // ("Aperol", "Jameson 18 Year Old", #183).
+  const brand = brandToShow(product.name, product.brand !== product.distilleryName ? product.brand : null)
   const origin = [product.region, product.country].filter(Boolean).join(', ')
 
   return (

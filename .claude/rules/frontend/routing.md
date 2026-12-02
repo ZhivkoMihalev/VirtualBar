@@ -29,6 +29,7 @@ paths:
 - **Admins only:** `/admin/product-requests` (`ProductRequestsAdminPage`) and `/admin/barcodes`
   (`ProductBarcodesAdminPage`: the barcodes collectors gave products, with a search, "show more" and a confirmed
   removal, #49); `AdminRoute` sends anyone else to `/`, and the NavBar links them for admins only.
+  - Known gap: #189. The barcodes list names a product "Aperol · Aperol" when its name already starts with its brand.
 - There is **no `/messages` page** (the path redirects to `/`): messaging is handled entirely by the floating
   `ChatWidget`.
 - Any other path redirects to `/`.
@@ -74,7 +75,11 @@ paths:
 - Opens a listing in `BottleDetailPanel`, queried as `['bottles', ownerId, bottleId]`, so the panel's own
   `['bottles', ownerId]` invalidations refresh it.
 - Renders a "not found" state for an unknown id instead of redirecting.
-- Links the distillery name under the product's name to its `/distillery/:id` page (#129).
+- The line under the product's name holds the brand and the distillery, "Caorunn · Balmenach":
+  - the distillery is linked to its `/distillery/:id` page (#129);
+  - the brand is left out when it is the distillery's name, or when the name already starts with it, ignoring case, as
+    on the catalog card (#183): "Jameson 18 Year Old" shows only "Jameson Distillery", and "Aperol", with no
+    distillery, no line at all.
 - **An admin** gets "Редактирай" (`product.edit`) and "Слей с друг продукт" (`product.merge`) above the header (#126),
   which open `ProductEditDialog` and `ProductMergeDialog` (`.claude/rules/frontend/shared-components.md`). A collector
   and a visitor see neither.

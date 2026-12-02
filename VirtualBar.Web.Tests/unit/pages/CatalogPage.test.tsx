@@ -52,20 +52,20 @@ describe('CatalogPage', () => {
     vi.mocked(browseProducts).mockResolvedValue(
       paged([
         productCard({
-          name: 'Caorunn Gin',
+          name: 'Small Batch Gin',
           brand: 'Caorunn',
           distilleryId: balmenach,
           distilleryName: 'Balmenach',
           category: 'Gin',
         }),
         productCard({ name: 'Lagavulin 16', brand: 'Lagavulin', distilleryId: lagavulin, distilleryName: 'Lagavulin' }),
-        productCard({ name: 'Johnnie Walker Black Label', brand: 'Johnnie Walker', distilleryName: null }),
+        productCard({ name: 'Black Label 12 Year Old', brand: 'Johnnie Walker', distilleryName: null }),
       ]),
     )
 
     renderCatalog()
 
-    const caorunn = await screen.findByRole('link', { name: /Caorunn Gin/ })
+    const caorunn = await screen.findByRole('link', { name: /Small Batch Gin/ })
     expect(caorunn).toHaveTextContent('Caorunn')
     expect(caorunn).not.toHaveTextContent('Balmenach')
     expect(screen.getByRole('link', { name: 'Balmenach' })).toHaveAttribute('href', `/distillery/${balmenach}`)
@@ -75,8 +75,38 @@ describe('CatalogPage', () => {
     expect(screen.getByRole('link', { name: 'Lagavulin' })).toHaveAttribute('href', `/distillery/${lagavulin}`)
 
     // A blend with no distillery names its brand and links nowhere else.
-    expect(screen.getByRole('link', { name: /Johnnie Walker Black Label/ })).toHaveTextContent('Johnnie Walker')
+    expect(screen.getByRole('link', { name: /Black Label 12 Year Old/ })).toHaveTextContent('Johnnie Walker')
     expect(screen.queryAllByRole('link').filter(l => l.getAttribute('href')?.startsWith('/distillery/'))).toHaveLength(2)
+  })
+
+  /**
+   * A name that starts with its brand already says it, so the card does not repeat the brand under it (#183): with no
+   * distillery (Aperol) and with a distillery of another name (Jameson 18 Year Old, made at Jameson Distillery).
+   */
+  it('names the brand once when the product name starts with it (#183)', async () => {
+    const jamesonDistillery = '00000000-0000-4000-a000-000000000003'
+    vi.mocked(browseProducts).mockResolvedValue(
+      paged([
+        productCard({ name: 'Aperol', brand: 'Aperol', distilleryId: null, distilleryName: null, category: 'Other' }),
+        productCard({
+          name: 'Jameson 18 Year Old',
+          brand: 'Jameson',
+          distilleryId: jamesonDistillery,
+          distilleryName: 'Jameson Distillery',
+        }),
+      ]),
+    )
+
+    renderCatalog()
+
+    const aperol = await screen.findByRole('link', { name: /Aperol/ })
+    expect(within(aperol).getAllByText('Aperol')).toHaveLength(1)
+
+    expect(within(screen.getByRole('link', { name: /Jameson 18 Year Old/ })).queryByText('Jameson')).not.toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Jameson Distillery' })).toHaveAttribute(
+      'href',
+      `/distillery/${jamesonDistillery}`,
+    )
   })
 
   it('shows the community numbers on a card, and nothing on a product nobody has touched', async () => {

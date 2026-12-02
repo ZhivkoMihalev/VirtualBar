@@ -20,8 +20,9 @@ codes, JWT validation and the startup guards. They are not a place for branch co
 - **Every class joins `[Collection(ApiCollection.Name)]`** and the assembly runs one test at a time: the classes share
   `ApiHosts`, and hosts built in parallel can catch each other's startup.
 - **Hosts per configuration**, each started once on first use: `ConfirmationOn` (production behaviour),
-  `ConfirmationOff` (Development / E2E behaviour), `EmailUnreachable` (confirmation on, SMTP refuses every connection).
-  A new configuration is a new lazy host in `ApiHosts`, not a new database.
+  `ConfirmationOff` (Development / E2E behaviour), `EmailUnreachable` (confirmation on, SMTP refuses every connection),
+  `WithWebApp` (as the Docker image: a stand-in React build, `WebAppBuild`, in its web root, #185). A new configuration
+  is a new lazy host in `ApiHosts`, not a new database.
 - **Settings go in through `UseSetting`** (`Support/ApiFactory.cs`), never `ConfigureAppConfiguration`: Program.cs reads
   `Jwt:Key`, `Email:PickupDirectory` and `Identity:RequireConfirmedEmail` before `Build()`, and only `UseSetting` reaches
   it that early. The defaults match the E2E workflow: emails to a temporary pickup folder (`Mailbox` reads them back
@@ -107,3 +108,7 @@ codes, JWT validation and the startup guards. They are not a place for branch co
 - `Flows/`: cross-user flows end to end (offer → accept → confirm receipt or cancel → notifications + badges; deal
   ratings; deals racing each other)
 - `Startup/`: configuration Program.cs refuses to start with
+- `WebApp/`: the React app served by the API (#185, `.claude/rules/deploy/docker-image.md`). Every page route, `/` and a
+  deep link alike, gets `index.html` uncached, and a built file under `/assets` is cached for a year. An unknown `/api`
+  route keeps its 404, a wrong method its 405, and a missing upload or asset is a 404. Without a build a page route is
+  a 404, as before.

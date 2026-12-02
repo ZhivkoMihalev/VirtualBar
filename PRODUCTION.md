@@ -4,6 +4,40 @@ Things to do before going to production.
 
 ---
 
+## 0. Docker image
+
+The app ships as one Docker image (#185): the API serves the React app's build, so the app, the API and the uploads
+share one address. Details: `.claude/rules/deploy/docker-image.md`.
+
+```bash
+docker build -t virtualbar .
+```
+
+It listens on port **8080** over plain HTTP (TLS ends at the host's proxy) and runs as a non-root user. On startup it
+migrates and seeds the database. It holds no secret: give every setting below as an environment variable, with `__` in
+place of `:`.
+
+| Variable | Section |
+|---|---|
+| `ConnectionStrings__Default` | 3 |
+| `Jwt__Key` | 1 |
+| `Email__SmtpHost`, `Email__SmtpPort`, `Email__Username`, `Email__Password`, `Email__FromAddress`, `Email__FrontendBaseUrl` | 2 |
+| `AdminEmail` | 4 |
+| `Anthropic__ApiKey` | 13 |
+
+Mount a persistent volume at `/app/wwwroot/uploads` (section 8).
+
+**Try it locally first:** copy `.env.example` to `.env`, fill it in, and run `docker compose up --build`. It starts SQL
+Server and the app on http://localhost:8080.
+
+**Before a deploy behind a proxy** (Azure App Service, Container Apps):
+- #186: the app must read the client's address from the proxy's forwarded headers. Until then the auth rate limit is
+  shared by every user.
+- #187: the Data Protection keys must survive a restart. Until then every confirmation and reset link stops working
+  after one.
+
+---
+
 ## 1. JWT Secret Key
 
 `Jwt:Key` is not set in `appsettings.json` — add it in production config or as an environment variable.
@@ -72,6 +106,9 @@ Register the user normally — on next startup they automatically receive `IsAdm
 
 ## 5. CORS
 
+The Docker image serves the React app from the API's own address, so it needs no CORS. Only a frontend hosted
+elsewhere does.
+
 In `Program.cs` CORS is hardcoded to `http://localhost:5173`. Change to the real domain:
 
 ```csharp
@@ -115,13 +152,15 @@ Uploaded images are stored in `wwwroot/uploads/`. In production this directory m
 - Outside the deploy directory (so it is not wiped on every deploy), **or**
 - A mounted volume / blob storage (Azure Blob, AWS S3)
 
-> When deploying with Docker: mount `/app/wwwroot/uploads` as a persistent volume.
+> When deploying with Docker: mount `/app/wwwroot/uploads` as a persistent volume. `docker-compose.yml` does so with
+> its `uploads` volume.
 
 ---
 
 ## 9. Frontend Build
 
-From the repo root (npm workspaces: one install covers `VirtualBar.Web` and `VirtualBar.Web.Tests`):
+The Docker image builds the React app itself and the API serves it (section 0). Without Docker, build it from the repo
+root (npm workspaces: one install covers `VirtualBar.Web` and `VirtualBar.Web.Tests`):
 
 ```bash
 npm ci
@@ -129,6 +168,7 @@ npm run build
 ```
 
 Output is in `VirtualBar.Web/dist/`. Serve via:
+- the API itself: copy it into the API's `wwwroot`, as the Docker image does, **or**
 - Static hosting (Netlify, Vercel, Azure Static Web Apps), **or**
 - Nginx in front of the .NET API
 
@@ -141,6 +181,9 @@ Make sure the Vite proxy config (`vite.config.ts`) points to the production API 
 In production, log files land in `logs/` next to the binary. Make sure:
 - The directory has write permissions
 - Log aggregation or monitoring is in place (e.g. Seq, ELK, Azure Monitor)
+
+In the Docker image that is `/app/logs`, inside the container, so the files go with it. The same lines go to the
+console, which `docker logs` and the host's log service collect.
 
 ---
 
@@ -160,6 +203,8 @@ builder.Services.Configure<DataProtectionTokenProviderOptions>(options =>
 ```
 ASPNETCORE_ENVIRONMENT=Production
 ```
+
+The Docker image sets it.
 
 In Production: OpenAPI/Scalar UI are disabled automatically (see `Program.cs`).
 

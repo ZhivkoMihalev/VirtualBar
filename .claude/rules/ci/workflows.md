@@ -5,7 +5,7 @@ paths:
 
 # CI (GitHub Actions)
 
-`.github/workflows/ci.yml` runs on every PR to `master`, every push to `master`, and on demand. Two parallel jobs:
+`.github/workflows/ci.yml` runs on every PR to `master`, every push to `master`, and on demand. Three parallel jobs:
 
 ## Backend
 1. Restore → build (Release) → unit tests with coverage.
@@ -30,3 +30,16 @@ From the repo root:
 3. `npm run typecheck` (the tests)
 4. `npm test` (Vitest, no backend needed)
 5. `npm run build`
+
+## Docker image
+The image of `Dockerfile` (#185, `.claude/rules/deploy/docker-image.md`):
+1. `docker build`, with no cache between runs.
+2. Runs it on the host's network against a SQL Server 2022 service container, on a fresh database, with confirmation
+   off and no Claude calls.
+3. `.github/scripts/check-docker-image.sh` waits for the startup's migrations and seeding, then checks:
+   - `/` and the deep link `/catalog` serve the React app;
+   - an unknown `/api` route answers 404, and the API answers from the seeded catalog;
+   - a collector registers and uploads a bottle photo, which is served: the non-root user can write the uploads.
+4. Fails when the app logged an error (a Serilog `ERR` or `FTL` line), and prints the app's log.
+
+It pushes nothing: no registry, no deploy.

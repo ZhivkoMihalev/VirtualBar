@@ -11,12 +11,17 @@ Located in `VirtualBar.Api/Middleware/`. Registered in `Program.cs` in this exac
 UseCors
 → RequestResponseLoggingMiddleware   (outermost logger)
   → GlobalExceptionMiddleware        (catches unhandled exceptions)
-    → UseStaticFiles
+    → UseStaticFilesOfWebApp         (UseDefaultFiles + UseStaticFiles: the uploads and the React build)
     → UseRateLimiter                 (the auth rate limit, `RateLimiting:AuthPermitLimit`)
     → UseAuthentication
     → UseAuthorization
     → MapControllers
+    → MapWebApp                      (index.html for every page route, after the controllers)
 ```
+
+`UseStaticFilesOfWebApp` and `MapWebApp` (`WebAppExtensions`, #185) serve the React app when the web root holds its
+build, as in the Docker image; without one every request is answered as before. Details:
+`.claude/rules/deploy/docker-image.md`.
 
 ## RequestResponseLoggingMiddleware
 

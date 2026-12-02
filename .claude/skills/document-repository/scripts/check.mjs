@@ -16,7 +16,9 @@ const warn = (where, text) => warnings.push(`${where}: ${text}`);
 const files = tracked().concat(git('git ls-files --others --exclude-standard').split('\n').filter(Boolean));
 const folders = new Set(files.flatMap(f => f.split('/').slice(0, -1).map((_, i, p) => p.slice(0, i + 1).join('/'))));
 const sourceExt = /\.(cs|ts|tsx|js|mjs|json|yml|yaml|csproj|sh|css|html|props)$/;
-const sources = files.filter(f => sourceExt.test(f) && !/seed\.json$/.test(f) && !/^(\.claude|docs)\//.test(f) && exists(f));
+// A Dockerfile has no extension, but its names (`APP_UID`, `VirtualBar.Api.dll`) are code too (#185).
+const isSource = f => sourceExt.test(f) || /(^|\/)Dockerfile$/.test(f);
+const sources = files.filter(f => isSource(f) && !/seed\.json$/.test(f) && !/^(\.claude|docs)\//.test(f) && exists(f));
 // Words of the source code, plus the parts of every file name (`products.brandy.seed.json` names `brandy`).
 const words = new Set([...sources.map(read).join('\n').match(/[A-Za-z_][A-Za-z0-9_]*/g), ...files.join('\n').match(/[A-Za-z_][A-Za-z0-9_]*/g)]);
 const topFolders = new Set(files.filter(f => f.includes('/')).map(f => f.split('/')[0]));

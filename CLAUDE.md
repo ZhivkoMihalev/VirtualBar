@@ -107,6 +107,14 @@ also `npm run test:watch` and `npm run test:e2e:ui` / `test:e2e:debug` / `test:e
 
 The Vite dev server proxies `/api` and `/uploads` to `http://localhost:5000`.
 
+### Docker
+One image holds the API and the React build (`Dockerfile`, #185); details in `.claude/rules/deploy/docker-image.md`.
+
+```bash
+docker build -t virtualbar .   # the image: Node builds the app, the SDK publishes the API, ASP.NET Core runs both
+docker compose up --build      # with SQL Server, on http://localhost:8080 — first copy .env.example to .env and fill it in
+```
+
 ### Tests
 
 ```bash
@@ -176,6 +184,7 @@ Every other file has `paths` for the code it describes.
 - `frontend/`: `conventions.md` (auth, API layer, data, types, contexts, i18n, app shell and theme), `routing.md`, `shared-components.md`.
 - `testing/`: `backend.md` (service and integration tests), `http.md`, `frontend-unit.md`, `e2e.md`.
 - `ci/`: `workflows.md`, `migration-guard.md`, `e2e.md`, `codeql-and-dependabot.md`.
+- `deploy/`: `docker-image.md` (the one image, `docker-compose.yml`, the React app served by the API).
 
 ---
 

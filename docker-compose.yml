@@ -1,0 +1,51 @@
+# Runs the Docker image locally with SQL Server, to try it before a deploy (#185):
+#   cp .env.example .env      then fill it in (.env is gitignored)
+#   docker compose up --build
+# The app answers on http://localhost:8080. The database and the uploads live in named volumes, so both survive
+# `docker compose down`; `docker compose down --volumes` deletes them.
+name: virtualbar
+
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    volumes:
+      - db-data:/var/opt/mssql
+    healthcheck:
+      test: /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$$MSSQL_SA_PASSWORD" -Q "SELECT 1" -b -o /dev/null
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 10s
+
+  app:
+    build: .
+    image: virtualbar
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      # Startup migrates and seeds this database, creating it on the first run.
+      ConnectionStrings__Default: Server=db;Database=VirtualBar;User Id=sa;Password=${DB_PASSWORD};TrustServerCertificate=True
+      Jwt__Key: ${JWT_KEY:?Set JWT_KEY in .env}
+      AdminEmail: ${ADMIN_EMAIL:-}
+      # Off unless .env turns it on with SMTP settings: without them no confirmation email can be sent.
+      Identity__RequireConfirmedEmail: ${REQUIRE_CONFIRMED_EMAIL:-false}
+      Email__Username: ${SMTP_USERNAME:-}
+      Email__Password: ${SMTP_PASSWORD:-}
+      Email__FromAddress: ${SMTP_FROM_ADDRESS:-}
+      Email__FrontendBaseUrl: http://localhost:8080
+      # The price research calls Claude, which costs money: off unless .env turns it on with a key.
+      Anthropic__ApiKey: ${ANTHROPIC_API_KEY:-}
+      Anthropic__UseProviderStats: ${PRICE_RESEARCH:-false}
+      Pricing__RefreshEnabled: ${PRICE_RESEARCH:-false}
+    volumes:
+      - uploads:/app/wwwroot/uploads
+
+volumes:
+  db-data:
+  uploads:

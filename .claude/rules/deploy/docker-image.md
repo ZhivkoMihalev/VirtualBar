@@ -57,7 +57,12 @@ what each needs are in `PRODUCTION.md`.
 - `WebAppTests` pins all of it on a host whose web root holds a stand-in build (`.claude/rules/testing/http.md`).
 
 ## Locally: `docker-compose.yml`
-- `db`: SQL Server 2022 with its data in the `db-data` volume. It is healthy once `sqlcmd` answers.
+- `db`: SQL Server 2025 (`mssql/server:2025-latest`) with its data in the `db-data` volume. It is healthy once
+  `sqlcmd` answers.
+  - 2025, not 2022, so that a backup of a development database on SQL Server Express 2025 restores into it: SQL Server
+    never restores a backup of a newer version (#213). Azure SQL runs the newest engine anyway.
+  - A `db-data` volume that SQL Server 2022 created is upgraded in place on the first start.
+  - The CI service containers stay on 2022 (`.claude/rules/ci/workflows.md`); they start from a fresh database.
 - `app`: the image, built from `Dockerfile` and tagged `virtualbar`. It starts once `db` is healthy, on
   `http://localhost:8080`, and its startup migrates and seeds the `VirtualBar` database.
   - The uploads live in the `uploads` volume at `/app/wwwroot/uploads`, so they survive a new container.
@@ -65,6 +70,21 @@ what each needs are in `PRODUCTION.md`.
   - Email confirmation is off unless `.env` sets SMTP and `REQUIRE_CONFIRMED_EMAIL=true`.
   - The price research (Claude) is off unless `.env` sets `ANTHROPIC_API_KEY` and `PRICE_RESEARCH=true`.
 - `docker compose down --volumes` deletes the database and the uploads.
+
+### Starting from a copy of the development data (#213)
+The stack's database is a new one. To fill it with the development database instead, replacing everything in it:
+1. Back up the development database with `COPY_ONLY` to a folder both SQL Server's service account and you can read:
+   `sqlcmd -S localhost\SQLEXPRESS -E -C -Q "BACKUP DATABASE [VirtualBarDb] TO DISK = N'C:\Users\Public\Documents\VirtualBarDb.bak' WITH COPY_ONLY, INIT, FORMAT"`.
+   SQL Server's own `Backup` folder is not readable by your account.
+2. Stop the app (`docker compose stop app`), create `/var/opt/mssql/backup` in `virtualbar-db-1` as root, `docker cp`
+   the file there and `chown` it to `mssql`.
+3. Restore it as `VirtualBar` with `REPLACE`, moving `VirtualBarDb` and `VirtualBarDb_log` to `/var/opt/mssql/data/`,
+   through `/opt/mssql-tools18/bin/sqlcmd` in the container with the `sa` password from `$MSSQL_SA_PASSWORD`.
+4. `docker cp VirtualBar.Api/wwwroot/uploads/. virtualbar-app-1:/app/wwwroot/uploads/`, `chown` them to `$APP_UID`, and
+   `docker compose start app`. Its startup applies any newer migration.
+- The accounts come along with their passwords, but a login token of the development API does not work: `JWT_KEY`
+  differs, so everyone logs in again.
+- In Git Bash, set `MSYS_NO_PATHCONV=1` first, or it turns the container's `/var/opt/...` paths into Windows ones.
 
 ## In CI
 The **Docker image** job of `ci.yml` builds the image on every PR and checks it with

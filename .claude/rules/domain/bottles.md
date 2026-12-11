@@ -54,6 +54,10 @@ paths:
   (`.claude/rules/domain/offers.md`); the free bottles are `Quantity - ReservedQuantity`.
 - Set only by `OfferService` with conditional updates on the bottle row (accept `+ 1`, confirm and cancel `- 1`).
   Confirming also takes the bottle out (`Quantity - 1`) and soft-deletes the entry with its last bottle.
+- Those updates live in two helpers that auctions will share (#215):
+  - `BottleReservations`: reserves or frees n bottles of an entry; reserved bottles come off sale first;
+  - `BottleTransfer`: takes n reserved bottles out of the seller's entry and gives the buyer a copy, then its image.
+  - `BottleReservationsTests` and `BottleTransferTests` cover more than one bottle at a time.
 - A reserved bottle is neither for sale nor removable: listing offers only the free bottles, and removing an entry with
   one reserved answers `409`.
 - `BottleDto` returns it; the owner's panel says how many are reserved (`bottle.quantityReserved_one`/`_other`).

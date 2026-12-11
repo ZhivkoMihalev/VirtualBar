@@ -25,8 +25,8 @@
 | `POST` / `PUT` | `/api/auctions/deals/{dealId}/rating` | buyer or seller | as `/api/offers/{id}/rating` |
 
 - `GET /api/products/{id}` carries `Auctions` (slice 05); no new product route.
-- Errors: `{ error, reason }` with the reasons of slice 02. A bid's `409` body adds `auction` (the fresh
-  `AuctionDetailDto`), so the page updates without a second request.
+- Errors: `{ error, reason }` with the reasons of slice 02. A bid's `409` (`BidTooLow` after another bid,
+  `AuctionEnded`) body adds `auction` (the fresh `AuctionDetailDto`), so the page updates without a second request.
 - Full XML docs on every action, with every status code.
 
 ## Wiring
@@ -38,5 +38,7 @@
 ## Tests (`VirtualBar.HttpTests`, `.claude/rules/testing/http.md`)
 - The two anonymous reads added to `AnonymousEndpoints`; every other route `401` without a token.
 - `OwnershipTests`: edit, cancel, offer-next and release by another collector → `403`; confirm by the seller → `403`.
-- Status codes and JSON shape of start, bid (`201`/`200`, `400 BidTooLow`, `409 Outbid` with `auction`), and the
+- Status codes and JSON shape of start, bid (`201`/`200`, `400 BidTooLow`, `409 BidTooLow` with `auction`), and the
   startup guard (`StartupGuardTests`) for each setting.
+- **Parallel bids** (`AuctionBidConcurrencyTests`): 20 bids at once from several collectors on SQL Server; the
+  invariants of slice 03 hold. Run it several times while writing it; it must never be flaky.

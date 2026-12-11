@@ -26,8 +26,8 @@ Slice 06's list, run against SQL Server (`.claude/rules/testing/http.md`).
   statuses, the flow, the endpoints, the settings, the frontend, Related rules, and the design record line naming
   this folder.
 - Related rules both ways: `offers.md` (the shared `BottleTransfer`), `bottles.md` (`AuctionId`,
-  `AcquiredFromAuctionDealId`, the reservation), `deal-ratings.md` (auction deals), `notifications.md` (the new types,
-  `ResourceKind`), `badges.md` (the two badges, the counts), `pricing.md` (single-bottle lots), `wish-list.md` (the
+  `AcquiredFromAuctionDealId`, the reservation), `deal-ratings.md` (auction deals), `notifications.md` (the new types),
+  `badges.md` (the two badges, the counts), `pricing.md` (single-bottle lots), `wish-list.md` (the
   shared matching), `catalog.md` (the product page section), `frontend/routing.md` (`/auctions`, `/auction/:id`).
 - `CLAUDE.md`: a bullet in "What is VirtualBar", `auctions.md` in the `domain/` index line.
 - This overview's Status line names `auctions.md` once the feature is built.

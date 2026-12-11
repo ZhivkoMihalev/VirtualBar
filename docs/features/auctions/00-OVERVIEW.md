@@ -69,7 +69,6 @@ All new entities derive from `BaseEntity` unless said otherwise; all FKs `Delete
 | `CurrentPrice` | `decimal?` | null until the first bid |
 | `LeadingBidderId` | `Guid?` | FK → AppUser; the bidder of the current price |
 | `BidsCount` | `int` | kept with the current price in the bid's update |
-| `Version` | `int` | +1 on every bid; the condition of the bid's update |
 | `StartsAt` | `DateTime` | UTC |
 | `EndsAt` | `DateTime` | UTC; moved by late bids |
 | `Status` | `AuctionStatus` | see below |
@@ -145,8 +144,9 @@ Each buyer the lot is offered or sold to: the winner first, then the next bidder
 ## 4. Behaviour at a glance
 ```
 start ─▶ Auction Active, items reserved (ReservedQuantity += Quantity)
-  │ bids: UPDATE Auctions SET CurrentPrice, LeadingBidderId, BidsCount+1, Version+1, EndsAt=max(EndsAt, now+2m)
-  │       WHERE Id=@id AND Status=Active AND EndsAt>now AND Version=@seen      (0 rows → 409 with the new price)
+  │ bids: UPDATE Auctions SET CurrentPrice, LeadingBidderId, BidsCount+1, EndsAt=max(EndsAt, now+2m)
+  │       WHERE Id=@id AND Status=Active AND EndsAt>now AND @amount >= minimum(row's CurrentPrice)
+  │       + INSERT AuctionBid, one transaction             (0 rows → 409 with the fresh price and minimum)
   ├─ seller cancels (no bids) / admin cancels ─▶ Cancelled, bottles freed
   ▼ job: EndsAt ≤ now
   ├─ no bid, or reserve not met ─▶ Unsold, bottles freed
@@ -160,33 +160,43 @@ start ─▶ Auction Active, items reserved (ReservedQuantity += Quantity)
                        └─ release / 48 h / no bidder left ─▶ bottles freed
 ```
 
-## 5. Notifications (append to `NotificationType`, `ResourceId` = the auction unless said)
-| Type | To | When |
-|---|---|---|
-| `AuctionStarted` | the seller's followers | an auction starts |
-| `WishListMatch` (existing) | collectors whose wish matches an item | an auction starts (`ResourceId` = the auction; the bell must tell it from a bottle — slice 05) |
-| `AuctionFirstBid` | seller | the first bid |
-| `AuctionOutbid` | the previous leader | someone bids over them |
-| `AuctionEndingSoon` | bidders + watchers | 1 hour before `EndsAt`, once |
-| `AuctionWon` | winner | ended with them winning |
-| `AuctionLost` | the other bidders | ended, sold or unsold |
-| `AuctionEnded` | seller | ended, sold or unsold (the text says which) |
-| `AuctionCancelled` | bidders + watchers | an admin cancelled it |
-| `AuctionBuyerBackedOut` | seller | the buyer cancelled; decide in 48 h |
-| `AuctionLotOffered` | the next bidder | the seller offers them the lot; answer in 48 h |
-| `AuctionLotOfferAnswered` | seller | the next bidder said yes or no, or let it expire |
-| `SaleCompleted` (existing) | seller | the buyer confirmed receipt (`ResourceId` = the auction) |
-| `DealCancelled` (existing) | the other side | a deal awaiting receipt was cancelled |
-| `DealRated` (existing) | the rated side | as for offers |
+## 5. Notifications (append to `NotificationType`, `ResourceId` = the auction)
+Owner's decision (2026-12-11): **auction notifications have types of their own**, never an existing type with an
+auction id, so the type alone tells the bell where to go: no new column, no lookup, no existing notification changes.
+| Type | To | When | Actor |
+|---|---|---|---|
+| `AuctionStarted` | the seller's followers | an auction starts | seller |
+| `AuctionWishListMatch` | collectors whose wish matches an item | an auction starts | seller |
+| `AuctionFirstBid` | seller | the first bid | bidder |
+| `AuctionOutbid` | the previous leader | someone bids over them | the new bidder |
+| `AuctionEndingSoon` | bidders + watchers | 1 hour before `EndsAt`, once | seller |
+| `AuctionWon` | winner | ended with them winning | seller |
+| `AuctionLost` | the other bidders | ended, sold or unsold | seller |
+| `AuctionEnded` | seller | ended, sold or unsold; a lot back in the bar | seller |
+| `AuctionCancelled` | bidders + watchers | an admin cancelled it | the admin |
+| `AuctionBuyerBackedOut` | seller | the buyer cancelled; decide in 48 h | the buyer |
+| `AuctionLotOffered` | the next bidder | the seller offers them the lot; answer in 48 h | seller |
+| `AuctionLotOfferAnswered` | seller | the next bidder said yes or no, or let it expire | that bidder |
+| `AuctionSaleCompleted` | seller | the buyer confirmed receipt | the buyer |
+| `AuctionDealCancelled` | the other side | a deal awaiting receipt was cancelled | who cancelled |
+| `AuctionDealRated` | the rated side | as `DealRated` for offers | the rater |
 
-`NewBottleFromFollowing` goes to the buyer's followers when the lot arrives, as after an offer.
+- `Notification.ActorId` is required: the "Actor" column says who it is. The job's notifications name the seller,
+  whose auction it is.
+- `NewBottleFromFollowing` goes to the buyer's followers when the lot arrives, as after an offer (`ResourceId` = the
+  buyer's first new bottle).
 
 ## 6. What already exists (reuse, don't rebuild)
 - **The reservation** (`Bottle.ReservedQuantity`, `.claude/rules/domain/bottles.md`) and its guards.
 - **`OfferService`**: the conditional-update style, the reserve claim on the bottle row
   (`WHERE Quantity - ReservedQuantity >= n`), and `ConfirmReceiptAsync`'s copy of a bottle to the buyer (fields,
-  `ProductBarcodeRecorder`, the image copy). **Extract** that copy into a shared `BottleTransfer` helper used by both
-  services — never a second copy of the field list.
+  `ProductBarcodeRecorder`, the image copy). Both move into shared helpers in **PR 0**, before any auction code:
+  - **`BottleReservations`**: reserve n bottles of an entry (the conditional update, unlisting what it reserves as
+    the accept does) and free n of them;
+  - **`BottleTransfer`**: move n bottles of an entry to a buyer (the seller's entry shrinks or is soft-deleted, the
+    buyer's copy, the barcode, and the image copy after the commit).
+  - `OfferService` switches to them with no change of behaviour; the existing offer tests pass unchanged, which is
+    the proof. Never a second copy of the field list.
 - **`DealRatingService` / `DealRatingQueries`**: the window and the shown/hidden rule; they learn the auction deal.
 - **`NotificationService.CreateBulkAsync`**, **`WishListService`**'s matching (the query behind `WishListMatch` in
   `BottleService`), **`BadgeService.EvaluateAsync`**, **`InternalMarketPriceProvider`**.
@@ -224,7 +234,9 @@ stores `TermsAcceptedAt`.
   (`VirtualBar.HttpTests/Access/EndpointAccessTests.cs`).
 
 ## 9. Risks
-- **Bid races** — mitigated by the `Version` condition: exactly one of two concurrent bids changes the row.
+- **Bid races** — a bid is one atomic transaction whose `UPDATE` checks the minimum against the row's committed price
+  under an exclusive row lock (slice 03), so parallel bids are applied one after another and never conflict; proven
+  on SQL Server by the parallel HTTP test.
 - **The job runs twice** (two app instances) — every transition is conditional, so the second run changes nothing and
   sends nothing.
 - **Reserving many bottles at the start** — one conditional update per item inside one transaction, items ordered by
@@ -243,10 +255,27 @@ stores `TermsAcceptedAt`.
 - Splitting a lot's price per bottle for the price estimate.
 - Feed items for auctions.
 
-## 11. Slice index, dependencies & order
+## 11. Backend decisions (the owner's, 2026-12-11, second round)
+1. **The sale is a table of its own, `AuctionDeal`**, not an `Offer`: a lot holds many bottles and has states offers
+   do not. Offers do not change; what both share goes into the PR 0 helpers.
+2. **`DealRating` points at an offer or an auction deal**: two nullable FKs and a check constraint that exactly one
+   is set, so the hidden/shown rule, the window and the summaries stay one code over one table.
+3. **Bids are decided by the database against the current price, atomically** (slice 03): no version number, no
+   `SeenVersion`; a valid higher bid is never refused because another arrived first, and two bids can never both
+   pass the same minimum.
+4. **One `BackgroundService`** (`AuctionCloseJob`), no scheduling library: a bid after `EndsAt` is refused at once by
+   the `WHERE`, so a close up to a minute late changes nothing a buyer sees.
+5. **Three services**: `AuctionService` and `AuctionDealService`, each with its validation decorator, and
+   `AuctionCloser`, called only by the job, which takes no user input and so has no decorator; it handles each auction
+   on its own and logs a failure without stopping the others. Shared code with offers goes into the PR 0 helpers.
+6. **Notifications of their own** (§5), with the actor of each.
+7. **Three PRs** — §12. Nothing half-done reaches `master`, since testing happens there and then ships to Azure.
+
+## 12. Slice index, dependencies & order
 | Slice | Doc | Depends on | PR |
 |---|---|---|---|
-| 1 | `01-domain-migration.md` | — | 1 |
+| 0 | `BottleReservations` + `BottleTransfer` extracted from `OfferService` (§6) | — | 0 |
+| 1 | `01-domain-migration.md` | PR 0 merged | 1 |
 | 2 | `02-contracts-dtos.md` | 1 | 1 |
 | 3 | `03-auction-service.md` (start, edit, cancel, bid, watch, reads) | 2 | 1 |
 | 4 | `04-deals-and-job.md` (close, deals, next bidder, receipt, `AuctionCloseJob`) | 3 | 1 |
@@ -256,13 +285,18 @@ stores `TermsAcceptedAt`.
 | 8 | `08-frontend-auction-page.md` | 7 | 2 |
 | 9 | `09-tests-and-docs.md` (HTTP, E2E, the rule file) | 1–8 | 1 and 2 |
 
-**Order:** 1 → … → 6 with their service tests (PR 1, backend), then 7 → 8 with E2E (PR 2, frontend, `e2e` label).
+**PRs:**
+- **PR 0** — the two helpers, `OfferService` on them, no behaviour change; the offer tests unchanged and green.
+- **PR 1** — the whole backend, slices 1–6 with their tests and the HTTP tests, one commit per slice so it reads in
+  order. An auction works end to end through the API; nothing waits for a later PR.
+- **PR 2** — the frontend, slices 7–8, the E2E spec and the documentation; the `e2e` label after opening.
+
 Unlike earlier features, each backend slice carries its own tests: the deal logic is too large to test at the end.
 
-## 12. Verification protocol (REQUIRED)
+## 13. Verification protocol (REQUIRED)
 - Backend: `dotnet build` → 0 errors, no new warnings; `dotnet test VirtualBar.Tests` → `Failed: 0` with 100 % branch
   coverage on every new service, decorator and job method; `dotnet test VirtualBar.HttpTests` → `Failed: 0`.
 - Frontend: `npm run lint` → 0 problems; `npm test` → 0 failed; `npm run build` clean; click through in bg and en,
   logged in and out, at desktop and 375 px.
-- Issue status: `status: In Progress` when slice 1 starts, `status: Ready For Testing` when PR 2 is open; PRs say
+- Issue status: `status: In Progress` when PR 0 starts, `status: Ready For Testing` when PR 2 is open; PRs say
   `Part of #215`.

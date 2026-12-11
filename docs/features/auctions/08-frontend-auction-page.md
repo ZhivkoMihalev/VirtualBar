@@ -10,8 +10,8 @@
 - **Bidding** (logged in, not the seller, active):
   - the button **"Наддай +X"**, X being the increment, bidding exactly `NextMinimumBid`;
   - an amount field with "Наддай", refusing below `NextMinimumBid` before sending;
-  - both send `SeenVersion`; a `409 Outbid` replaces the auction with the returned one and says
-    "Някой те изпревари — цената вече е Y"; `AuctionEnded` reloads the page state.
+  - a `409 BidTooLow` replaces the auction with the returned one and says "Някой те изпревари — цената вече е Y,
+    минимумът е Z"; `AuctionEnded` shows the end. A higher bid that is still valid is simply accepted.
   - A visitor sees "Влез, за да наддаваш" with a login link that returns here.
 - **"Следи" / ☆** toggle (logged in, not the seller).
 - **History:** amount, time, "Наддаващ N" (or the name for the seller), "ти" on one's own bids, the leader marked.
@@ -29,8 +29,7 @@
   auction; the owner's panel hides "Пусни на аукцион" when no bottle is free.
 - **Product page:** a section "Аукциони" with `AuctionCard`s when `auctions` is not empty.
 - **`ReceiptReminder`:** also asks about auction deals awaiting the buyer's receipt.
-- **The bell:** every auction notification opens `/auction/:id`; `SaleCompleted`, `DealCancelled` and `DealRated`
-  with `ResourceKind = Auction` too.
+- **The bell:** every `Auction…` notification type opens `/auction/:id`; the existing types do not change.
 - **Badges:** the two new badges in the profile's badge grid and the bar's strip, with their i18n texts.
 
 ## Tests

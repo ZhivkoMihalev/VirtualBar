@@ -5,13 +5,12 @@
 ## Notifications
 - The types of overview §5, each sent **after** its commit, from the slice that owns the step.
 - The text names the auction's title (the `name` argument of `CreateAsync` / `CreateBulkAsync`).
-- `ResourceId` is the auction for every auction type and for `SaleCompleted` / `DealCancelled` / `DealRated` of an
-  auction deal. The frontend tells an auction from an offer by the type, and for the three shared types by a new
-  `ResourceKind` on `NotificationDto` (`Offer`, `Auction`, `Bottle`…, computed from the type and the stored id), so no
-  existing notification changes.
+- `ResourceId` is always the auction, and every type is an auction type of its own (overview §5): the bell routes by
+  the type alone. No existing type is reused for an auction; no column is added to `Notification`.
+- The actor of each type is the one in overview §5.
 
 ## Wish list
-- On start, every collector (not the seller) whose wish matches **any** item gets one `WishListMatch` for the auction,
+- On start, every collector (not the seller) whose wish matches **any** item gets one `AuctionWishListMatch`,
   with the same matching as a listed bottle (product, distillery, category — `.claude/rules/domain/wish-list.md`).
 - Move the matching query out of `BottleService` into a helper both use, so the rule stays in one place.
 
@@ -33,6 +32,7 @@ decision 11).
 - New endpoints in slice 06: `POST` / `PUT /api/auctions/deals/{dealId}/rating`.
 - `DealRatingDto` says which kind of deal it was and its title (the bottle name or the auction title).
 - The summaries count both kinds.
+- The rated side gets `AuctionDealRated` (never the stars), as `DealRated` for offers.
 
 ## The bar tag and the product page
 - `BottleDto` gets `AuctionId?`: the active auction holding this entry, for everyone (auctions are public).

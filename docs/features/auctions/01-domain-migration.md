@@ -1,6 +1,6 @@
 # 01 — Domain & Migration
 
-> Depends on: **—** · Read `00-OVERVIEW.md` first (§3 is the data model).
+> Depends on: **PR 0 merged** · Read `00-OVERVIEW.md` first (§3 is the data model).
 
 ## Goal
 The entities, enums and EF configuration of the auction, the changes to `DealRating` and `Bottle`, and one additive
@@ -27,7 +27,8 @@ migration.
 2. **`Bottle`**: `AcquiredFromAuctionDealId` `Guid?` + FK.
 3. **`NotificationType`**: append, in this order, `AuctionStarted`, `AuctionFirstBid`, `AuctionOutbid`,
    `AuctionEndingSoon`, `AuctionWon`, `AuctionLost`, `AuctionEnded`, `AuctionCancelled`, `AuctionBuyerBackedOut`,
-   `AuctionLotOffered`, `AuctionLotOfferAnswered`.
+   `AuctionLotOffered`, `AuctionLotOfferAnswered`, `AuctionWishListMatch`, `AuctionSaleCompleted`,
+   `AuctionDealCancelled`, `AuctionDealRated` (overview §5).
 4. **Badges**: append `FirstAuctionSold`, `Auctioneer5` to `BadgeType`; `AuctionSold` to `BadgeTrigger`;
    `AuctionsSold` to `BadgeCountKind`; two rows in `BadgeCatalog` (thresholds 1 and 5).
 

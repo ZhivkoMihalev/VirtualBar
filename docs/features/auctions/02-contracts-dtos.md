@@ -10,7 +10,7 @@ them.
 - `StartAuctionRequest`: `Title?`, `Description?`, `Currency`, `StartingPrice`, `MinIncrement?`, `ReservePrice?`,
   `DurationDays`, `Items` (`[{ BottleId, Quantity }]`), `AcceptLegalNotice`.
 - `EditAuctionRequest`: `Title`, `Description?`, `StartingPrice`, `MinIncrement?`, `ReservePrice?`.
-- `PlaceBidRequest`: `Amount`, `SeenVersion` (the `Version` the page showed).
+- `PlaceBidRequest`: `Amount`. Nothing else: the database decides against the current price (overview §11.3).
 - `AuctionListQuery`: `Category?`, `Page`, `PageSize` (clamped 1–48, default 24).
 
 ## DTOs
@@ -21,7 +21,7 @@ them.
   quantity), `StartingPrice`, `MinIncrement` (the effective one), `NextMinimumBid`, `ReserveMet` (`bool?`: null
   without a reserve), `ReservePrice` (the seller only), `Bids` (`AuctionBidDto`: `Amount`, `PlacedAt`,
   `BidderLabel` — "Наддаващ N" as a number `BidderNumber`, the real name for the seller only, `IsMine`),
-  `IsLeading`, `IsWatching`, `CanEdit` (seller, no bid), `Version`, `ServerNow`, `Deal` (`AuctionDealDto?`, for its
+  `IsLeading`, `IsWatching`, `CanEdit` (seller, no bid), `ServerNow`, `Deal` (`AuctionDealDto?`, for its
   buyer and the seller only), `PendingSellerDecision` (seller only: the next bidder and their price, or null).
 - `AuctionDealDto`: `Id`, `BuyerId`, `BuyerDisplayName`, `Price`, `Status`, `AnswerDueAt`, `SellerDecisionDueAt`,
   `RatingClosesAt`, `MyRating` (as `OfferDto` does).
@@ -29,8 +29,8 @@ them.
 
 ## Error reasons
 `AuctionErrorReasons` in `VirtualBar.Application/Common`, API contract, never renamed:
-`NoBottleLeft` (a bottle of the lot is no longer free), `BidTooLow` (with the fresh minimum),
-`Outbid` (the `SeenVersion` is stale: someone bid first), `AuctionEnded`, `TooManyRunning`, `HasBids`
+`NoBottleLeft` (a bottle of the lot is no longer free), `BidTooLow` (below the minimum: `400` from the decorator's
+fast path, `409` with the fresh auction when another bid raised the price first), `AuctionEnded`, `TooManyRunning`, `HasBids`
 (edit or cancel after a bid).
 
 ## Options

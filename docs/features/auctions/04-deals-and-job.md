@@ -5,6 +5,9 @@
 ## Goal
 What happens from the end of an auction to the bottles in the buyer's bar: `AuctionCloser`, `AuctionDealService` +
 `AuctionDealValidationDecorator`, and the hosted `AuctionCloseJob`.
+- `AuctionCloser` is called only by the job and takes no user input, so it has **no decorator** (overview §11.5).
+  Each auction or deal is handled in its own transaction and `try/catch`: a failure is logged with the auction's id
+  and the batch goes on, so one broken auction never stops the others.
 
 ## `AuctionCloseJob`
 A `BackgroundService` like `PreWarmRefreshJob`: every `JobIntervalSeconds` it opens a scope and calls, in order,
@@ -28,11 +31,11 @@ bid that moves the end does not send it again.
 - **`ConfirmReceiptAsync(dealId)`** — the buyer only (`403`), `AwaitingReceipt` (`409`). One transaction:
   `Completed`, `CompletedAt`; for each item the seller's entry loses `Quantity` and `ReservedQuantity` by the item's
   quantity and is soft-deleted with its last bottle; the buyer gets one entry per item, with the item's quantity,
-  through the shared **`BottleTransfer`** helper extracted from `OfferService.ConfirmReceiptAsync`
-  (`AcquiredFromAuctionDealId` set). After the commit: the image copies, `SaleCompleted` to the seller,
+  through the shared **`BottleTransfer`** helper of PR 0 (`AcquiredFromAuctionDealId` set). After the commit: the
+  image copies, `AuctionSaleCompleted` to the seller,
   `NewBottleFromFollowing` to the buyer's followers (once per lot), the badges (slice 05).
 - **`CancelAsync(dealId)`** — buyer or seller (`403`), `AwaitingReceipt` (`409`): `Cancelled`, `CancelledAt`,
-  `CancelledByBuyer`. `DealCancelled` to the other side.
+  `CancelledByBuyer`. `AuctionDealCancelled` to the other side.
   - By the **seller**: the bottles are freed in the same transaction; the lot is over.
   - By the **buyer**: the bottles stay reserved; `SellerDecisionDueAt = now + DecisionHours`;
     `AuctionBuyerBackedOut` to the seller, naming the next bidder and their price, or saying there is none.
@@ -55,8 +58,8 @@ bid that moves the end does not send it again.
 - Both by conditional updates; a deal awaiting receipt never expires.
 
 ## Freeing the bottles
-One helper used by cancel, unsold, release and expiry: for each item `ReservedQuantity - q` (never below 0), in
-`BottleId` order, in the caller's transaction. The bottles stay off sale, as after a cancelled offer.
+`BottleReservations` (PR 0), used by cancel, unsold, release and expiry: for each item `ReservedQuantity - q` (never
+below 0), in `BottleId` order, in the caller's transaction. The bottles stay off sale, as after a cancelled offer.
 
 ## Tests (`AuctionCloserTests`, `AuctionDealServiceTests`, `AuctionDealValidationDecoratorTests`,
 `AuctionCloseJobTests`)

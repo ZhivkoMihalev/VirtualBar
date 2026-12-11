@@ -64,6 +64,8 @@ paths:
 
 ### AcquiredFromOfferId (#130)
 - Set on the buyer's copy of a bottle when they confirm a deal; never by a client.
+- The copy is saved soft-deleted and restored when the buyer adds it to their bar (#218,
+  `.claude/rules/domain/offers.md`); `OfferService.AddToBarAsync` finds it by this column.
 - `BottleDto` returns the seller as `AcquiredFromUserId` / `AcquiredFromDisplayName` (null for a bottle added by hand);
   the bottle panel shows "Купена от <seller>" with a link to their bar.
 
@@ -229,8 +231,8 @@ Bottle code also does work that other rule files describe:
 - `BottleLikeService.LikeAsync` sends `BottleLiked` and evaluates the owner's badges (`LikeReceived`);
   `BottleCommentService.AddCommentAsync` sends `BottleCommented`.
 - `ListForSaleAsync` accepts only the supported currencies (`.claude/rules/domain/currencies.md`).
-- A deal reserves a bottle, takes it off sale, and moves it to the buyer's bar when they confirm receipt
-  (`.claude/rules/domain/offers.md`).
+- A deal reserves a bottle, takes it off sale, takes it out of the seller's bar when the buyer confirms receipt, and
+  puts it in the buyer's bar when they choose to add it (`.claude/rules/domain/offers.md`).
 - `BottleImageService.LinkImageAsync` gives a bottle its catalog product's `ImageUrl` (`.claude/rules/domain/catalog.md`).
 - Notification types: `.claude/rules/domain/notifications.md`. Badges: `.claude/rules/domain/badges.md`. A bottle's price estimate
   and the collection value: `.claude/rules/domain/pricing.md`.

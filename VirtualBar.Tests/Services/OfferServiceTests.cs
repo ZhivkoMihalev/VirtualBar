@@ -1565,11 +1565,12 @@ public sealed class OfferServiceTests
     }
 
     /// <summary>
-    /// The buyer confirms (#130): the deal completes, one bottle leaves the seller's entry, and a copy of it joins
-    /// the buyer's bar with its catalog link, distillery and barcode, which is recorded for the product.
+    /// The buyer confirms (#130): the deal completes, one bottle leaves the seller's entry, and the buyer gets a copy of it
+    /// with its catalog link, distillery and barcode, which is recorded for the product. The copy waits hidden until the
+    /// buyer adds it to their bar (#218).
     /// </summary>
     [Fact]
-    public async Task ConfirmReceiptAsync_WhenValid_CompletesTheDealAndMovesOneBottleToTheBuyer()
+    public async Task ConfirmReceiptAsync_WhenValid_CompletesTheDealAndKeepsTheBuyersCopyHidden()
     {
         var db = CreateSqliteDbContext();
         var product = SeedProduct(db);
@@ -1583,6 +1584,7 @@ public sealed class OfferServiceTests
         Assert.True(result.Success);
         Assert.Equal(OfferStatus.Accepted, result.Data!.Status);
         Assert.NotNull(result.Data.CompletedAt);
+        Assert.Equal(OfferBarChoice.Pending, result.Data.BarChoice);
 
         db.ChangeTracker.Clear();
         var sellerBottle = (await db.Bottles.FindAsync(bottle.Id))!;
@@ -1608,6 +1610,8 @@ public sealed class OfferServiceTests
         Assert.Equal(1, bought.Quantity);
         Assert.False(bought.IsForSale);
         Assert.Equal(offer.Id, bought.AcquiredFromOfferId);
+        Assert.True(bought.IsDeleted);
+        Assert.NotNull(bought.DeletedAt);
         Assert.Empty(bought.Images);
         Assert.True(await db.ProductBarcodes.AnyAsync(b =>
             b.ProductId == product.Id && b.Barcode == "5000281005409" && b.AddedByUserId == buyer.Id));
@@ -1652,11 +1656,15 @@ public sealed class OfferServiceTests
         Assert.False(await db.ProductBarcodes.AnyAsync());
     }
 
+    /// <summary>
+    /// The seller is told, the buyer is asked whether to add the bottle (#218), and the deal badges are evaluated. The
+    /// buyer's followers hear nothing and <c>BottleAdded</c> waits: the bottle is not in the bar yet.
+    /// </summary>
     [Fact]
-    public async Task ConfirmReceiptAsync_WhenValid_NotifiesTheSellerAndTheBuyersFollowersAndEvaluatesBadges()
+    public async Task ConfirmReceiptAsync_WhenValid_NotifiesTheSellerAsksTheBuyerAndEvaluatesTheDealBadges()
     {
         var db = CreateSqliteDbContext();
-        var (seller, buyer, _, offer) = SeedDealAwaitingReceipt(db);
+        var (seller, buyer, _, offer) = SeedDealAwaitingReceipt(db, name: "16 Year Old");
         var follower = SeedUser(db, "Follower");
         db.UserFollows.Add(new UserFollow { FollowerId = follower.Id, FollowedId = buyer.Id });
         db.SaveChanges();
@@ -1667,44 +1675,16 @@ public sealed class OfferServiceTests
         var result = await service.ConfirmReceiptAsync(offer.Id, CancellationToken.None);
 
         Assert.True(result.Success);
-        var bought = await BoughtBottleAsync(db, buyer.Id);
-        notificationMock.Verify(n => n.CreateAsync(
-            seller.Id, NotificationType.SaleCompleted, offer.Id, "Lagavulin 16", It.IsAny<CancellationToken>()), Times.Once);
-        notificationMock.Verify(n => n.CreateBulkAsync(
-            It.Is<IEnumerable<Guid>>(ids => ids.SequenceEqual(new[] { follower.Id })),
-            NotificationType.NewBottleFromFollowing, bought.Id, "Lagavulin 16", It.IsAny<CancellationToken>()), Times.Once);
-        badgeMock.Verify(b => b.EvaluateAsync(seller.Id, BadgeTrigger.OfferAccepted, It.IsAny<CancellationToken>()), Times.Once);
-        badgeMock.Verify(b => b.EvaluateAsync(buyer.Id, BadgeTrigger.OfferAccepted, It.IsAny<CancellationToken>()), Times.Once);
-        badgeMock.Verify(b => b.EvaluateAsync(buyer.Id, BadgeTrigger.BottleAdded, It.IsAny<CancellationToken>()), Times.Once);
-    }
-
-    /// <summary>
-    /// The buyer's followers read "16 Year Old" with no brand (#179). A bought bottle linked to a product is named with
-    /// the product's brand, as when a collector adds it.
-    /// </summary>
-    [Fact]
-    public async Task ConfirmReceiptAsync_WhenTheBottleIsLinkedToABrandedProduct_NamesItWithTheBrandForTheFollowers()
-    {
-        var db = CreateSqliteDbContext();
-        var product = SeedProduct(db);
-        var (seller, buyer, _, offer) = SeedDealAwaitingReceipt(db, productId: product.Id, name: "16 Year Old");
-        var follower = SeedUser(db, "Follower");
-        db.UserFollows.Add(new UserFollow { FollowerId = follower.Id, FollowedId = buyer.Id });
-        db.SaveChanges();
-        var notificationMock = new Mock<INotificationService>();
-        var service = CreateOfferService(db, buyer.Id, notificationMock.Object);
-
-        var result = await service.ConfirmReceiptAsync(offer.Id, CancellationToken.None);
-
-        Assert.True(result.Success);
-        var bought = await BoughtBottleAsync(db, buyer.Id);
-        notificationMock.Verify(n => n.CreateBulkAsync(
-            It.Is<IEnumerable<Guid>>(ids => ids.SequenceEqual(new[] { follower.Id })),
-            NotificationType.NewBottleFromFollowing, bought.Id, "Lagavulin · 16 Year Old", It.IsAny<CancellationToken>()),
-            Times.Once);
-        // The seller's own "sale completed" is about their own bottle and keeps its name.
         notificationMock.Verify(n => n.CreateAsync(
             seller.Id, NotificationType.SaleCompleted, offer.Id, "16 Year Old", It.IsAny<CancellationToken>()), Times.Once);
+        notificationMock.Verify(n => n.CreateSystemAsync(
+            buyer.Id, NotificationType.AddToBarOffered, offer.Id, "16 Year Old", It.IsAny<CancellationToken>()), Times.Once);
+        notificationMock.Verify(n => n.CreateBulkAsync(
+            It.IsAny<IEnumerable<Guid>>(), It.IsAny<NotificationType>(), It.IsAny<Guid?>(), It.IsAny<string?>(),
+            It.IsAny<CancellationToken>()), Times.Never);
+        badgeMock.Verify(b => b.EvaluateAsync(seller.Id, BadgeTrigger.OfferAccepted, It.IsAny<CancellationToken>()), Times.Once);
+        badgeMock.Verify(b => b.EvaluateAsync(buyer.Id, BadgeTrigger.OfferAccepted, It.IsAny<CancellationToken>()), Times.Once);
+        badgeMock.Verify(b => b.EvaluateAsync(buyer.Id, BadgeTrigger.BottleAdded, It.IsAny<CancellationToken>()), Times.Never);
     }
 
     /// <summary>An uploaded cover is copied, so the seller deleting their own image later leaves the buyer's (#130).</summary>
@@ -1834,6 +1814,295 @@ public sealed class OfferServiceTests
 
         db.ChangeTracker.Clear();
         Assert.Equal(OfferStatus.Accepted, (await db.Offers.FindAsync(offer.Id))!.Status);
+    }
+
+    #endregion
+
+    #region AddToBarAsync / SkipAddToBarAsync
+
+    /// <summary>A completed deal whose bottle waits for the buyer's choice (#218), made through the real confirmation.</summary>
+    private static async Task<(AppUser Seller, AppUser Buyer, Offer Offer)> SeedCompletedDealAsync(
+        AppDbContext db, Guid? productId = null, string name = "Lagavulin 16")
+    {
+        var (seller, buyer, _, offer) = SeedDealAwaitingReceipt(db, productId: productId, name: name);
+        var confirmed = await CreateInnerOfferService(db, buyer.Id).ConfirmReceiptAsync(offer.Id, CancellationToken.None);
+        Assert.True(confirmed.Success);
+        db.ChangeTracker.Clear();
+        return (seller, buyer, offer);
+    }
+
+    private static Task SetBarChoiceAsync(AppDbContext db, Guid offerId, OfferBarChoice choice) =>
+        db.Offers.Where(o => o.Id == offerId).ExecuteUpdateAsync(s => s.SetProperty(o => o.BarChoice, choice));
+
+    [Fact]
+    public async Task AddToBarAsync_WhenNotFound_ReturnsNotFound()
+    {
+        var db = CreateDbContext();
+        var service = CreateOfferService(db, Guid.NewGuid());
+
+        var result = await service.AddToBarAsync(Guid.NewGuid(), CancellationToken.None);
+
+        Assert.Equal(ErrorCode.NotFound, result.ErrorCode);
+    }
+
+    [Fact]
+    public async Task AddToBarAsync_WhenOfferSoftDeleted_ReturnsNotFound()
+    {
+        var db = CreateDbContext();
+        var seller = SeedUser(db, "Seller");
+        var buyer = SeedUser(db, "Buyer");
+        var bottle = SeedBottle(db, seller.Id);
+        var offer = SeedOffer(db, bottle.Id, buyer.Id, seller.Id, OfferStatus.Accepted, isDeleted: true);
+        var service = CreateOfferService(db, buyer.Id);
+
+        var result = await service.AddToBarAsync(offer.Id, CancellationToken.None);
+
+        Assert.Equal(ErrorCode.NotFound, result.ErrorCode);
+    }
+
+    [Fact]
+    public async Task AddToBarAsync_WhenTheSellerAsks_ReturnsForbidden()
+    {
+        var db = CreateSqliteDbContext();
+        var (seller, _, offer) = await SeedCompletedDealAsync(db);
+        var service = CreateOfferService(db, seller.Id);
+
+        var result = await service.AddToBarAsync(offer.Id, CancellationToken.None);
+
+        Assert.Equal(ErrorCode.Forbidden, result.ErrorCode);
+        Assert.Equal("Only the buyer can choose what to do with the bottle.", result.Error);
+    }
+
+    [Theory]
+    [InlineData(OfferStatus.Pending)]
+    [InlineData(OfferStatus.AwaitingReceipt)]
+    [InlineData(OfferStatus.Cancelled)]
+    public async Task AddToBarAsync_WhenTheDealIsNotCompleted_ReturnsConflict(OfferStatus status)
+    {
+        var db = CreateDbContext();
+        var seller = SeedUser(db, "Seller");
+        var buyer = SeedUser(db, "Buyer");
+        var bottle = SeedBottle(db, seller.Id);
+        var offer = SeedOffer(db, bottle.Id, buyer.Id, seller.Id, status);
+        offer.BarChoice = OfferBarChoice.Pending;
+        db.SaveChanges();
+        var service = CreateOfferService(db, buyer.Id);
+
+        var result = await service.AddToBarAsync(offer.Id, CancellationToken.None);
+
+        Assert.Equal(ErrorCode.Conflict, result.ErrorCode);
+        Assert.Equal(OfferService.NotAwaitingBarChoiceMessage, result.Error);
+    }
+
+    /// <summary>A deal completed before #218 reads as added: its bottle went to the buyer's bar on confirmation.</summary>
+    [Fact]
+    public async Task AddToBarAsync_WhenTheBottleIsAlreadyAdded_ReturnsConflict()
+    {
+        var db = CreateDbContext();
+        var seller = SeedUser(db, "Seller");
+        var buyer = SeedUser(db, "Buyer");
+        var bottle = SeedBottle(db, seller.Id);
+        var offer = SeedOffer(db, bottle.Id, buyer.Id, seller.Id, OfferStatus.Accepted);
+        var service = CreateOfferService(db, buyer.Id);
+
+        var result = await service.AddToBarAsync(offer.Id, CancellationToken.None);
+
+        Assert.Equal(ErrorCode.Conflict, result.ErrorCode);
+    }
+
+    [Fact]
+    public async Task AddToBarAsync_WithCancelledToken_Throws()
+    {
+        var db = CreateDbContext();
+        var service = CreateOfferService(db, Guid.NewGuid());
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => service.AddToBarAsync(Guid.NewGuid(), cts.Token));
+    }
+
+    /// <summary>
+    /// "Add to bar" (#218): the hidden copy joins the buyer's bar as their newest bottle, the buyer's followers hear of it,
+    /// named with the product's brand (#179), and <c>BottleAdded</c> is evaluated.
+    /// </summary>
+    [Fact]
+    public async Task AddToBarAsync_WhenTheBuyerAnswers_AddsTheBottleNotifiesTheFollowersAndEvaluatesTheBadge()
+    {
+        var db = CreateSqliteDbContext();
+        var product = SeedProduct(db);
+        var (_, buyer, offer) = await SeedCompletedDealAsync(db, productId: product.Id, name: "16 Year Old");
+        var follower = SeedUser(db, "Follower");
+        db.UserFollows.Add(new UserFollow { FollowerId = follower.Id, FollowedId = buyer.Id });
+        db.SaveChanges();
+        var confirmedAt = (await BoughtBottleAsync(db, buyer.Id)).CreatedAt;
+        var notificationMock = new Mock<INotificationService>();
+        var badgeMock = new Mock<IBadgeService>();
+        var service = CreateOfferService(db, buyer.Id, notificationMock.Object, badgeMock.Object);
+
+        var result = await service.AddToBarAsync(offer.Id, CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.Equal(OfferBarChoice.Added, result.Data!.BarChoice);
+        var bought = await BoughtBottleAsync(db, buyer.Id);
+        Assert.False(bought.IsDeleted);
+        Assert.Null(bought.DeletedAt);
+        Assert.True(bought.CreatedAt >= confirmedAt);
+        Assert.Equal(OfferBarChoice.Added, (await db.Offers.FindAsync(offer.Id))!.BarChoice);
+        notificationMock.Verify(n => n.CreateBulkAsync(
+            It.Is<IEnumerable<Guid>>(ids => ids.SequenceEqual(new[] { follower.Id })),
+            NotificationType.NewBottleFromFollowing, bought.Id, "Lagavulin · 16 Year Old", It.IsAny<CancellationToken>()),
+            Times.Once);
+        badgeMock.Verify(b => b.EvaluateAsync(buyer.Id, BadgeTrigger.BottleAdded, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task AddToBarAsync_WhenTheBuyerFirstSaidNo_AddsTheBottle()
+    {
+        var db = CreateSqliteDbContext();
+        var (_, buyer, offer) = await SeedCompletedDealAsync(db);
+        await SetBarChoiceAsync(db, offer.Id, OfferBarChoice.Skipped);
+        var service = CreateOfferService(db, buyer.Id);
+
+        var result = await service.AddToBarAsync(offer.Id, CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.False((await BoughtBottleAsync(db, buyer.Id)).IsDeleted);
+    }
+
+    /// <summary>A double click: the second request passed the decorator before the first added the bottle.</summary>
+    [Fact]
+    public async Task AddToBarAsync_WhenTheBottleWasJustAdded_ReturnsConflictAndNotifiesNobody()
+    {
+        var db = CreateSqliteDbContext();
+        var (_, buyer, offer) = await SeedCompletedDealAsync(db);
+        await SetBarChoiceAsync(db, offer.Id, OfferBarChoice.Added);
+        var notificationMock = new Mock<INotificationService>();
+        var inner = CreateInnerOfferService(db, buyer.Id, notificationMock.Object);
+
+        var result = await inner.AddToBarAsync(offer.Id, CancellationToken.None);
+
+        Assert.Equal(ErrorCode.Conflict, result.ErrorCode);
+        Assert.True((await BoughtBottleAsync(db, buyer.Id)).IsDeleted);
+        notificationMock.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task AddToBarAsync_WhenTheBoughtBottleIsGone_ReturnsConflictAndRollsBack()
+    {
+        var db = CreateSqliteDbContext();
+        var seller = SeedUser(db, "Seller");
+        var buyer = SeedUser(db, "Buyer");
+        var bottle = SeedBottle(db, seller.Id);
+        var offer = SeedOffer(db, bottle.Id, buyer.Id, seller.Id, OfferStatus.Accepted);
+        await SetBarChoiceAsync(db, offer.Id, OfferBarChoice.Pending);
+        db.ChangeTracker.Clear();
+        var service = CreateOfferService(db, buyer.Id);
+
+        var result = await service.AddToBarAsync(offer.Id, CancellationToken.None);
+
+        Assert.Equal(ErrorCode.Conflict, result.ErrorCode);
+        Assert.Equal("The bought bottle is no longer there.", result.Error);
+        db.ChangeTracker.Clear();
+        Assert.Equal(OfferBarChoice.Pending, (await db.Offers.FindAsync(offer.Id))!.BarChoice);
+    }
+
+    [Fact]
+    public async Task SkipAddToBarAsync_WhenNotFound_ReturnsNotFound()
+    {
+        var db = CreateDbContext();
+        var service = CreateOfferService(db, Guid.NewGuid());
+
+        var result = await service.SkipAddToBarAsync(Guid.NewGuid(), CancellationToken.None);
+
+        Assert.Equal(ErrorCode.NotFound, result.ErrorCode);
+    }
+
+    [Fact]
+    public async Task SkipAddToBarAsync_WhenTheSellerAsks_ReturnsForbidden()
+    {
+        var db = CreateSqliteDbContext();
+        var (seller, _, offer) = await SeedCompletedDealAsync(db);
+        var service = CreateOfferService(db, seller.Id);
+
+        var result = await service.SkipAddToBarAsync(offer.Id, CancellationToken.None);
+
+        Assert.Equal(ErrorCode.Forbidden, result.ErrorCode);
+    }
+
+    [Theory]
+    [InlineData(OfferBarChoice.Added)]
+    [InlineData(OfferBarChoice.Skipped)]
+    public async Task SkipAddToBarAsync_WhenTheBuyerHasAlreadyAnswered_ReturnsConflict(OfferBarChoice choice)
+    {
+        var db = CreateSqliteDbContext();
+        var (_, buyer, offer) = await SeedCompletedDealAsync(db);
+        await SetBarChoiceAsync(db, offer.Id, choice);
+        var service = CreateOfferService(db, buyer.Id);
+
+        var result = await service.SkipAddToBarAsync(offer.Id, CancellationToken.None);
+
+        Assert.Equal(ErrorCode.Conflict, result.ErrorCode);
+        Assert.Equal(OfferService.NotAwaitingBarChoiceMessage, result.Error);
+    }
+
+    [Fact]
+    public async Task SkipAddToBarAsync_WhenTheDealIsNotCompleted_ReturnsConflict()
+    {
+        var db = CreateDbContext();
+        var seller = SeedUser(db, "Seller");
+        var buyer = SeedUser(db, "Buyer");
+        var bottle = SeedBottle(db, seller.Id, reservedQuantity: 1);
+        var offer = SeedOffer(db, bottle.Id, buyer.Id, seller.Id, OfferStatus.AwaitingReceipt);
+        offer.BarChoice = OfferBarChoice.Pending;
+        db.SaveChanges();
+        var service = CreateOfferService(db, buyer.Id);
+
+        var result = await service.SkipAddToBarAsync(offer.Id, CancellationToken.None);
+
+        Assert.Equal(ErrorCode.Conflict, result.ErrorCode);
+    }
+
+    [Fact]
+    public async Task SkipAddToBarAsync_WithCancelledToken_Throws()
+    {
+        var db = CreateDbContext();
+        var service = CreateOfferService(db, Guid.NewGuid());
+        using var cts = new CancellationTokenSource();
+        cts.Cancel();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(() => service.SkipAddToBarAsync(Guid.NewGuid(), cts.Token));
+    }
+
+    /// <summary>"No, thanks" (#218): the bottle stays hidden, and nobody hears of it.</summary>
+    [Fact]
+    public async Task SkipAddToBarAsync_WhenTheBuyerSaysNo_KeepsTheBottleHidden()
+    {
+        var db = CreateSqliteDbContext();
+        var (_, buyer, offer) = await SeedCompletedDealAsync(db);
+        var notificationMock = new Mock<INotificationService>();
+        var badgeMock = new Mock<IBadgeService>();
+        var service = CreateOfferService(db, buyer.Id, notificationMock.Object, badgeMock.Object);
+
+        var result = await service.SkipAddToBarAsync(offer.Id, CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.Equal(OfferBarChoice.Skipped, result.Data!.BarChoice);
+        Assert.True((await BoughtBottleAsync(db, buyer.Id)).IsDeleted);
+        notificationMock.VerifyNoOtherCalls();
+        badgeMock.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task SkipAddToBarAsync_WhenTheBuyerJustAnswered_ReturnsConflict()
+    {
+        var db = CreateSqliteDbContext();
+        var (_, buyer, offer) = await SeedCompletedDealAsync(db);
+        await SetBarChoiceAsync(db, offer.Id, OfferBarChoice.Added);
+        var inner = CreateInnerOfferService(db, buyer.Id);
+
+        var result = await inner.SkipAddToBarAsync(offer.Id, CancellationToken.None);
+
+        Assert.Equal(ErrorCode.Conflict, result.ErrorCode);
     }
 
     #endregion

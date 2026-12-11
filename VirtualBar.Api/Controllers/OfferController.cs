@@ -100,7 +100,39 @@ public sealed class OfferController(IOfferService offerService, IDealRatingServi
             : result.ToActionResult(this);
     }
 
-    /// <summary>Confirms that the buyer received the bottle of an accepted deal: the bottle moves to their bar.</summary>
+    /// <summary>Adds the bottle of a completed deal to the buyer's bar (#218), also after they first said no.</summary>
+    /// <param name="id">The offer identifier.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <response code="200">Bottle added; returns the updated offer.</response>
+    /// <response code="403">The current collector is not the buyer.</response>
+    /// <response code="404">The offer does not exist.</response>
+    /// <response code="409">The deal is not completed, or its bottle is already in the bar.</response>
+    [HttpPatch("{id:guid}/add-to-bar")]
+    public async Task<IActionResult> AddToBar(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await offerService.AddToBarAsync(id, cancellationToken);
+        return result.Success
+            ? Ok(result.Data)
+            : result.ToActionResult(this);
+    }
+
+    /// <summary>The buyer of a completed deal answers "No, thanks" to adding the bottle (#218); they can add it later.</summary>
+    /// <param name="id">The offer identifier.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <response code="200">Answer saved; returns the updated offer.</response>
+    /// <response code="403">The current collector is not the buyer.</response>
+    /// <response code="404">The offer does not exist.</response>
+    /// <response code="409">The deal is not completed, or the buyer has already answered.</response>
+    [HttpPatch("{id:guid}/skip-add-to-bar")]
+    public async Task<IActionResult> SkipAddToBar(Guid id, CancellationToken cancellationToken)
+    {
+        var result = await offerService.SkipAddToBarAsync(id, cancellationToken);
+        return result.Success
+            ? Ok(result.Data)
+            : result.ToActionResult(this);
+    }
+
+    /// <summary>Confirms that the buyer received the bottle of an accepted deal; they are then asked whether to add it to their bar.</summary>
     /// <param name="id">The offer identifier.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <response code="200">Deal completed; returns the updated offer.</response>

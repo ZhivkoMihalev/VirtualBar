@@ -31,7 +31,7 @@ Both FK relations use `DeleteBehavior.Restrict`. Composite index on `(UserId, Is
     distillery.
 - Every other notification keeps the bottle's plain name. It reaches the bottle's owner (`BottleLiked`,
   `BottleCommented`, `OfferReceived`, `BottleReviewed`, `SaleCompleted`), or a collector already in a deal for it
-  (`OfferAccepted`, `OfferDeclined`, `DealCancelled`, `DealRated`).
+  (`OfferAccepted`, `OfferDeclined`, `DealCancelled`, `DealRated`, `AddToBarOffered`).
 - `ResourceName` is stored, so a notification sent before #179 keeps the name it was sent with.
 
 ## NotificationType enum
@@ -41,7 +41,7 @@ Both FK relations use `DeleteBehavior.Restrict`. Composite index on `(UserId, Is
 | `BottleCommented` | `BottleCommentService.AddCommentAsync` |
 | `NewFollower` | `UserFollowService.FollowAsync` |
 | `NewMessage` | `MessageService.SendAsync` |
-| `NewBottleFromFollowing` | `BottleService.AddBottleAsync` — fan-out to all followers; also `OfferService.ConfirmReceiptAsync` for the buyer's new bottle (#130) |
+| `NewBottleFromFollowing` | `BottleService.AddBottleAsync` — fan-out to all followers; also `OfferService.AddToBarAsync` when a buyer adds a bought bottle to their bar (#130, #218) |
 | `BottleListedForSale` | `BottleService.ListForSaleAsync` — fan-out to all followers |
 | `WishListMatch` | `BottleService.ListForSaleAsync` — fan-out to wish list owners whose criteria match the listed bottle |
 | `OfferReceived` | `OfferService.CreateAsync` — sent to the seller |
@@ -54,6 +54,7 @@ Both FK relations use `DeleteBehavior.Restrict`. Composite index on `(UserId, Is
 | `SaleCompleted` | `OfferService.ConfirmReceiptAsync` — sent to the seller when the buyer confirms receiving the bottle (`ResourceId` = offer id, #130) |
 | `DealCancelled` | `OfferService.CancelAsync` — sent to the other side of a deal cancelled while it awaited receipt (`ResourceId` = offer id, #130) |
 | `DealRated` | `DealRatingService.RateAsync` — sent to the rated collector when the other side rates the deal; names the bottle, never the stars (`ResourceId` = offer id, #128) |
+| `AddToBarOffered` | `OfferService.ConfirmReceiptAsync` — sent to the buyer, asking whether to add the bottle to their bar, via `CreateSystemAsync` (actor = recipient; `ResourceId` = offer id, #218) |
 
 ## INotificationService methods
 - `CreateAsync(recipientId, type, resourceId, resourceName, cancellationToken)` — single recipient; decorator skips if
@@ -64,7 +65,8 @@ Both FK relations use `DeleteBehavior.Restrict`. Composite index on `(UserId, Is
   self-skip**:
   - the recipient MAY equal the current user (own-milestone notifications);
   - inner sets `ActorId = recipientId` + the recipient's **own** display name (missing recipient → silent return);
-  - used only by the badge engine (`BadgeEarned`);
+  - used by the badge engine (`BadgeEarned`) and by `OfferService.ConfirmReceiptAsync` (`AddToBarOffered`, #218),
+    where the buyer acts and is also the recipient;
   - do NOT "fix" the self-skip on the other two — it protects every other type.
 - All three are fire-and-forget calls from trigger services (not controller-exposed). They return `Task` (not
   `Result<T>`).

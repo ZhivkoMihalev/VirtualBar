@@ -658,7 +658,7 @@ export interface BadgeProgress {
   awardedAt: string | null
 }
 
-export type NotificationType = 'BottleLiked' | 'BottleCommented' | 'NewFollower' | 'NewMessage' | 'NewBottleFromFollowing' | 'BottleListedForSale' | 'WishListMatch' | 'OfferReceived' | 'OfferAccepted' | 'OfferDeclined' | 'BottleReviewed' | 'BadgeEarned' | 'ProductRequestApproved' | 'ProductRequestRejected' | 'SaleCompleted' | 'DealCancelled' | 'DealRated'
+export type NotificationType = 'BottleLiked' | 'BottleCommented' | 'NewFollower' | 'NewMessage' | 'NewBottleFromFollowing' | 'BottleListedForSale' | 'WishListMatch' | 'OfferReceived' | 'OfferAccepted' | 'OfferDeclined' | 'BottleReviewed' | 'BadgeEarned' | 'ProductRequestApproved' | 'ProductRequestRejected' | 'SaleCompleted' | 'DealCancelled' | 'DealRated' | 'AddToBarOffered'
 
 export interface NotificationItem {
   id: string
@@ -721,6 +721,9 @@ export interface CollectionValue {
  */
 export type OfferStatus = 'Pending' | 'AwaitingReceipt' | 'Accepted' | 'Declined' | 'Withdrawn' | 'Cancelled'
 
+/** What the buyer of a completed deal chose to do with the bottle (#218); meaningful only for an `Accepted` offer. */
+export type OfferBarChoice = 'Added' | 'Pending' | 'Skipped'
+
 export interface Offer {
   id: string
   bottleId: string
@@ -737,6 +740,8 @@ export interface Offer {
   completedAt: string | null
   cancelledAt: string | null
   createdAt: string
+  /** Whether the buyer added the bottle of a completed deal to their bar (#218). */
+  barChoice: OfferBarChoice
   /** When the rating window of a deal that ended closes (#128), after receipt or cancellation; null otherwise. */
   ratingClosesAt: string | null
   /** The current collector's own rating of the deal; null when they have not rated it. */

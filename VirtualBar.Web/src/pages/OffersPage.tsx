@@ -8,6 +8,7 @@ import { isAxiosError } from 'axios'
 import { Check, X, Undo2, PackageCheck, Ban, Star, Pencil } from 'lucide-react'
 import { useAuth } from '../contexts/useAuth'
 import NavBar from '../components/NavBar'
+import AddToBarChoice from '../components/AddToBarChoice'
 import RateDealDialog from '../components/ratings/RateDealDialog'
 import { Stars } from '../components/ratings/Stars'
 import {
@@ -49,8 +50,8 @@ const STATUS_VARIANTS: Record<OfferStatus, 'warning' | 'success' | 'destructive'
 }
 
 /**
- * A deal moves bottles between bars (#130): accepting reserves one and takes it off sale, confirming moves it, and
- * cancelling frees it. So every step refreshes the offers, the bars, the marketplace and the collection values.
+ * A deal moves bottles between bars (#130): accepting reserves one and takes it off sale, confirming takes it out of the
+ * seller's bar, and cancelling frees it. So every step refreshes the offers, the bars, the marketplace and the collection values.
  */
 function useDealInvalidation() {
   const queryClient = useQueryClient()
@@ -307,6 +308,11 @@ function SentTab() {
                     {t('offers.cancelDeal')}
                   </Button>
                 </div>
+              </div>
+            ) : offer.status === 'Accepted' && offer.barChoice !== 'Added' ? (
+              <div className="flex max-w-[260px] flex-col items-end gap-3">
+                <AddToBarChoice offerId={offer.id} barChoice={offer.barChoice} />
+                <DealRatingSection offer={offer} counterpartyName={offer.sellerDisplayName} />
               </div>
             ) : (
               <DealRatingSection offer={offer} counterpartyName={offer.sellerDisplayName} />

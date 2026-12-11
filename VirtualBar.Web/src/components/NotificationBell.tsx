@@ -10,7 +10,9 @@ import {
   markNotificationRead,
   markAllNotificationsRead,
 } from '../api/notificationsApi'
+import { getSentOffers } from '../api/offersApi'
 import type { NotificationItem } from '../types'
+import AddToBarChoice from './AddToBarChoice'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -98,6 +100,10 @@ function describe(item: NotificationItem, t: TFunction): string {
       return item.resourceName
         ? t('notifications.dealRated', { bottle: item.resourceName })
         : t('notifications.dealRatedNoName')
+    case 'AddToBarOffered':
+      return item.resourceName
+        ? t('notifications.addToBarOffered', { bottle: item.resourceName })
+        : t('notifications.addToBarOfferedNoName')
   }
 }
 
@@ -120,6 +126,7 @@ function targetPath(item: NotificationItem): string | null {
     case 'SaleCompleted':
     case 'DealCancelled':
     case 'DealRated':
+    case 'AddToBarOffered':
       return '/offers'
     case 'BadgeEarned':
     case 'ProductRequestApproved':
@@ -153,6 +160,21 @@ export default function NotificationBell() {
 
   const unreadCount = summary?.unreadCount ?? 0
   const notifications = (summary?.notifications ?? []).slice(0, 30)
+
+  // A question about a bought bottle (#218) offers its answers while the buyer has not added it. The sent offers say
+  // where each choice stands, so they are read only when such a question is in the list.
+  const asksAboutABottle = notifications.some(n => n.type === 'AddToBarOffered')
+  const { data: sentOffers } = useQuery({
+    queryKey: ['offers', 'sent'],
+    queryFn: getSentOffers,
+    enabled: asksAboutABottle,
+  })
+
+  function barChoiceOf(item: NotificationItem) {
+    if (item.type !== 'AddToBarOffered') return null
+    const offer = sentOffers?.find(o => o.id === item.resourceId)
+    return offer && offer.status === 'Accepted' && offer.barChoice !== 'Added' ? offer.barChoice : null
+  }
 
   function handleItemClick(item: NotificationItem) {
     if (!item.isRead) readMutation.mutate(item.id)
@@ -204,28 +226,44 @@ export default function NotificationBell() {
         ) : (
           <ScrollArea className="[&>[data-slot=scroll-area-viewport]]:max-h-[420px]">
             <div className="w-full">
-            {notifications.map((item) => (
-              <button
-                key={item.id}
-                onClick={() => handleItemClick(item)}
-                className={cn(
-                  'block w-full border-b border-border px-4 py-3 text-left',
-                  item.isRead ? 'bg-transparent' : 'bg-accent',
-                )}
-              >
-                <div className="text-sm leading-snug text-foreground">
-                  {item.type !== 'BadgeEarned' && (
-                    <>
-                      <span className="font-medium text-primary">{item.actorDisplayName}</span>{' '}
-                    </>
+            {notifications.map((item) => {
+              const barChoice = barChoiceOf(item)
+              return (
+                <div
+                  key={item.id}
+                  className={cn('border-b border-border', item.isRead ? 'bg-transparent' : 'bg-accent')}
+                >
+                  <button
+                    onClick={() => handleItemClick(item)}
+                    className="block w-full px-4 py-3 text-left"
+                  >
+                    <div className="text-sm leading-snug text-foreground">
+                      {/* The badge and the bottle question are the collector's own news: no actor to name. */}
+                      {item.type !== 'BadgeEarned' && item.type !== 'AddToBarOffered' && (
+                        <>
+                          <span className="font-medium text-primary">{item.actorDisplayName}</span>{' '}
+                        </>
+                      )}
+                      <span>{describe(item, t)}</span>
+                    </div>
+                    <div className="mt-1 text-xs text-muted-foreground">
+                      {relativeTime(item.createdAt, t)}
+                    </div>
+                  </button>
+                  {item.resourceId && barChoice && (
+                    <div className="px-4 pb-3">
+                      <AddToBarChoice
+                        offerId={item.resourceId}
+                        barChoice={barChoice}
+                        onAnswered={() => {
+                          if (!item.isRead) readMutation.mutate(item.id)
+                        }}
+                      />
+                    </div>
                   )}
-                  <span>{describe(item, t)}</span>
                 </div>
-                <div className="mt-1 text-xs text-muted-foreground">
-                  {relativeTime(item.createdAt, t)}
-                </div>
-              </button>
-            ))}
+              )
+            })}
             </div>
           </ScrollArea>
         )}

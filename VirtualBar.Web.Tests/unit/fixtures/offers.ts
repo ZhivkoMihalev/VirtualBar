@@ -21,6 +21,7 @@ export function offer(overrides: Partial<Offer> = {}): Offer {
     completedAt: null,
     cancelledAt: null,
     createdAt: '2026-11-01T10:00:00Z',
+    barChoice: 'Added',
     ratingClosesAt: null,
     myRating: null,
     ...overrides,

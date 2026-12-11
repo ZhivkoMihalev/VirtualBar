@@ -17,6 +17,7 @@ paths:
 | `RespondedAt` | `DateTime?` | Set when the seller accepts or declines |
 | `CompletedAt` | `DateTime?` | Set when the buyer confirms receiving the bottle (#130) |
 | `CancelledAt` | `DateTime?` | Set when one side cancels a deal awaiting receipt (#130) |
+| `BarChoice` | `OfferBarChoice` | Whether the buyer added the bottle of a completed deal to their bar (#218) — see below |
 
 **OfferStatus enum** (append-only, stored as int):
 `Pending`, `Accepted`, `Declined`, `Withdrawn`, `AwaitingReceipt`, `Cancelled`.
@@ -25,6 +26,12 @@ paths:
   estimate count `Accepted` only.
 - `AwaitingReceipt`: the seller accepted, and one bottle is reserved for the buyer.
 - `Cancelled`: a deal one side ended while it awaited receipt.
+
+**OfferBarChoice enum** (append-only, stored as int; #218): `Added`, `Pending`, `Skipped`.
+- It means something only for an `Accepted` offer.
+- `Added` is `0`, the column's default, so the migration `AddOfferBarChoice` gave every existing offer `Added` with no
+  data update: a deal completed before #218 put its bottle in the buyer's bar.
+- `Pending`: the buyer confirmed receipt and has not answered; `Skipped`: they answered "No, thanks".
 
 ## Design
 - Offers can be made on **any** non-deleted bottle, regardless of `IsForSale`, as long as one of its bottles is free
@@ -41,7 +48,8 @@ paths:
 
 ### A deal in two steps (#130)
 Owner decisions of 2026-11-09: the bottle moves when the buyer confirms receiving it; it then leaves the seller's bar;
-either side may cancel while the deal waits, and nothing completes a deal by itself.
+either side may cancel while the deal waits, and nothing completes a deal by itself. Since #218 (2026-12-11) the bottle
+enters the buyer's bar only when the buyer chooses to add it (step 3).
 1. **The seller accepts** (`AcceptAsync`): `Pending` → `AwaitingReceipt` and the reservation in one transaction.
    - It reserves a free bottle with a conditional update on the bottle row (`WHERE Quantity - ReservedQuantity >= 1`,
      `ReservedQuantity + 1`), so two accepts racing for the last free bottle have one winner; the loser rolls its claim
@@ -58,18 +66,28 @@ either side may cancel while the deal waits, and nothing completes a deal by its
      that row: the offer is saved before the reservation and declined with the others, or it finds no bottle free and
      answers `409` (`NoBottleLeft`), saving nothing. The owner approved this update on `Bottles` on 2026-12-02.
    - The buyer gets `OfferAccepted`. No badges yet.
-2. **The buyer confirms** (`ConfirmReceiptAsync`, one transaction): `AwaitingReceipt` → `Accepted`, `CompletedAt`.
+2. **The buyer confirms** (`ConfirmReceiptAsync`, one transaction): `AwaitingReceipt` → `Accepted`, `CompletedAt`,
+   `BarChoice` `Pending`.
    - The seller's entry loses the bottle (`Quantity - 1`, `ReservedQuantity - 1`) and is soft-deleted with its last one,
      so its likes, comments and reviews leave the product page with it.
    - The buyer gets a copy (through `BottleTransfer`, shared with auctions, #215): name, distillery and product (left
-     out if deleted), category, region, country, age, vintage, ABV, volume, barcode (recorded for the product, `ProductBarcodeRecorder`), condition and limited flag;
-     `Quantity` 1, not for sale, `AcquiredFromOfferId` = the offer. The seller's `Description` stays with the seller.
+     out if deleted), category, region, country, age, vintage, ABV, volume, barcode (recorded for the product,
+     `ProductBarcodeRecorder`), condition and limited flag; `Quantity` 1, not for sale, `AcquiredFromOfferId` = the
+     offer. The seller's `Description` stays with the seller.
+   - The copy is saved **soft-deleted** (#218): no bar, total, badge or product page shows it until the buyer adds it.
+     Made now, it is the bottle as sold, whatever the seller changes or deletes later.
    - After the commit, the cover image: an upload under `/uploads/bottles/` is copied to a new file, so the seller
      deleting theirs cannot take the buyer's; any other URL is kept. A path that leaves the uploads folder, or a
      missing file, gives no image; a failure is logged, the deal stays complete.
-   - The seller gets `SaleCompleted`, the buyer's followers `NewBottleFromFollowing`, and the badges are evaluated:
-     `OfferAccepted` for both, `BottleAdded` for the buyer.
-3. **Either side cancels** (`CancelAsync`) while it awaits receipt: `AwaitingReceipt` → `Cancelled`, `CancelledAt`,
+   - The seller gets `SaleCompleted`, the buyer `AddToBarOffered` (the question), and the badges are evaluated:
+     `OfferAccepted` for both.
+3. **The buyer chooses** (#218, owner decisions of 2026-12-11), with no deadline:
+   - `AddToBarAsync` (`Pending` or `Skipped` → `Added`, one transaction): the copy is restored (`IsDeleted` false) with
+     `CreatedAt` set to now, so it is the buyer's newest bottle. Then the buyer's followers get
+     `NewBottleFromFollowing` and the buyer's badges are evaluated (`BottleAdded`).
+   - `SkipAddToBarAsync` (`Pending` → `Skipped`): nothing else changes, and "Add to bar" stays on the Offers page.
+   - An added bottle cannot be taken back here; the buyer removes it from the bar like any other.
+4. **Either side cancels** (`CancelAsync`) while it awaits receipt: `AwaitingReceipt` → `Cancelled`, `CancelledAt`,
    `ReservedQuantity - 1`. The bottle stays with the seller, off sale; the other side gets `DealCancelled`.
 
 ### Error reason
@@ -86,6 +104,10 @@ either side may cancel while the deal waits, and nothing completes a deal by its
 - `PATCH /api/offers/{id}/withdraw` — buyer withdraws
 - `PATCH /api/offers/{id}/confirm-receipt` — the buyer only (`403` otherwise); `409` not awaiting receipt
 - `PATCH /api/offers/{id}/cancel` — the buyer or the seller (`403` otherwise); `409` not awaiting receipt
+- `PATCH /api/offers/{id}/add-to-bar` — the buyer only (`403` otherwise); `409` not completed, or already added
+  (`OfferService.NotAwaitingBarChoiceMessage`) (#218)
+- `PATCH /api/offers/{id}/skip-add-to-bar` — the buyer only (`403` otherwise); `409` not completed, or already
+  answered (#218)
 - `POST /api/offers/{id}/rating` and `PUT /api/offers/{id}/rating` — the buyer or the seller rates the other side of a
   deal that ended, or changes a hidden rating (#128); see `.claude/rules/domain/deal-ratings.md`.
 - The received and sent lists carry, for each offer, `RatingClosesAt` (the rating window after the deal ended, null otherwise)
@@ -95,14 +117,17 @@ either side may cancel while the deal waits, and nothing completes a deal by its
 - **"ОФЕРТИ"** (`OffersPage`): received `Pending` offers have "Приеми" with what accepting does (`offers.acceptHint`)
   and "Откажи"; `AwaitingReceipt` shows "Откажи сделката" to the seller, and "Получих бутилката" plus "Откажи сделката"
   to the buyer. Each step refreshes the offers, the bars, the marketplace and the collection values.
+- A completed purchase not yet in the bar shows `AddToBarChoice` to the buyer (#218): "Да добавя ли бутилката в бара
+  ти?" with "Добави в бара" and "Не, благодаря"; after "No" only "Добави в бара" stays (`offers.skippedHint`). The
+  notification bell offers the same choice (`.claude/rules/frontend/shared-components.md`).
 - **The receipt reminder** (`ReceiptReminder`, `.claude/rules/frontend/shared-components.md`): after login, and when the
   app opens with a saved session, a buyer with offers `AwaitingReceipt` is asked "Получи ли бутилката?".
 
 ## Related rules
-- `OfferService` sends `OfferReceived`, `OfferAccepted`, `OfferDeclined`, `SaleCompleted` and `DealCancelled`
-  (`.claude/rules/domain/notifications.md`).
-- `ConfirmReceiptAsync` evaluates the badges of seller and buyer (`OfferAccepted`, plus `BottleAdded` for the buyer,
-  `.claude/rules/domain/badges.md`).
+- `OfferService` sends `OfferReceived`, `OfferAccepted`, `OfferDeclined`, `SaleCompleted`, `DealCancelled`,
+  `AddToBarOffered` and, on `AddToBarAsync`, `NewBottleFromFollowing` (`.claude/rules/domain/notifications.md`).
+- `ConfirmReceiptAsync` evaluates the badges of seller and buyer (`OfferAccepted`), and `AddToBarAsync` the buyer's
+  (`BottleAdded`, `.claude/rules/domain/badges.md`).
 - The reservation and the moved bottle: `ReservedQuantity` and `AcquiredFromOfferId` (`.claude/rules/domain/bottles.md`).
 - Completed deals feed the internal price estimate (`.claude/rules/domain/pricing.md`).
 - `CreateAsync` accepts only the supported currencies (`.claude/rules/domain/currencies.md`).

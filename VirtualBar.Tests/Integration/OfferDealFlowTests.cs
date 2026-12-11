@@ -118,12 +118,19 @@ public sealed class OfferDealFlowTests
     private static Task<List<NotificationType>> NotificationsOfAsync(AppDbContext db, Guid userId) =>
         db.Notifications.AsNoTracking().Where(n => n.UserId == userId).Select(n => n.Type).ToListAsync();
 
+    /// <summary>
+    /// A deal from offer to bar: the confirmation completes it and asks the buyer about the bottle, which joins their bar
+    /// only when they add it (#218), with their followers' notification and its badge.
+    /// </summary>
     [Fact]
-    public async Task ConfirmedDeal_MovesTheBottleToTheBuyerNotifiesBothAndAwardsTheDealBadges()
+    public async Task ConfirmedDeal_AsksTheBuyerThenAddsTheBottleToTheirBarAndAwardsTheBadges()
     {
         var db = CreateDbContext();
         var seller = SeedUser(db, "Seller");
         var buyer = SeedUser(db, "Buyer");
+        var follower = SeedUser(db, "Follower");
+        db.UserFollows.Add(new UserFollow { FollowerId = follower.Id, FollowedId = buyer.Id });
+        db.SaveChanges();
         var bottle = SeedListedBottle(db, seller.Id);
         var sellerScope = CreateScope(db, seller.Id);
         var buyerScope = CreateScope(db, buyer.Id);
@@ -148,27 +155,43 @@ public sealed class OfferDealFlowTests
         AssertNoBadgeEngineErrors(sellerScope.BadgeLogger);
         AssertNoBadgeEngineErrors(buyerScope.BadgeLogger);
 
-        // 3. The bottle left the seller's bar and joined the buyer's.
+        // 3. The bottle left the seller's bar; the buyer's copy waits, hidden, for their answer (#218).
         db.ChangeTracker.Clear();
         Assert.True((await db.Bottles.AsNoTracking().SingleAsync(b => b.Id == bottle.Id)).IsDeleted);
-        var bought = await db.Bottles.AsNoTracking().SingleAsync(b => b.UserId == buyer.Id);
-        Assert.Equal("Springbank 21", bought.Name);
-        Assert.Equal(offer.Data.Id, bought.AcquiredFromOfferId);
+        var waiting = await db.Bottles.AsNoTracking().SingleAsync(b => b.UserId == buyer.Id);
+        Assert.True(waiting.IsDeleted);
+        Assert.Equal("Springbank 21", waiting.Name);
+        Assert.Equal(offer.Data.Id, waiting.AcquiredFromOfferId);
 
-        // 4. The completed deal awarded the deal badges, and the buyer's first bottle its own.
+        // 4. The completed deal awarded the deal badges; the hidden bottle earned the buyer none of its own.
         var badges = await db.UserBadges.AsNoTracking().ToListAsync();
         Assert.Contains(badges, b => b.UserId == seller.Id && b.Badge == BadgeType.FirstSale);
         Assert.Contains(badges, b => b.UserId == buyer.Id && b.Badge == BadgeType.FirstPurchase);
-        Assert.Contains(badges, b => b.UserId == buyer.Id && b.Badge == BadgeType.FirstBottle);
+        Assert.DoesNotContain(badges, b => b.UserId == buyer.Id && b.Badge == BadgeType.FirstBottle);
 
-        // 5. Each side heard about every step that concerned them.
+        // 5. Each side heard about every step that concerned them, and the buyer is asked about the bottle.
         var sellerNotifications = await NotificationsOfAsync(db, seller.Id);
         Assert.Contains(NotificationType.OfferReceived, sellerNotifications);
         Assert.Contains(NotificationType.SaleCompleted, sellerNotifications);
         Assert.Contains(NotificationType.BadgeEarned, sellerNotifications);
         var buyerNotifications = await NotificationsOfAsync(db, buyer.Id);
         Assert.Contains(NotificationType.OfferAccepted, buyerNotifications);
-        Assert.Equal(2, buyerNotifications.Count(t => t == NotificationType.BadgeEarned));
+        Assert.Contains(NotificationType.AddToBarOffered, buyerNotifications);
+        Assert.Single(buyerNotifications, t => t == NotificationType.BadgeEarned);
+        Assert.Empty(await NotificationsOfAsync(db, follower.Id));
+
+        // 6. The buyer adds it: the bottle joins their bar, their follower hears of it, and it earns its badge.
+        var added = await buyerScope.Offers.AddToBarAsync(offer.Data.Id, CancellationToken.None);
+
+        Assert.True(added.Success);
+        Assert.Equal(OfferBarChoice.Added, added.Data!.BarChoice);
+        AssertNoBadgeEngineErrors(buyerScope.BadgeLogger);
+        db.ChangeTracker.Clear();
+        Assert.False((await db.Bottles.AsNoTracking().SingleAsync(b => b.UserId == buyer.Id)).IsDeleted);
+        Assert.Contains(
+            await db.UserBadges.AsNoTracking().ToListAsync(),
+            b => b.UserId == buyer.Id && b.Badge == BadgeType.FirstBottle);
+        Assert.Equal([NotificationType.NewBottleFromFollowing], await NotificationsOfAsync(db, follower.Id));
     }
 
     [Fact]

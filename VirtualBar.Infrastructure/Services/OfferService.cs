@@ -23,6 +23,8 @@ public sealed class OfferService(
 {
     public const string NoBottleLeftMessage = "No bottle left to sell.";
 
+    public const string NotAwaitingBarChoiceMessage = "This bottle is not waiting to be added to your bar.";
+
     public async Task<Result<OfferDto>> CreateAsync(CreateOfferRequest request, CancellationToken cancellationToken)
     {
         var bottle = await db.Bottles
@@ -211,6 +213,7 @@ public sealed class OfferService(
             .ExecuteUpdateAsync(setters => setters
                 .SetProperty(o => o.Status, OfferStatus.Accepted)
                 .SetProperty(o => o.CompletedAt, completedAt)
+                .SetProperty(o => o.BarChoice, OfferBarChoice.Pending)
                 .SetProperty(o => o.UpdatedAt, completedAt), cancellationToken);
 
         if (claimed == 0)
@@ -218,9 +221,17 @@ public sealed class OfferService(
 
         var offer = await LoadFreshAsync(offerId, cancellationToken);
 
-        // The reserved bottle leaves the seller's entry, and the entry itself goes with its last bottle (#130).
+        // The reserved bottle leaves the seller's entry, and the entry itself goes with its last bottle (#130). The
+        // buyer's copy is made now, as the bottle was sold, but hidden until the buyer adds it to their bar (#218).
         var moved = await BottleTransfer.MoveReservedAsync(
-            db, offer.BottleId, 1, offer.BuyerId, b => b.AcquiredFromOfferId = offer.Id, completedAt, cancellationToken);
+            db, offer.BottleId, 1, offer.BuyerId,
+            b =>
+            {
+                b.AcquiredFromOfferId = offer.Id;
+                b.IsDeleted = true;
+                b.DeletedAt = completedAt;
+            },
+            completedAt, cancellationToken);
 
         if (moved is not (var sold, var bought))
             return Result<OfferDto>.Conflict("The reserved bottle is no longer in the seller's bar.");
@@ -232,6 +243,52 @@ public sealed class OfferService(
 
         await notificationService.CreateAsync(offer.SellerId, NotificationType.SaleCompleted, offer.Id, sold.Name, cancellationToken);
 
+        // The buyer is the one acting here, so the question reaches them through the one method without a self-skip.
+        await notificationService.CreateSystemAsync(offer.BuyerId, NotificationType.AddToBarOffered, offer.Id, sold.Name, cancellationToken);
+
+        // A completed deal is what FirstSale / FirstPurchase count, so they are evaluated here, not on accept.
+        await badgeService.EvaluateAsync(offer.SellerId, BadgeTrigger.OfferAccepted, cancellationToken);
+        await badgeService.EvaluateAsync(offer.BuyerId, BadgeTrigger.OfferAccepted, cancellationToken);
+
+        return Result<OfferDto>.Ok(Map(offer));
+    }
+
+    public async Task<Result<OfferDto>> AddToBarAsync(Guid offerId, CancellationToken cancellationToken)
+    {
+        var addedAt = DateTime.UtcNow;
+
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+
+        var claimed = await db.Offers
+            .Where(o => o.Id == offerId && !o.IsDeleted && o.Status == OfferStatus.Accepted
+                && (o.BarChoice == OfferBarChoice.Pending || o.BarChoice == OfferBarChoice.Skipped))
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(o => o.BarChoice, OfferBarChoice.Added)
+                .SetProperty(o => o.UpdatedAt, addedAt), cancellationToken);
+
+        if (claimed == 0)
+            return Result<OfferDto>.Conflict(NotAwaitingBarChoiceMessage);
+
+        // The bottle enters the bar now, so it counts as added now: CreatedAt puts it with the newest bottles.
+        var restored = await db.Bottles
+            .Where(b => b.AcquiredFromOfferId == offerId && b.IsDeleted)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(b => b.IsDeleted, false)
+                .SetProperty(b => b.DeletedAt, (DateTime?)null)
+                .SetProperty(b => b.CreatedAt, addedAt)
+                .SetProperty(b => b.UpdatedAt, addedAt), cancellationToken);
+
+        if (restored == 0)
+            return Result<OfferDto>.Conflict("The bought bottle is no longer there.");
+
+        await transaction.CommitAsync(cancellationToken);
+
+        var offer = await LoadFreshAsync(offerId, cancellationToken);
+
+        var bought = await db.Bottles
+            .AsNoTracking()
+            .FirstAsync(b => b.AcquiredFromOfferId == offerId && !b.IsDeleted, cancellationToken);
+
         var followerIds = await db.UserFollows
             .Where(f => f.FollowedId == offer.BuyerId)
             .Select(f => f.FollowerId)
@@ -240,12 +297,26 @@ public sealed class OfferService(
         var notificationName = await BottleNotificationName.OfAsync(db, bought, cancellationToken);
         await notificationService.CreateBulkAsync(followerIds, NotificationType.NewBottleFromFollowing, bought.Id, notificationName, cancellationToken);
 
-        // A completed deal is what FirstSale / FirstPurchase count, so they are evaluated here, not on accept.
-        await badgeService.EvaluateAsync(offer.SellerId, BadgeTrigger.OfferAccepted, cancellationToken);
-        await badgeService.EvaluateAsync(offer.BuyerId, BadgeTrigger.OfferAccepted, cancellationToken);
         await badgeService.EvaluateAsync(offer.BuyerId, BadgeTrigger.BottleAdded, cancellationToken);
 
         return Result<OfferDto>.Ok(Map(offer));
+    }
+
+    public async Task<Result<OfferDto>> SkipAddToBarAsync(Guid offerId, CancellationToken cancellationToken)
+    {
+        var skippedAt = DateTime.UtcNow;
+
+        var claimed = await db.Offers
+            .Where(o => o.Id == offerId && !o.IsDeleted && o.Status == OfferStatus.Accepted
+                && o.BarChoice == OfferBarChoice.Pending)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(o => o.BarChoice, OfferBarChoice.Skipped)
+                .SetProperty(o => o.UpdatedAt, skippedAt), cancellationToken);
+
+        if (claimed == 0)
+            return Result<OfferDto>.Conflict(NotAwaitingBarChoiceMessage);
+
+        return Result<OfferDto>.Ok(Map(await LoadFreshAsync(offerId, cancellationToken)));
     }
 
     public async Task<Result<OfferDto>> CancelAsync(Guid offerId, CancellationToken cancellationToken)
@@ -346,6 +417,7 @@ public sealed class OfferService(
         CompletedAt = offer.CompletedAt,
         CancelledAt = offer.CancelledAt,
         CreatedAt = offer.CreatedAt,
+        BarChoice = offer.BarChoice,
         RatingClosesAt = DealRatingLimits.RatingClosesAt(
             offer.Status, offer.CompletedAt, offer.CancelledAt, dealRatingOptions.Value.RatingWindow),
     };
@@ -367,6 +439,7 @@ public sealed class OfferService(
         CompletedAt = offer.CompletedAt,
         CancelledAt = offer.CancelledAt,
         CreatedAt = offer.CreatedAt,
+        BarChoice = offer.BarChoice,
         RatingClosesAt = DealRatingLimits.RatingClosesAt(
             offer.Status, offer.CompletedAt, offer.CancelledAt, dealRatingOptions.Value.RatingWindow),
     };

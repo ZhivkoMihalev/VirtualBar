@@ -198,6 +198,28 @@ public sealed class OwnershipTests(ApiHosts hosts)
     }
 
     [SqlServerFact]
+    public async Task AddToBar_WhenTheCallerIsTheSeller_Returns403()
+    {
+        var (seller, buyer) = await TwoCollectorsAsync();
+        var offerId = await CompletedDealAsync(seller, buyer);
+
+        var response = await seller.Client.PatchAsync($"/api/offers/{offerId}/add-to-bar", content: null);
+
+        await CollectorApi.AssertRefusedAsync(response, HttpStatusCode.Forbidden);
+    }
+
+    [SqlServerFact]
+    public async Task SkipAddToBar_WhenTheCallerIsTheSeller_Returns403()
+    {
+        var (seller, buyer) = await TwoCollectorsAsync();
+        var offerId = await CompletedDealAsync(seller, buyer);
+
+        var response = await seller.Client.PatchAsync($"/api/offers/{offerId}/skip-add-to-bar", content: null);
+
+        await CollectorApi.AssertRefusedAsync(response, HttpStatusCode.Forbidden);
+    }
+
+    [SqlServerFact]
     public async Task CancelDeal_WhenTheCallerIsNeitherBuyerNorSeller_Returns403()
     {
         var (seller, buyer) = await TwoCollectorsAsync();

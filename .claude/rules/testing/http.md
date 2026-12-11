@@ -68,8 +68,9 @@ codes, JWT validation and the startup guards. They are not a place for branch co
   leaves no file behind. A new upload endpoint joins the `Endpoint` enum.
 - **Flows** (`Flows/`): a chain across users and services end to end over HTTP, one token per collector, like
   `VirtualBar.Tests/Integration` at service level. `MarketplaceFlowTests` lists a bottle, makes an offer, accepts it
-  (the bottle is reserved and off sale) and has the buyer confirm receipt: the bottle moves to the buyer's bar, and both
-  collectors get their notifications and their `FirstSale` / `FirstPurchase` badges. It also cancels a deal, and checks
+  (the bottle is reserved and off sale) and has the buyer confirm receipt: the bottle leaves the seller's bar, the buyer
+  is asked (`AddToBarOffered`) and adds it to their bar, and both collectors get their notifications and their
+  `FirstSale` / `FirstPurchase` badges. It also says no and then adds a bottle once (#218), cancels a deal, and checks
   that a sold-out bottle declines the other offers and refuses new ones (#130).
   - `DealRatingFlowTests` (#128): both sides rate a completed deal, each rating hidden (from the summary and the
     marketplace card too) until the other has rated, then final; a rating shows once the window has closed (the test

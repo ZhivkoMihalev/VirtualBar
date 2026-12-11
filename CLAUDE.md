@@ -13,7 +13,8 @@ VirtualBar is a platform for collectors of premium spirits (whisky, rum, cognac,
 - Users receive **in-app notifications** when someone likes/comments their bottle, follows them, sends a message, or when someone they follow adds a bottle or lists one for sale.
 - Users can add bottles to a **wish list** (an exact catalog product, a distillery and/or a category) and get notified when a matching bottle appears for sale.
 - Any user can **make an offer** on any bottle in another collector's bar (regardless of whether it is listed for sale); the seller receives a notification and can accept, decline, or ignore.
-  - An accepted offer reserves the bottle until the buyer confirms receiving it, which moves it to the buyer's bar.
+  - An accepted offer reserves the bottle until the buyer confirms receiving it; the buyer then chooses whether to add
+    it to their bar.
   - Once a deal ends, completed or cancelled, buyer and seller **rate each other** (1–5 stars and a comment). A rating
     stays hidden until both have rated or the rating window closes (14 days by default), and only logged-in collectors
     see ratings.

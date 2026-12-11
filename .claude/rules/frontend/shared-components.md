@@ -19,6 +19,12 @@ paths:
   - `NewMessage` notifications call `openChat(actorId)` from `ChatContext` instead of navigating.
   - `BadgeEarned` notifications render the translated badge name from `resourceName` and navigate to `/profile` (no
     actor emphasis — actor == recipient).
+  - `AddToBarOffered` (#218) has no actor either and navigates to `/offers`. While the buyer has not added the bottle
+    it shows `AddToBarChoice` under the text. The bell reads the sent offers (query `['offers', 'sent']`) for where each
+    choice stands, only while such a notification is in the list; answering marks it read.
+- `src/components/AddToBarChoice.tsx` — the buyer's choice about a bought bottle (#218): "Добави в бара", plus "Не,
+  благодаря" while unanswered, `offers.skippedHint` after a "No". Used by the bell and the Offers page; renders nothing
+  once added. Answering invalidates the offers, bottles, collection value, badges and notifications.
 - `src/components/Footer.tsx` — mounted once in `App.tsx`; fully opaque `#07030A` background.
 - `src/components/BottleDetailPanel.tsx` — full-screen overlay for bottle details.
   - Shows `SaleSection` + `DeleteSection` for the owner.

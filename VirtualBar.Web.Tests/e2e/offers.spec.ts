@@ -92,9 +92,20 @@ test.describe('Offers', () => {
     await expect(sent.getByRole('button', { name: bg.offers.withdraw })).toHaveCount(0)
     await sent.getByRole('button', { name: bg.offers.confirmReceipt }).click()
     await expect(sent).toContainText(bg.offers.statusAccepted)
+    await expect(sent).toContainText(bg.offers.addToBarQuestion)
+
+    // The bottle is not in the buyer's bar until they add it (#218); the notification asks, and adds it.
+    await buyerPage.goto(`/bar/${buyer.id}`)
+    await expect(buyerPage.getByText(bg.publicBar.empty)).toBeVisible()
+    await openNotifications(buyerPage)
+    await expect(
+      buyerPage.getByRole('button', { name: fill(bg.notifications.addToBarOffered, { bottle: name }) }),
+    ).toBeVisible()
+    await buyerPage.getByRole('button', { name: bg.offers.addToBar }).click()
+    await expect(buyerPage.getByRole('button', { name: bg.offers.addToBar })).toHaveCount(0)
+    await buyerPage.keyboard.press('Escape')
 
     // The bottle moved: it is in the buyer's bar, bought from the seller, and gone from the seller's.
-    await buyerPage.goto(`/bar/${buyer.id}`)
     const bought = await openBottlePanel(buyerPage, name)
     await expect(bought).toContainText(bg.bottle.acquiredFrom)
     await expect(bought.getByRole('link', { name: seller.displayName })).toBeVisible()

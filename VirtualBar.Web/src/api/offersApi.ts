@@ -26,9 +26,17 @@ export const declineOffer = (id: string) =>
 export const withdrawOffer = (id: string) =>
   client.patch<Offer>(`/offers/${id}/withdraw`).then(r => r.data)
 
-/** The buyer confirms receiving the bottle of an accepted deal: it moves to their bar (#130). */
+/** The buyer confirms receiving the bottle of an accepted deal: the deal completes (#130), and the buyer is asked about the bottle (#218). */
 export const confirmReceipt = (id: string) =>
   client.patch<Offer>(`/offers/${id}/confirm-receipt`).then(r => r.data)
+
+/** The buyer of a completed deal adds its bottle to their bar, also after first saying no (#218). */
+export const addToBar = (id: string) =>
+  client.patch<Offer>(`/offers/${id}/add-to-bar`).then(r => r.data)
+
+/** The buyer of a completed deal answers "No, thanks" to adding its bottle; they can add it later (#218). */
+export const skipAddToBar = (id: string) =>
+  client.patch<Offer>(`/offers/${id}/skip-add-to-bar`).then(r => r.data)
 
 /** Either side ends an accepted deal before the buyer confirmed receiving the bottle (#130). */
 export const cancelDeal = (id: string) =>

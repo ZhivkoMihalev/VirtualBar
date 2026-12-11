@@ -117,6 +117,8 @@ export interface Bottle {
   acquiredFromDisplayName?: string | null
   /** The owner's shown deal ratings in short (#128), on the marketplace only; null for an owner with none. */
   ownerRating?: RatingSummary | null
+  /** The brand of the bottle's catalog product (#205), on the marketplace only; null for an unlinked bottle. */
+  productBrand?: string | null
   likesCount: number
   commentsCount: number
   averageScore?: number | null

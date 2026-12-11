@@ -83,6 +83,9 @@ Composite PK: `(PostId, LanguageCode)`. Cascade delete from `NewsPost`.
   - `ForSale`: their listed bottle, at its `ForSaleAt`;
   - `Reviewed`: their non-deleted review of a non-deleted bottle, at the review's `CreatedAt` (an edit does not bring it
     back to the top). A review of their own bottle shows too.
+- `NewBottle` and `ForSale` items carry `ProductBrand` when the bottle is linked to a non-deleted product, with the same
+  fallback to its distillery as a review (#205). Their card (`BottleActivityCard` in `HomePage.tsx`) is titled with the
+  bottle's name and that brand, "Lagavulin · 16 Year Old", once (`withBrand`: "Aperol"); an unlinked bottle by its name.
 - Each source, the news included, loads exactly its newest `skip + take` items (added as `long`, so a huge `skip` cannot
   overflow). The page is cut from the merge of every source, so no source can put more on it, and a page deep in one
   source still gets every item it needs from it (#91: a fixed 50 news posts once left a page past the 50th empty).

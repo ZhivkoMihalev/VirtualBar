@@ -117,6 +117,23 @@ describe('MarketplacePage', () => {
     expect(await screen.findByText(i18n.t('products.ageSuffix', { age: 12 }))).toBeInTheDocument()
     expect(screen.queryByText('12 yr')).not.toBeInTheDocument()
   })
+
+  /** The card read "16 Year Old": a catalog name often leaves the brand out, so it did not say whose bottle it is (#205). */
+  it('names a linked listing with its brand, once, and an unlinked one by its own name (#205)', async () => {
+    signInCollector()
+    vi.mocked(getMarketplace).mockResolvedValue([
+      bottle({ name: '16 Year Old', isForSale: true, askingPrice: 90, productBrand: 'Lagavulin' }),
+      bottle({ name: 'Aperol', isForSale: true, askingPrice: 20, productBrand: 'Aperol' }),
+      bottle({ name: 'Springbank 15', isForSale: true, askingPrice: 150, productBrand: null }),
+    ])
+
+    renderWithProviders(<MarketplacePage />, { route: '/marketplace' })
+
+    expect(await screen.findByText('Lagavulin · 16 Year Old')).toBeInTheDocument()
+    expect(screen.getByText('Aperol')).toBeInTheDocument()
+    expect(screen.queryByText('Aperol · Aperol')).not.toBeInTheDocument()
+    expect(screen.getByText('Springbank 15')).toBeInTheDocument()
+  })
 })
 
 describe('MarketplacePage — wish list by product (#51)', () => {

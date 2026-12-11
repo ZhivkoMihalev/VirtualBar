@@ -325,6 +325,7 @@ public sealed class BottleService(
             .Include(b => b.User)
             .Include(b => b.Distillery)
             .Include(b => b.AcquiredFromOffer!).ThenInclude(o => o.Seller)
+            .Include(b => b.Product!).ThenInclude(p => p.Distillery)
             .AsQueryable();
 
         if (query.Search != null)
@@ -360,6 +361,10 @@ public sealed class BottleService(
                     b.Reviews.Count,
                     b.User.DisplayName);
                 dto.OwnerRating = ratings.GetValueOrDefault(b.UserId);
+                // A catalog name often leaves the brand out ("16 Year Old"), so the card names the bottle with it (#205).
+                dto.ProductBrand = b.Product is { IsDeleted: false } product
+                    ? product.Brand ?? (product.Distillery is { IsDeleted: false } ? product.Distillery.Name : null)
+                    : null;
                 return dto;
             })
             .ToList());

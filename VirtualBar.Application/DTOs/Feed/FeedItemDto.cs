@@ -63,6 +63,9 @@ public sealed class FeedItemDto
 
     public string? ProductName { get; set; }
 
-    /// <summary>The product's brand, falling back to its non-deleted distillery's name, as the catalog shows it.</summary>
+    /// <summary>
+    /// The product's brand, falling back to its non-deleted distillery's name, as the catalog shows it. On every bottle
+    /// item whose bottle is linked to a non-deleted product: a review, a new bottle and a listing (#205).
+    /// </summary>
     public string? ProductBrand { get; set; }
 }

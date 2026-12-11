@@ -2117,6 +2117,77 @@ public sealed class BottleServiceTests
         Assert.Equal(product.Id, Assert.Single(result.Data!).ProductId);
     }
 
+    /// <summary>The marketplace card names a linked bottle with its product's brand (#205).</summary>
+    [Fact]
+    public async Task GetMarketplaceAsync_WhenBottleLinkedToProductWithBrand_MapsTheBrand()
+    {
+        var db = CreateDbContext();
+        var distillery = SeedDistillery(db, "Balmenach");
+        var product = SeedProduct(db, "Small Batch", producerName: "Caorunn", distilleryId: distillery.Id);
+
+        Assert.Equal("Caorunn", await MarketplaceBrandOfAsync(db, product.Id));
+    }
+
+    /// <summary>A product without a brand is named by its distillery, as the catalog does (#205).</summary>
+    [Fact]
+    public async Task GetMarketplaceAsync_WhenProductHasNoBrand_MapsItsDistilleryAsTheBrand()
+    {
+        var db = CreateDbContext();
+        var distillery = SeedDistillery(db, "Lagavulin");
+        var product = SeedProduct(db, "16 Year Old", distilleryId: distillery.Id);
+
+        Assert.Equal("Lagavulin", await MarketplaceBrandOfAsync(db, product.Id));
+    }
+
+    [Fact]
+    public async Task GetMarketplaceAsync_WhenProductHasNoBrandAndADeletedDistillery_MapsNoBrand()
+    {
+        var db = CreateDbContext();
+        var distillery = SeedDistillery(db, "Closed Distillery", isDeleted: true);
+        var product = SeedProduct(db, "25 Year Old", distilleryId: distillery.Id);
+
+        Assert.Null(await MarketplaceBrandOfAsync(db, product.Id));
+    }
+
+    [Fact]
+    public async Task GetMarketplaceAsync_WhenProductHasNeitherBrandNorDistillery_MapsNoBrand()
+    {
+        var db = CreateDbContext();
+        var product = SeedProduct(db, "Blended Malt");
+
+        Assert.Null(await MarketplaceBrandOfAsync(db, product.Id));
+    }
+
+    [Fact]
+    public async Task GetMarketplaceAsync_WhenProductDeleted_MapsNoBrand()
+    {
+        var db = CreateDbContext();
+        var product = SeedProduct(db, "Deleted Product", producerName: "Gone", isDeleted: true);
+
+        Assert.Null(await MarketplaceBrandOfAsync(db, product.Id));
+    }
+
+    [Fact]
+    public async Task GetMarketplaceAsync_WhenBottleNotLinked_MapsNoBrand()
+    {
+        var db = CreateDbContext();
+
+        Assert.Null(await MarketplaceBrandOfAsync(db, productId: null));
+    }
+
+    /// <summary>The brand the marketplace gives the only listed bottle, linked to the product.</summary>
+    private static async Task<string?> MarketplaceBrandOfAsync(AppDbContext db, Guid? productId)
+    {
+        var user = SeedUser(db);
+        SeedBottle(db, user.Id, isForSale: true, productId: productId);
+        var service = CreateBottleService(db, user.Id);
+
+        var result = await service.GetMarketplaceAsync(new MarketplaceQuery(), CancellationToken.None);
+
+        Assert.True(result.Success);
+        return Assert.Single(result.Data!).ProductBrand;
+    }
+
     #endregion
 
     #region Quantity

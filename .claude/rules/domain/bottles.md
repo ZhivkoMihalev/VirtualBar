@@ -139,6 +139,9 @@ paths:
 - `GET /api/bottles/marketplace?search=&category=&sort=` — `[Authorize]` (#100); every listed bottle (`MarketplaceQuery`).
   - Each bottle carries `OwnerRating`, its owner's shown deal ratings in short, or null (#128,
     `.claude/rules/domain/deal-ratings.md`); no other bottle endpoint fills it.
+  - Each bottle also carries `ProductBrand`, the brand of its non-deleted catalog product, falling back to the
+    product's non-deleted distillery, or null (#205); no other bottle endpoint fills it. The marketplace card titles
+    the bottle with it, "Lagavulin · 16 Year Old", once (`withBrand` in `src/lib/productName.ts`).
   - `search` (trimmed, blank = none) matches the bottle name or its distillery's name; `category` filters.
   - `sort` is `price_asc`, `price_desc` or `newest`; any other value, or none, is `newest` (`CreatedAt` ↓).
 - `POST /api/bottles` — add (`AddBottleRequest`) → `201` with the bottle.

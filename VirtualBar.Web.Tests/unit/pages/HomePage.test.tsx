@@ -345,3 +345,24 @@ describe('HomePage — a followed collector listed a bottle for sale', () => {
     expect(await screen.findByText('EUR 12 345,50')).toBeInTheDocument()
   })
 })
+
+describe('HomePage — a followed collector added or listed a catalog bottle (#205)', () => {
+  /** The cards read "16 Year Old": a catalog name often leaves the brand out, so it did not say whose bottle it is. */
+  it.each(['NewBottle', 'ForSale'] as const)('names a linked bottle with its brand on a %s card', async (type) => {
+    renderFeed(forSaleItem({ type, bottleName: '16 Year Old', productBrand: 'Lagavulin' }))
+
+    expect(await screen.findByRole('heading', { name: 'Lagavulin · 16 Year Old' })).toBeInTheDocument()
+  })
+
+  it('names the brand once when the bottle name starts with it', async () => {
+    renderFeed(forSaleItem({ type: 'NewBottle', bottleName: 'Aperol', productBrand: 'Aperol' }))
+
+    expect(await screen.findByRole('heading', { name: 'Aperol' })).toBeInTheDocument()
+  })
+
+  it('names an unlinked bottle by its own name', async () => {
+    renderFeed(forSaleItem({ bottleName: 'Springbank 15', productBrand: null }))
+
+    expect(await screen.findByRole('heading', { name: 'Springbank 15' })).toBeInTheDocument()
+  })
+})

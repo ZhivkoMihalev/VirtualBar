@@ -267,9 +267,11 @@ const hoverFactsStyle: CSSProperties = {
   color: 'rgba(232,200,112,0.6)',
 }
 
+// The score sits on the bottle itself, low on its glass, so it stays on the bottle's own shelf. At the top of the
+// slot it stood among the name labels of the shelf above and covered one of them (#206).
 const scoreBadgeStyle: CSSProperties = {
   position: 'absolute',
-  top: 0,
+  bottom: 6,
   left: '50%',
   transform: 'translateX(-50%)',
   zIndex: 6,
@@ -425,9 +427,6 @@ export function BottleCard({
       {bottle.isForSale && (
         <span style={{ position: 'absolute', top: 2, left: 14, width: 7, height: 7, borderRadius: '50%', background: '#4A9A6A', boxShadow: '0 0 6px rgba(74,154,106,0.9)', zIndex: 5 }} />
       )}
-      {bottle.reviewsCount > 0 && bottle.averageScore != null && (
-        <span style={scoreBadgeStyle}>★ {Math.round(bottle.averageScore)}</span>
-      )}
       {bottle.quantity > 1 && (
         <span style={quantityBadgeStyle} title={t('bottle.quantityOwned', { count: bottle.quantity })}>
           ×{bottle.quantity}
@@ -471,6 +470,9 @@ export function BottleCard({
 
         <div style={{ position: 'relative', width }}>
           <BottleSvg category={bottle.category} condition={bottle.condition} isLimited={bottle.isLimited} />
+          {bottle.reviewsCount > 0 && bottle.averageScore != null && (
+            <span style={scoreBadgeStyle}>★ {Math.round(bottle.averageScore)}</span>
+          )}
           <div aria-hidden="true" style={reflectionStyle}>
             <BottleSvg category={bottle.category} condition={bottle.condition} isLimited={bottle.isLimited} plain />
           </div>

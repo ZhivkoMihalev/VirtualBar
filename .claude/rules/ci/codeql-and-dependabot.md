@@ -23,7 +23,9 @@ Minor + patch are grouped into one PR per ecosystem, majors separate — except 
 as one PR because neither installs without the other. Security updates are not bound to the schedule.
 
 NuGet ignores version 11 and later of the packages tied to the .NET version: `Serilog.AspNetCore`,
-`Microsoft.AspNetCore.*`, `Microsoft.EntityFrameworkCore.*` and `Microsoft.Extensions.*` (#174).
+`Microsoft.AspNetCore.*`, `Microsoft.EntityFrameworkCore.*`, `Microsoft.Extensions.*` and `Microsoft.Bcl.*` (#174).
+- `Microsoft.Bcl.*` joined with #204, which references `Microsoft.Bcl.Cryptography` directly to lift a vulnerable
+  version the JWT packages bring (`VirtualBar.Infrastructure.csproj`).
 - The backend stays on .NET 10 (LTS) until the owner decides .NET 11 is stable; then the rule goes.
 - `Serilog.AspNetCore` 11 (#168) brought the .NET 11 packages, which do not support the older target framework, and
   the test host crashed with a missing-method error in System.Text.Json.

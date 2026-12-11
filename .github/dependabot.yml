@@ -41,6 +41,8 @@ updates:
         versions: [">= 11.0.0"]
       - dependency-name: "Microsoft.Extensions.*"
         versions: [">= 11.0.0"]
+      - dependency-name: "Microsoft.Bcl.*"
+        versions: [">= 11.0.0"]
 
   - package-ecosystem: github-actions
     directory: /

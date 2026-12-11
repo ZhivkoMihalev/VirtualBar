@@ -23,8 +23,6 @@ public sealed class OfferService(
 {
     public const string NoBottleLeftMessage = "No bottle left to sell.";
 
-    private const string BottleUploadsPath = "/uploads/bottles/";
-
     public async Task<Result<OfferDto>> CreateAsync(CreateOfferRequest request, CancellationToken cancellationToken)
     {
         var bottle = await db.Bottles
@@ -146,21 +144,9 @@ public sealed class OfferService(
             .Select(o => o.BottleId)
             .FirstAsync(cancellationToken);
 
-        // Reserve one free bottle for the buyer (#130) in one conditional update, so two accepts racing for the last
-        // free bottle have one winner, like the claim above. A listed bottle also comes off sale: every SET reads the
-        // row as it was before the update, so the last listed bottle unlists the entry as UnlistFromSaleAsync does.
-        var reserved = await db.Bottles
-            .Where(b => b.Id == bottleId && !b.IsDeleted && b.Quantity - b.ReservedQuantity >= 1)
-            .ExecuteUpdateAsync(setters => setters
-                .SetProperty(b => b.ReservedQuantity, b => b.ReservedQuantity + 1)
-                .SetProperty(b => b.ForSaleQuantity, b => b.IsForSale && b.ForSaleQuantity > 0 ? b.ForSaleQuantity - 1 : b.ForSaleQuantity)
-                .SetProperty(b => b.IsForSale, b => b.IsForSale && b.ForSaleQuantity > 1)
-                .SetProperty(b => b.AskingPrice, b => b.IsForSale && b.ForSaleQuantity > 1 ? b.AskingPrice : null)
-                .SetProperty(b => b.Currency, b => b.IsForSale && b.ForSaleQuantity > 1 ? b.Currency : null)
-                .SetProperty(b => b.ForSaleAt, b => b.IsForSale && b.ForSaleQuantity > 1 ? b.ForSaleAt : null)
-                .SetProperty(b => b.UpdatedAt, respondedAt), cancellationToken);
-
-        if (reserved == 0)
+        // Reserve one free bottle for the buyer (#130), so two accepts racing for the last free bottle have one winner,
+        // like the claim above. A listed bottle also comes off sale.
+        if (!await BottleReservations.ReserveAsync(db, bottleId, 1, respondedAt, cancellationToken))
             return Result<OfferDto>.Conflict(NoBottleLeftMessage, OfferErrorReasons.NoBottleLeft);
 
         await transaction.CommitAsync(cancellationToken);
@@ -232,36 +218,17 @@ public sealed class OfferService(
 
         var offer = await LoadFreshAsync(offerId, cancellationToken);
 
-        var sold = await db.Bottles
-            .AsNoTracking()
-            .Include(b => b.Images.Where(i => !i.IsDeleted).OrderBy(i => i.SortOrder))
-            .Include(b => b.Product)
-            .Include(b => b.Distillery)
-            .FirstAsync(b => b.Id == offer.BottleId, cancellationToken);
-
         // The reserved bottle leaves the seller's entry, and the entry itself goes with its last bottle (#130).
-        var released = await db.Bottles
-            .Where(b => b.Id == offer.BottleId && !b.IsDeleted && b.ReservedQuantity >= 1)
-            .ExecuteUpdateAsync(setters => setters
-                .SetProperty(b => b.Quantity, b => b.Quantity - 1)
-                .SetProperty(b => b.ReservedQuantity, b => b.ReservedQuantity - 1)
-                .SetProperty(b => b.IsDeleted, b => b.Quantity <= 1)
-                .SetProperty(b => b.DeletedAt, b => b.Quantity <= 1 ? completedAt : b.DeletedAt)
-                .SetProperty(b => b.UpdatedAt, completedAt), cancellationToken);
+        var moved = await BottleTransfer.MoveReservedAsync(
+            db, offer.BottleId, 1, offer.BuyerId, b => b.AcquiredFromOfferId = offer.Id, completedAt, cancellationToken);
 
-        if (released == 0)
+        if (moved is not (var sold, var bought))
             return Result<OfferDto>.Conflict("The reserved bottle is no longer in the seller's bar.");
-
-        var bought = CopyForBuyer(sold, offer);
-        db.Bottles.Add(bought);
-
-        if (bought.Barcode is string barcode && bought.ProductId is Guid productId)
-            await ProductBarcodeRecorder.RecordAsync(db, productId, barcode, bought.UserId, cancellationToken);
 
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
 
-        await CopyPrimaryImageAsync(sold, bought.Id, cancellationToken);
+        await BottleTransfer.CopyPrimaryImageAsync(db, env, logger, sold, bought.Id, cancellationToken);
 
         await notificationService.CreateAsync(offer.SellerId, NotificationType.SaleCompleted, offer.Id, sold.Name, cancellationToken);
 
@@ -300,11 +267,7 @@ public sealed class OfferService(
         var offer = await LoadFreshAsync(offerId, cancellationToken);
 
         // The bottle stays with the seller and off sale; listing it again is the seller's own call.
-        await db.Bottles
-            .Where(b => b.Id == offer.BottleId && b.ReservedQuantity >= 1)
-            .ExecuteUpdateAsync(setters => setters
-                .SetProperty(b => b.ReservedQuantity, b => b.ReservedQuantity - 1)
-                .SetProperty(b => b.UpdatedAt, cancelledAt), cancellationToken);
+        await BottleReservations.ReleaseAsync(db, offer.BottleId, 1, cancelledAt, cancellationToken);
 
         await transaction.CommitAsync(cancellationToken);
 
@@ -351,68 +314,6 @@ public sealed class OfferService(
         }
 
         return declined;
-    }
-
-    /// <summary>
-    /// The buyer's bottle: the sold one's identity, one bottle, not for sale, remembering its deal (#130). A deleted
-    /// product or distillery is left out rather than copied, and the seller's own description stays with the seller.
-    /// </summary>
-    private static Bottle CopyForBuyer(Bottle sold, Offer offer) => new()
-    {
-        UserId = offer.BuyerId,
-        Name = sold.Name,
-        DistilleryId = sold.Distillery is { IsDeleted: false } ? sold.DistilleryId : null,
-        ProductId = sold.Product is { IsDeleted: false } ? sold.ProductId : null,
-        Region = sold.Region,
-        Country = sold.Country,
-        Category = sold.Category,
-        Age = sold.Age,
-        VintageYear = sold.VintageYear,
-        AbvPercent = sold.AbvPercent,
-        VolumeMl = sold.VolumeMl,
-        Barcode = sold.Barcode,
-        Condition = sold.Condition,
-        IsLimited = sold.IsLimited,
-        Quantity = 1,
-        AcquiredFromOfferId = offer.Id,
-    };
-
-    /// <summary>
-    /// Gives the buyer's bottle the sold bottle's cover image. An uploaded file is copied, so the seller deleting their
-    /// own image later cannot take the buyer's with it; any other URL is kept as it is. Only a file inside the bottle
-    /// uploads folder is ever copied, whatever the stored URL says. A failure is logged: the deal is already complete.
-    /// </summary>
-    private async Task CopyPrimaryImageAsync(Bottle sold, Guid boughtId, CancellationToken cancellationToken)
-    {
-        var image = sold.Images.FirstOrDefault(i => i.IsPrimary) ?? sold.Images.FirstOrDefault();
-        if (image is null)
-            return;
-
-        try
-        {
-            var url = image.Url;
-
-            if (url.StartsWith(BottleUploadsPath, StringComparison.Ordinal))
-            {
-                var uploadsDir = Path.GetFullPath(Path.Combine(
-                    env.WebRootPath ?? Path.Combine(env.ContentRootPath, "wwwroot"), "uploads", "bottles"));
-                var source = Path.GetFullPath(Path.Combine(uploadsDir, url[BottleUploadsPath.Length..]));
-
-                if (!source.StartsWith(uploadsDir + Path.DirectorySeparatorChar, StringComparison.Ordinal) || !File.Exists(source))
-                    return;
-
-                var fileName = $"{Guid.NewGuid()}{Path.GetExtension(source)}";
-                File.Copy(source, Path.Combine(uploadsDir, fileName));
-                url = BottleUploadsPath + fileName;
-            }
-
-            db.BottleImages.Add(new BottleImage { BottleId = boughtId, Url = url, IsPrimary = true, SortOrder = 0 });
-            await db.SaveChangesAsync(cancellationToken);
-        }
-        catch (Exception exception) when (exception is not OperationCanceledException)
-        {
-            logger.LogError(exception, "Could not give bottle {BoughtId} the image of bottle {SoldId}.", boughtId, sold.Id);
-        }
     }
 
     /// <summary>

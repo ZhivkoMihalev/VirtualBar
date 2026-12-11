@@ -61,8 +61,8 @@ either side may cancel while the deal waits, and nothing completes a deal by its
 2. **The buyer confirms** (`ConfirmReceiptAsync`, one transaction): `AwaitingReceipt` → `Accepted`, `CompletedAt`.
    - The seller's entry loses the bottle (`Quantity - 1`, `ReservedQuantity - 1`) and is soft-deleted with its last one,
      so its likes, comments and reviews leave the product page with it.
-   - The buyer gets a copy: name, distillery and product (left out if deleted), category, region, country, age,
-     vintage, ABV, volume, barcode (recorded for the product, `ProductBarcodeRecorder`), condition and limited flag;
+   - The buyer gets a copy (through `BottleTransfer`, shared with auctions, #215): name, distillery and product (left
+     out if deleted), category, region, country, age, vintage, ABV, volume, barcode (recorded for the product, `ProductBarcodeRecorder`), condition and limited flag;
      `Quantity` 1, not for sale, `AcquiredFromOfferId` = the offer. The seller's `Description` stays with the seller.
    - After the commit, the cover image: an upload under `/uploads/bottles/` is copied to a new file, so the seller
      deleting theirs cannot take the buyer's; any other URL is kept. A path that leaves the uploads folder, or a

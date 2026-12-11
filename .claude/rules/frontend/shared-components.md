@@ -56,6 +56,9 @@ paths:
   - Its `BottleSvg` also draws the bottle in the add form, the bottle panel, `ProductCardView`, the marketplace and the
     product page.
 - Bottle cards (`BarShelf`, Marketplace) show a gold `★ <avg>` badge when `reviewsCount > 0`.
+  - On the bar it sits on the bottle itself, low on its glass, so it stays on the bottle's own shelf. At the top of the
+    slot it stood among the name labels of the shelf above (#206); `e2e/bar-shelf.spec.ts` measures it on a desktop
+    and a phone.
 - `src/components/reviews/ReviewsAggregate.tsx` (average/100, count, top flavors; takes the three values, plus an
   optional `emptyLabel`) and `src/components/reviews/ReviewCard.tsx` — shared by the bottle panel and the product page.
   - Their helpers (`NOTE_FIELDS`, `hasAnyNote`, `formatRelativeTime`) live in `src/lib/reviewFormat.ts`.

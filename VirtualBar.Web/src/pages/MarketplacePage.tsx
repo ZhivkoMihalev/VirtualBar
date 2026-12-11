@@ -148,7 +148,7 @@ function MarketplaceCard({ bottle, onView }: { bottle: Bottle; onView: () => voi
           )}
         </div>
 
-        <div className="font-heading text-base font-semibold text-foreground">{bottle.name}</div>
+        <div className="font-heading text-base font-semibold text-foreground">{withBrand(bottle.name, bottle.productBrand ?? null)}</div>
         {bottle.distilleryName && (
           <div className="text-sm italic text-muted-foreground">{bottle.distilleryName}</div>
         )}

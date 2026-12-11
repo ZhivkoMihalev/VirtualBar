@@ -81,6 +81,12 @@ public sealed class FeedService(AppDbContext db, ICurrentUser currentUser) : IFe
                             .FirstOrDefault(),
                         BottleUserId = b.UserId,
                         BottleUserDisplayName = b.User.DisplayName,
+                        ProductBrand = b.Product != null && !b.Product.IsDeleted
+                            ? b.Product.Brand
+                                ?? (b.Product.Distillery != null && !b.Product.Distillery.IsDeleted
+                                    ? b.Product.Distillery.Name
+                                    : null)
+                            : null,
                     })
                     .ToListAsync(cancellationToken);
 
@@ -105,6 +111,12 @@ public sealed class FeedService(AppDbContext db, ICurrentUser currentUser) : IFe
                         BottleUserDisplayName = b.User.DisplayName,
                         AskingPrice = b.AskingPrice,
                         Currency = b.Currency,
+                        ProductBrand = b.Product != null && !b.Product.IsDeleted
+                            ? b.Product.Brand
+                                ?? (b.Product.Distillery != null && !b.Product.Distillery.IsDeleted
+                                    ? b.Product.Distillery.Name
+                                    : null)
+                            : null,
                     })
                     .ToListAsync(cancellationToken);
 

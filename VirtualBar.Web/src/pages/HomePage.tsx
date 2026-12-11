@@ -20,7 +20,7 @@ import { getFeed } from '../api/feedApi'
 import type { CreateNewsPostPayload, DistilleryLink, FeedItem, NewsPost } from '../types'
 import { feedItemKey, uniqueFeedItems } from '../lib/feedItems'
 import { formatDate, formatNumber, LONG_DATE, TWO_DECIMALS } from '@/lib/localeFormat'
-import { brandToShow } from '@/lib/productName'
+import { brandToShow, withBrand } from '@/lib/productName'
 import NavBar from '../components/NavBar'
 import Avatar from '../components/Avatar'
 import DistillerySelect from '../components/DistillerySelect'
@@ -159,7 +159,9 @@ function BottleActivityCard({ item }: { item: FeedItem }) {
         </div>
 
         <Link to={linkTo} className="hover:underline">
-          <h3 className="font-heading text-lg font-semibold text-foreground">{item.bottleName}</h3>
+          <h3 className="font-heading text-lg font-semibold text-foreground">
+            {withBrand(item.bottleName ?? null, item.productBrand ?? null)}
+          </h3>
         </Link>
 
         <div className="mt-2 flex flex-wrap items-center gap-3">

@@ -620,6 +620,108 @@ public sealed class FeedServiceTests
         return SingleReviewed(result.Data!);
     }
 
+    /// <summary>A followed collector's linked bottle names its product's brand on its new-bottle and listing cards (#205).</summary>
+    [Theory]
+    [InlineData(FeedItemType.NewBottle)]
+    [InlineData(FeedItemType.ForSale)]
+    public async Task GetFeedAsync_WhenBottleItemLinkedToProductWithBrand_IncludesTheBrand(FeedItemType type)
+    {
+        var db = CreateDbContext();
+        var distillery = SeedDistillery(db, "Balmenach");
+        var product = SeedProduct(db, "Small Batch", brand: "Caorunn", distilleryId: distillery.Id);
+
+        var item = await SingleBottleItemOfProductAsync(db, type, product.Id);
+
+        Assert.Equal("Caorunn", item.ProductBrand);
+        Assert.Equal("Followed Bottle", item.BottleName);
+    }
+
+    /// <summary>A product without a brand is named by its distillery, as the catalog does (#205).</summary>
+    [Theory]
+    [InlineData(FeedItemType.NewBottle)]
+    [InlineData(FeedItemType.ForSale)]
+    public async Task GetFeedAsync_WhenBottleItemProductHasNoBrand_ShowsItsDistilleryAsTheBrand(FeedItemType type)
+    {
+        var db = CreateDbContext();
+        var distillery = SeedDistillery(db, "Lagavulin");
+        var product = SeedProduct(db, "16 Year Old", distilleryId: distillery.Id);
+
+        var item = await SingleBottleItemOfProductAsync(db, type, product.Id);
+
+        Assert.Equal("Lagavulin", item.ProductBrand);
+    }
+
+    [Theory]
+    [InlineData(FeedItemType.NewBottle)]
+    [InlineData(FeedItemType.ForSale)]
+    public async Task GetFeedAsync_WhenBottleItemProductHasNoBrandAndADeletedDistillery_ShowsNoBrand(FeedItemType type)
+    {
+        var db = CreateDbContext();
+        var distillery = SeedDistillery(db, "Closed Distillery", isDeleted: true);
+        var product = SeedProduct(db, "25 Year Old", distilleryId: distillery.Id);
+
+        var item = await SingleBottleItemOfProductAsync(db, type, product.Id);
+
+        Assert.Null(item.ProductBrand);
+    }
+
+    [Theory]
+    [InlineData(FeedItemType.NewBottle)]
+    [InlineData(FeedItemType.ForSale)]
+    public async Task GetFeedAsync_WhenBottleItemProductHasNeitherBrandNorDistillery_ShowsNoBrand(FeedItemType type)
+    {
+        var db = CreateDbContext();
+        var product = SeedProduct(db, "Blended Malt");
+
+        var item = await SingleBottleItemOfProductAsync(db, type, product.Id);
+
+        Assert.Null(item.ProductBrand);
+    }
+
+    [Theory]
+    [InlineData(FeedItemType.NewBottle)]
+    [InlineData(FeedItemType.ForSale)]
+    public async Task GetFeedAsync_WhenBottleItemProductDeleted_ShowsNoBrand(FeedItemType type)
+    {
+        var db = CreateDbContext();
+        var product = SeedProduct(db, "Deleted Product", isDeleted: true, brand: "Gone");
+
+        var item = await SingleBottleItemOfProductAsync(db, type, product.Id);
+
+        Assert.Null(item.ProductBrand);
+    }
+
+    [Theory]
+    [InlineData(FeedItemType.NewBottle)]
+    [InlineData(FeedItemType.ForSale)]
+    public async Task GetFeedAsync_WhenBottleItemNotLinked_ShowsNoBrand(FeedItemType type)
+    {
+        var db = CreateDbContext();
+
+        var item = await SingleBottleItemOfProductAsync(db, type, productId: null);
+
+        Assert.Null(item.ProductBrand);
+        Assert.Equal("Followed Bottle", item.BottleName);
+    }
+
+    /// <summary>
+    /// The item of the given type for a followed collector's only bottle, linked to the product, and listed for sale so
+    /// the feed has both a new-bottle and a listing item of it.
+    /// </summary>
+    private static async Task<FeedItemDto> SingleBottleItemOfProductAsync(AppDbContext db, FeedItemType type, Guid? productId)
+    {
+        var me = SeedUser(db, "Me");
+        var followed = SeedUser(db, "Followed");
+        SeedFollow(db, me.Id, followed.Id);
+        SeedBottle(db, followed.Id, "Followed Bottle", isForSale: true, forSaleAt: DateTime.UtcNow, productId: productId);
+        var service = CreateFeedService(db, me.Id);
+
+        var result = await service.GetFeedAsync(0, 20, "bg", CancellationToken.None);
+
+        Assert.True(result.Success);
+        return Assert.Single(result.Data!, i => i.Type == type);
+    }
+
     [Fact]
     public async Task GetFeedAsync_WhenReviewedBottleProductDeleted_LeavesTheProductOut()
     {

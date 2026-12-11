@@ -77,4 +77,11 @@ public sealed class BottleDto
     /// elsewhere and for an owner with no shown rating.
     /// </summary>
     public RatingSummaryDto? OwnerRating { get; set; }
+
+    /// <summary>
+    /// The brand of the catalog product the bottle is linked to, falling back to the product's non-deleted distillery,
+    /// as the catalog shows it (#205). On the marketplace only, whose card names the bottle with it; null elsewhere, for
+    /// an unlinked bottle and for a deleted product.
+    /// </summary>
+    public string? ProductBrand { get; set; }
 }

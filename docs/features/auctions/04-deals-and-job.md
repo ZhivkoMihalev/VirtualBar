@@ -82,6 +82,10 @@ one set of notifications; the full chain winner backs out → next offered → d
 confirms → adds to the bar, with the bottles in the third bidder's bar and the reservations back to 0; the seller's
 decision expiring frees the bottles; a lot of two entries (2 + 1 bottles) moves as two hidden entries with those
 quantities, and one add shows both.
+- Part of an entry: a seller with 3 bottles of an entry auctions 2. While the auction runs the entry shows 3 with 2
+  reserved, and its free bottle can still take an offer. After the confirm the entry is still in the seller's bar with
+  `Quantity` 1 and `ReservedQuantity` 0; an entry whose every bottle was in the lot is soft-deleted. Unsold, cancelled
+  or released, the entry keeps its 3 bottles with `ReservedQuantity` back to 0.
 - The bar choice: confirming leaves every copy hidden, asks the buyer and notifies no follower; add restores every copy
   and sends `NewBottleFromFollowing` once; a second add → `409`; skip, then add → added; skip after add → `409`; the
   seller adding or skipping → `403`; add on a deal not `Completed` → `409`.

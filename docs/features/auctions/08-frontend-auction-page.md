@@ -21,6 +21,8 @@
   - `AwaitingReceipt`: buyer "Получих бутилките" + "Откажи сделката"; seller "Откажи сделката";
   - `Offered` (the next bidder): "Купи за Y" / "Откажи", and the deadline;
   - a pending seller decision: "Предложи на Наддаващ N за Y" / "Върни бутилките в бара", and the deadline;
+  - `Completed`, for the buyer, while the lot is not in the bar (overview §11.8): `AddToBarChoice` — "Да добавя ли
+    бутилките от лота в бара ти?" with "Добави в бара" and "Не, благодаря"; after "No" only "Добави в бара" stays;
   - an ended deal: "Оцени" through the existing `RateDealDialog`, pointed at the auction rating endpoints.
 - Polling: the page refetches every 15 s while active and visible, and every 2 s in the last 2 minutes.
 
@@ -30,9 +32,15 @@
 - **Product page:** a section "Аукциони" with `AuctionCard`s when `auctions` is not empty.
 - **`ReceiptReminder`:** also asks about auction deals awaiting the buyer's receipt.
 - **The bell:** every `Auction…` notification type opens `/auction/:id`; the existing types do not change.
+  `AuctionAddToBarOffered` shows `AddToBarChoice` under its text while the lot is not added, as `AddToBarOffered`
+  does; it reads the Bidding list (`['auctions', 'bidding']`, its cards carry `Deal`) only while such a notification is
+  in the list, and answering marks it read.
+- **`AddToBarChoice`** (#218) serves both kinds of deal: it takes the add and skip calls and the question's text, so
+  offers and auctions share one component; an auction's answer also invalidates `['auctions']`.
 - **Badges:** the two new badges in the profile's badge grid and the bar's strip, with their i18n texts.
 
 ## Tests
-- Unit: `AuctionPage` (each role's controls, the `409` message, the visitor's login prompt, the reserve states),
-  the bell's routing per type, `ReceiptReminder` with an auction deal.
+- Unit: `AuctionPage` (each role's controls, the `409` message, the visitor's login prompt, the reserve states, the
+  bar choice for the buyer only), the bell's routing per type and `AuctionAddToBarOffered`'s choice, `AddToBarChoice`
+  for an auction deal (the offer cases unchanged), `ReceiptReminder` with an auction deal.
 - E2E (`VirtualBar.Web.Tests/e2e/auctions.spec.ts`, slice 09).

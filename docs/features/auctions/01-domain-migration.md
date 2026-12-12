@@ -1,13 +1,14 @@
 # 01 — Domain & Migration
 
-> Depends on: **PR 0 merged** · Read `00-OVERVIEW.md` first (§3 is the data model).
+> Depends on: **PR 0, #218 and #220 merged** · Read `00-OVERVIEW.md` first (§3 is the data model).
 
 ## Goal
 The entities, enums and EF configuration of the auction, the changes to `DealRating` and `Bottle`, and one additive
 migration.
 
 ## Build new
-1. **Enums** in `VirtualBar.Domain/Enums/`, append-only: `AuctionStatus`, `AuctionDealStatus`.
+1. **Enums** in `VirtualBar.Domain/Enums/`, append-only: `AuctionStatus`, `AuctionDealStatus`. `AuctionDeal.BarChoice`
+   reuses the existing `OfferBarChoice` (overview §3): no new enum for it.
 2. **Entities** in `VirtualBar.Domain/Entities/`, one type per file, one blank line between properties:
    `Auction`, `AuctionItem`, `AuctionBid`, `AuctionWatch`, `AuctionDeal` — the properties of overview §3, with their
    navigation properties (`Auction.Items`, `Auction.Bids`, `Auction.Deals`, `Auction.Seller`, …).
@@ -28,7 +29,7 @@ migration.
 3. **`NotificationType`**: append, in this order, `AuctionStarted`, `AuctionFirstBid`, `AuctionOutbid`,
    `AuctionEndingSoon`, `AuctionWon`, `AuctionLost`, `AuctionEnded`, `AuctionCancelled`, `AuctionBuyerBackedOut`,
    `AuctionLotOffered`, `AuctionLotOfferAnswered`, `AuctionWishListMatch`, `AuctionSaleCompleted`,
-   `AuctionDealCancelled`, `AuctionDealRated` (overview §5).
+   `AuctionDealCancelled`, `AuctionDealRated`, `AuctionAddToBarOffered` (overview §5).
 4. **Badges**: append `FirstAuctionSold`, `Auctioneer5` to `BadgeType`; `AuctionSold` to `BadgeTrigger`;
    `AuctionsSold` to `BadgeCountKind`; two rows in `BadgeCatalog` (thresholds 1 and 5).
 

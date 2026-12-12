@@ -21,5 +21,12 @@ Done                        # a status label
 Closes                      # a GitHub closing keyword PRs must not use
 Fixes                       # a GitHub closing keyword PRs must not use
 
+# SQL Server names in the restore steps of deploy/docker-image.md (#213, #221): no code contains them.
+COPY_ONLY                   # T-SQL BACKUP option: the backup leaves the database's backup chain alone
+REPLACE                     # T-SQL RESTORE option: overwrites the stack's database
+Backup                      # SQL Server's own backup folder, which the developer's account cannot read
+VirtualBarDb                # logical data file name of the development database
+VirtualBarDb_log            # logical log file name of the development database
+
 # Endpoints documented as deliberately absent.
 POST /api/distilleries      # domain/distilleries.md: "No `POST /api/distilleries`" (the seeder is the source)

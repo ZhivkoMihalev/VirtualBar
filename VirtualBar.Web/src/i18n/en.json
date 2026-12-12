@@ -462,7 +462,9 @@
     "dealCancelled": "cancelled the deal for {{bottle}}",
     "dealCancelledNoName": "cancelled the deal",
     "dealRated": "rated your deal for {{bottle}}",
-    "dealRatedNoName": "rated your deal"
+    "dealRatedNoName": "rated your deal",
+    "addToBarOffered": "You received {{bottle}}. Add it to your bar?",
+    "addToBarOfferedNoName": "You received the bottle. Add it to your bar?"
   },
   "wishList": {
     "title": "Wish List",
@@ -544,15 +546,19 @@
     "statusCancelled": "Deal cancelled",
     "acceptHint": "Accepting reserves the bottle for the buyer until they confirm receiving it.",
     "awaitingSeller": "The bottle is reserved. Waiting for the buyer to confirm they received it.",
-    "awaitingBuyer": "Confirm when the bottle arrives. It then joins your bar.",
+    "awaitingBuyer": "Confirm when the bottle arrives. You then choose whether to add it to your bar.",
     "confirmReceipt": "I received the bottle",
     "cancelDeal": "Cancel the deal",
     "errorNoBottleLeft": "No bottle is left to sell.",
     "reminderTitle": "Did the bottle arrive?",
-    "reminderText": "Confirm when the bottle arrives. It then joins your bar and leaves the seller's.",
+    "reminderText": "Confirm when the bottle arrives. It then leaves the seller's bar, and you choose whether to add it to yours.",
     "reminderFrom": "from {{name}} · accepted on {{date}}",
     "reminderLater": "Not yet",
-    "reminderAll": "Go to offers"
+    "reminderAll": "Go to offers",
+    "addToBarQuestion": "Add the bottle to your bar?",
+    "addToBar": "Add to bar",
+    "skipAddToBar": "No, thanks",
+    "skippedHint": "You did not add it to your bar. You can still do it now."
   },
   "reviews": {
     "title": "Reviews",

@@ -19,9 +19,15 @@ public interface IOfferService
 
     /// <summary>
     /// The buyer confirms they received the bottle of an accepted deal (#130): the deal is completed, one bottle
-    /// leaves the seller's entry and a copy of it joins the buyer's bar.
+    /// leaves the seller's entry, and the buyer is asked whether to add the bottle to their bar (#218).
     /// </summary>
     Task<Result<OfferDto>> ConfirmReceiptAsync(Guid offerId, CancellationToken cancellationToken);
+
+    /// <summary>The buyer of a completed deal adds the bottle to their bar (#218), also after first saying no.</summary>
+    Task<Result<OfferDto>> AddToBarAsync(Guid offerId, CancellationToken cancellationToken);
+
+    /// <summary>The buyer of a completed deal answers "No, thanks" to adding the bottle (#218); they can add it later.</summary>
+    Task<Result<OfferDto>> SkipAddToBarAsync(Guid offerId, CancellationToken cancellationToken);
 
     /// <summary>Either side ends a deal that awaits the buyer's confirmation (#130); the reserved bottle is freed.</summary>
     Task<Result<OfferDto>> CancelAsync(Guid offerId, CancellationToken cancellationToken);

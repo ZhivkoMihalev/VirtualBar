@@ -4,11 +4,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getNotifications } from '@/api/notificationsApi'
 import {
   acceptOffer,
+  addToBar,
   cancelDeal,
   confirmReceipt,
   getReceivedOffers,
   getSentOffers,
   rateDeal,
+  skipAddToBar,
   updateDealRating,
 } from '@/api/offersApi'
 import i18n from '@/i18n'
@@ -95,6 +97,66 @@ describe('OffersPage', () => {
     await userEvent.click(screen.getByRole('button', { name: bg.offers.confirmReceipt }))
 
     await waitFor(() => expect(confirmReceipt).toHaveBeenCalledWith(waiting.id))
+  })
+
+  /** A completed purchase asks the buyer whether to add the bottle to their bar (#218). */
+  it('asks the buyer about the bottle of a completed purchase, and adds it', async () => {
+    const bought = offer({ status: 'Accepted', barChoice: 'Pending' })
+    vi.mocked(getSentOffers).mockResolvedValue([bought])
+    vi.mocked(addToBar).mockResolvedValue({ ...bought, barChoice: 'Added' })
+    renderOffers()
+
+    await userEvent.click(screen.getByRole('tab', { name: bg.offers.tabSent }))
+    expect(await screen.findByText(bg.offers.addToBarQuestion)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: bg.offers.skipAddToBar })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: bg.offers.addToBar }))
+
+    await waitFor(() => expect(addToBar).toHaveBeenCalledWith(bought.id))
+    await waitFor(() => expect(getSentOffers).toHaveBeenCalledTimes(2))
+  })
+
+  it('lets the buyer say no to adding the bottle', async () => {
+    const bought = offer({ status: 'Accepted', barChoice: 'Pending' })
+    vi.mocked(getSentOffers).mockResolvedValue([bought])
+    vi.mocked(skipAddToBar).mockResolvedValue({ ...bought, barChoice: 'Skipped' })
+    renderOffers()
+
+    await userEvent.click(screen.getByRole('tab', { name: bg.offers.tabSent }))
+    await userEvent.click(await screen.findByRole('button', { name: bg.offers.skipAddToBar }))
+
+    await waitFor(() => expect(skipAddToBar).toHaveBeenCalledWith(bought.id))
+  })
+
+  it('still offers to add a bottle the buyer said no to, but not to say no again', async () => {
+    vi.mocked(getSentOffers).mockResolvedValue([offer({ status: 'Accepted', barChoice: 'Skipped' })])
+    renderOffers()
+
+    await userEvent.click(screen.getByRole('tab', { name: bg.offers.tabSent }))
+
+    expect(await screen.findByText(bg.offers.skippedHint)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: bg.offers.addToBar })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: bg.offers.skipAddToBar })).not.toBeInTheDocument()
+  })
+
+  it('says when the answer was not saved', async () => {
+    vi.mocked(getSentOffers).mockResolvedValue([offer({ status: 'Accepted', barChoice: 'Pending' })])
+    vi.mocked(addToBar).mockRejectedValue(apiError(409, { error: 'This bottle is not waiting to be added to your bar.' }))
+    renderOffers()
+
+    await userEvent.click(screen.getByRole('tab', { name: bg.offers.tabSent }))
+    await userEvent.click(await screen.findByRole('button', { name: bg.offers.addToBar }))
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(bg.offers.errorRespond)
+  })
+
+  it('asks nothing about a bottle already in the bar', async () => {
+    vi.mocked(getSentOffers).mockResolvedValue([offer({ status: 'Accepted', barChoice: 'Added', bottleName: 'In my bar' })])
+    renderOffers()
+
+    await userEvent.click(screen.getByRole('tab', { name: bg.offers.tabSent }))
+
+    expect(await screen.findByText('In my bar')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: bg.offers.addToBar })).not.toBeInTheDocument()
   })
 
   it('labels a completed deal and a cancelled one, with nothing left to do', async () => {

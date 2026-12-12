@@ -146,6 +146,47 @@ public sealed class OfferValidationDecorator(
         return await inner.ConfirmReceiptAsync(offerId, cancellationToken);
     }
 
+    public async Task<Result<OfferDto>> AddToBarAsync(Guid offerId, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var refusal = await CheckBarChoiceAsync(
+            offerId, choice => choice is OfferBarChoice.Pending or OfferBarChoice.Skipped, cancellationToken);
+
+        return refusal ?? await inner.AddToBarAsync(offerId, cancellationToken);
+    }
+
+    public async Task<Result<OfferDto>> SkipAddToBarAsync(Guid offerId, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var refusal = await CheckBarChoiceAsync(offerId, choice => choice == OfferBarChoice.Pending, cancellationToken);
+
+        return refusal ?? await inner.SkipAddToBarAsync(offerId, cancellationToken);
+    }
+
+    /// <summary>
+    /// The buyer's choice about the bottle of a completed deal (#218): only the buyer makes it, and only while
+    /// <paramref name="allowed"/> holds for the current choice. Null when the request may go on.
+    /// </summary>
+    private async Task<Result<OfferDto>?> CheckBarChoiceAsync(
+        Guid offerId, Func<OfferBarChoice, bool> allowed, CancellationToken cancellationToken)
+    {
+        var offer = await db.Offers
+            .FirstOrDefaultAsync(o => o.Id == offerId && !o.IsDeleted, cancellationToken);
+
+        if (offer is null)
+            return Result<OfferDto>.NotFound("Offer not found.");
+
+        if (offer.BuyerId != currentUser.UserId)
+            return Result<OfferDto>.Forbidden("Only the buyer can choose what to do with the bottle.");
+
+        if (offer.Status != OfferStatus.Accepted || !allowed(offer.BarChoice))
+            return Result<OfferDto>.Conflict(OfferService.NotAwaitingBarChoiceMessage);
+
+        return null;
+    }
+
     public async Task<Result<OfferDto>> CancelAsync(Guid offerId, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();

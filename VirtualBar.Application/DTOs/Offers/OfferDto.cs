@@ -35,6 +35,9 @@ public sealed class OfferDto
 
     public DateTime CreatedAt { get; set; }
 
+    /// <summary>Whether the buyer of a completed deal added the bottle to their bar (#218); see <see cref="OfferBarChoice"/>.</summary>
+    public OfferBarChoice BarChoice { get; set; }
+
     /// <summary>
     /// When the rating window of a deal that ended closes (#128): 14 days after receipt or cancellation. Null for an offer
     /// that has not ended, and for one accepted before #130.

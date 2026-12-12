@@ -19,4 +19,5 @@ public enum NotificationType
     SaleCompleted,
     DealCancelled,
     DealRated,
+    AddToBarOffered,
 }

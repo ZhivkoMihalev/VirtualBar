@@ -53,8 +53,17 @@ public sealed class MarketplaceFlowTests(ApiHosts hosts)
         AssertAbout(Assert.Single(await seller.NotificationsAsync("SaleCompleted")), offerId, actor: buyer);
         Assert.Equal("Accepted", await SentStatusAsync(buyer, offerId));
 
-        // 3. The bottle left the seller's bar and joined the buyer's, which remembers the deal.
+        // 3. The bottle left the seller's bar; the buyer is asked whether to add it to theirs, which stays empty (#218).
+        Assert.Equal("Pending", completed.GetProperty("barChoice").GetString());
         Assert.Equal(HttpStatusCode.NotFound, (await seller.Client.GetAsync($"/api/bottles/{bottleId}")).StatusCode);
+        AssertAbout(Assert.Single(await buyer.NotificationsAsync("AddToBarOffered")), offerId, actor: buyer);
+        Assert.Empty((await (await buyer.Client.GetAsync($"/api/bottles?userId={buyer.Id}")).JsonAsync()).EnumerateArray());
+
+        // 4. The buyer adds it: it joins their bar, which remembers the deal.
+        var add = await buyer.Client.PatchAsync($"/api/offers/{offerId}/add-to-bar", content: null);
+
+        Assert.Equal(HttpStatusCode.OK, add.StatusCode);
+        Assert.Equal("Added", (await add.JsonAsync()).GetProperty("barChoice").GetString());
         var bar = await (await buyer.Client.GetAsync($"/api/bottles?userId={buyer.Id}")).JsonAsync();
         var bought = Assert.Single(bar.EnumerateArray());
         Assert.Equal(seller.Id, bought.GetProperty("acquiredFromUserId").GetGuid());
@@ -62,7 +71,7 @@ public sealed class MarketplaceFlowTests(ApiHosts hosts)
         Assert.Equal(1, bought.GetProperty("quantity").GetInt32());
         Assert.False(bought.GetProperty("isForSale").GetBoolean());
 
-        // 4. Each side earns their own badge, and only theirs.
+        // 5. Each side earns their own badge, and only theirs.
         Assert.Contains(await seller.NotificationsAsync("BadgeEarned"), IsBadge("FirstSale"));
         Assert.Contains(await buyer.NotificationsAsync("BadgeEarned"), IsBadge("FirstPurchase"));
         var sellerBadges = await seller.EarnedBadgesAsync();
@@ -71,6 +80,36 @@ public sealed class MarketplaceFlowTests(ApiHosts hosts)
         Assert.False(sellerBadges["FirstPurchase"]);
         Assert.True(buyerBadges["FirstPurchase"]);
         Assert.False(buyerBadges["FirstSale"]);
+    }
+
+    /// <summary>
+    /// "No, thanks" leaves the bar empty and can be changed later; once the bottle is in the bar, both answers are
+    /// refused with 409 (#218).
+    /// </summary>
+    [SqlServerFact]
+    public async Task SkipAddToBar_WhenTheBuyerSaysNoThenChangesTheirMind_AddsTheBottleOnce()
+    {
+        var seller = await Collector.RegisterAsync(Api, "seller");
+        var buyer = await Collector.RegisterAsync(Api, "buyer");
+        var offerId = await buyer.MakeOfferAsync(await seller.AddBottleAsync());
+        await CollectorApi.AssertSucceededAsync(await seller.Client.PatchAsync($"/api/offers/{offerId}/accept", content: null));
+        await CollectorApi.AssertSucceededAsync(await buyer.Client.PatchAsync($"/api/offers/{offerId}/confirm-receipt", content: null));
+
+        var skip = await buyer.Client.PatchAsync($"/api/offers/{offerId}/skip-add-to-bar", content: null);
+
+        Assert.Equal(HttpStatusCode.OK, skip.StatusCode);
+        Assert.Equal("Skipped", (await skip.JsonAsync()).GetProperty("barChoice").GetString());
+        Assert.Empty((await (await buyer.Client.GetAsync($"/api/bottles?userId={buyer.Id}")).JsonAsync()).EnumerateArray());
+        await CollectorApi.AssertRefusedAsync(
+            await buyer.Client.PatchAsync($"/api/offers/{offerId}/skip-add-to-bar", content: null), HttpStatusCode.Conflict);
+
+        await CollectorApi.AssertSucceededAsync(await buyer.Client.PatchAsync($"/api/offers/{offerId}/add-to-bar", content: null));
+
+        Assert.Single((await (await buyer.Client.GetAsync($"/api/bottles?userId={buyer.Id}")).JsonAsync()).EnumerateArray());
+        await CollectorApi.AssertRefusedAsync(
+            await buyer.Client.PatchAsync($"/api/offers/{offerId}/add-to-bar", content: null), HttpStatusCode.Conflict);
+        await CollectorApi.AssertRefusedAsync(
+            await buyer.Client.PatchAsync($"/api/offers/{offerId}/skip-add-to-bar", content: null), HttpStatusCode.Conflict);
     }
 
     [SqlServerFact]

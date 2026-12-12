@@ -38,7 +38,9 @@ paths:
 | `AcquiredFromOfferId` | `Guid?` | FK → Offer (`Restrict`, indexed): the completed deal the bottle came from (#130) |
 
 ### Quantity
-- Default `1` (a store default backfills old rows), validated 1–99 in the decorator.
+- Default `1` (a store default backfills old rows), validated 1 to `BottleLimits.MaxQuantity` (99) in the decorator.
+- A bought bottle the buyer adds to their bar joins their entry of the same bottle, `Quantity` + its bottles, only
+  while the entry stays within that limit (#220, `.claude/rules/domain/offers.md`).
 - One entry = the whole stack, so likes/comments/reviews stay aggregated on it.
 - **Every total counts physical bottles:** `BadgeCountKind.Bottles`/`LimitedBottles` sum it,
   `UserProfileService.BottleCount` sums it, and Collection Value multiplies the per-bottle estimate by it.
@@ -56,7 +58,9 @@ paths:
   Confirming also takes the bottle out (`Quantity - 1`) and soft-deletes the entry with its last bottle.
 - Those updates live in two helpers that auctions will share (#215):
   - `BottleReservations`: reserves or frees n bottles of an entry; reserved bottles come off sale first;
-  - `BottleTransfer`: takes n reserved bottles out of the seller's entry and gives the buyer a copy, then its image.
+  - `BottleTransfer`: takes n reserved bottles out of the seller's entry and gives the buyer a copy, then its image;
+    when the buyer adds it, puts the copy into their bar (`AddToBuyersBarAsync`: joins the entry of the same bottle, or
+    restores the copy, #220).
   - `BottleReservationsTests` and `BottleTransferTests` cover more than one bottle at a time.
 - A reserved bottle is neither for sale nor removable: listing offers only the free bottles, and removing an entry with
   one reserved answers `409`.
@@ -66,6 +70,8 @@ paths:
 - Set on the buyer's copy of a bottle when they confirm a deal; never by a client.
 - The copy is saved soft-deleted and restored when the buyer adds it to their bar (#218,
   `.claude/rules/domain/offers.md`); `OfferService.AddToBarAsync` finds it by this column.
+- When the buyer already has the same bottle, the copy joins that entry and stays hidden (#220): the entry keeps its
+  own `AcquiredFromOfferId` (none for a bottle added by hand), so this purchase gives it no "Купена от".
 - `BottleDto` returns the seller as `AcquiredFromUserId` / `AcquiredFromDisplayName` (null for a bottle added by hand);
   the bottle panel shows "Купена от <seller>" with a link to their bar.
 

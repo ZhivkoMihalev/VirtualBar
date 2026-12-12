@@ -12,8 +12,6 @@ public sealed class BottleValidationDecorator(
     AppDbContext db,
     ICurrentUser currentUser) : IBottleService
 {
-    private const int MaxQuantity = 99;
-
     private const string InvalidBarcode = "Barcode must be 8 to 14 digits.";
 
     public async Task<Result<List<BottleDto>>> GetBottlesByUserAsync(Guid userId, CancellationToken cancellationToken)
@@ -40,8 +38,8 @@ public sealed class BottleValidationDecorator(
         if (string.IsNullOrWhiteSpace(request.Name))
             return Result<BottleDto>.Fail("Name is required.");
 
-        if (request.Quantity is < 1 or > MaxQuantity)
-            return Result<BottleDto>.Fail($"Quantity must be between 1 and {MaxQuantity}.");
+        if (request.Quantity is < 1 or > BottleLimits.MaxQuantity)
+            return Result<BottleDto>.Fail($"Quantity must be between 1 and {BottleLimits.MaxQuantity}.");
 
         if (!string.IsNullOrWhiteSpace(request.Barcode) && !BarcodeFormat.IsValid(request.Barcode))
             return Result<BottleDto>.Fail(InvalidBarcode);
@@ -72,8 +70,8 @@ public sealed class BottleValidationDecorator(
         if (string.IsNullOrWhiteSpace(request.Name))
             return Result<BottleDto>.Fail("Name is required.");
 
-        if (request.Quantity is < 1 or > MaxQuantity)
-            return Result<BottleDto>.Fail($"Quantity must be between 1 and {MaxQuantity}.");
+        if (request.Quantity is < 1 or > BottleLimits.MaxQuantity)
+            return Result<BottleDto>.Fail($"Quantity must be between 1 and {BottleLimits.MaxQuantity}.");
 
         if (!string.IsNullOrWhiteSpace(request.Barcode) && !BarcodeFormat.IsValid(request.Barcode))
             return Result<BottleDto>.Fail(InvalidBarcode);

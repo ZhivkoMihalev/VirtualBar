@@ -49,7 +49,8 @@ paths:
 ### A deal in two steps (#130)
 Owner decisions of 2026-11-09: the bottle moves when the buyer confirms receiving it; it then leaves the seller's bar;
 either side may cancel while the deal waits, and nothing completes a deal by itself. Since #218 (2026-12-11) the bottle
-enters the buyer's bar only when the buyer chooses to add it (step 3).
+enters the buyer's bar only when the buyer chooses to add it (step 3), and since #220 (2026-12-12) a bottle the buyer
+already has joins that entry.
 1. **The seller accepts** (`AcceptAsync`): `Pending` → `AwaitingReceipt` and the reservation in one transaction.
    - It reserves a free bottle with a conditional update on the bottle row (`WHERE Quantity - ReservedQuantity >= 1`,
      `ReservedQuantity + 1`), so two accepts racing for the last free bottle have one winner; the loser rolls its claim
@@ -82,9 +83,18 @@ enters the buyer's bar only when the buyer chooses to add it (step 3).
    - The seller gets `SaleCompleted`, the buyer `AddToBarOffered` (the question), and the badges are evaluated:
      `OfferAccepted` for both.
 3. **The buyer chooses** (#218, owner decisions of 2026-12-11), with no deadline:
-   - `AddToBarAsync` (`Pending` or `Skipped` → `Added`, one transaction): the copy is restored (`IsDeleted` false) with
-     `CreatedAt` set to now, so it is the buyer's newest bottle. Then the buyer's followers get
-     `NewBottleFromFollowing` and the buyer's badges are evaluated (`BottleAdded`).
+   - `AddToBarAsync` (`Pending` or `Skipped` → `Added`, one transaction): the bottle goes into the buyer's bar through
+     `BottleTransfer.AddToBuyersBarAsync`, shared with auctions:
+     - **the same bottle** (#220): a live entry of the buyer's with the same `ProductId`, `VintageYear` (both empty
+       counts as the same) and `Condition` takes it, `Quantity + 1`, the oldest such entry (`CreatedAt`, then `Id`)
+       that stays within `BottleLimits.MaxQuantity`. The copy stays hidden as the record of the purchase, and the entry
+       keeps its own origin, so this purchase gives it no "Купена от"; it keeps its place on the shelf, its listing
+       and its reservations;
+     - otherwise (no product, no such entry, or the entry removed or filled in the meantime) the copy is restored
+       (`IsDeleted` false) with `CreatedAt` set to now, so it is the buyer's newest bottle;
+     - no hidden copy left → `409` ("The bought bottle is no longer there."), and the choice rolls back.
+   - Then the buyer's followers get `NewBottleFromFollowing` about the entry the bottle went into, and the buyer's
+     badges are evaluated (`BottleAdded`); bottle badges sum `Quantity`, so a joined bottle counts like a new one.
    - `SkipAddToBarAsync` (`Pending` → `Skipped`): nothing else changes, and "Add to bar" stays on the Offers page.
    - An added bottle cannot be taken back here; the buyer removes it from the bar like any other.
 4. **Either side cancels** (`CancelAsync`) while it awaits receipt: `AwaitingReceipt` → `Cancelled`, `CancelledAt`,

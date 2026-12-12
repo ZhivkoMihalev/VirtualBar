@@ -70,8 +70,9 @@ codes, JWT validation and the startup guards. They are not a place for branch co
   `VirtualBar.Tests/Integration` at service level. `MarketplaceFlowTests` lists a bottle, makes an offer, accepts it
   (the bottle is reserved and off sale) and has the buyer confirm receipt: the bottle leaves the seller's bar, the buyer
   is asked (`AddToBarOffered`) and adds it to their bar, and both collectors get their notifications and their
-  `FirstSale` / `FirstPurchase` badges. It also says no and then adds a bottle once (#218), cancels a deal, and checks
-  that a sold-out bottle declines the other offers and refuses new ones (#130).
+  `FirstSale` / `FirstPurchase` badges. It also says no and then adds a bottle once (#218), adds a bottle the buyer
+  already has to their entry, which then holds 2 and no "bought from" (#220), cancels a deal, and checks that a
+  sold-out bottle declines the other offers and refuses new ones (#130).
   - `DealRatingFlowTests` (#128): both sides rate a completed deal, each rating hidden (from the summary and the
     marketplace card too) until the other has rated, then final; a rating shows once the window has closed (the test
     moves the deal back in the app's own database); a cancelled deal can be rated, one awaiting receipt cannot.

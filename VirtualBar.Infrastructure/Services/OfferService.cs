@@ -269,16 +269,11 @@ public sealed class OfferService(
         if (claimed == 0)
             return Result<OfferDto>.Conflict(NotAwaitingBarChoiceMessage);
 
-        // The bottle enters the bar now, so it counts as added now: CreatedAt puts it with the newest bottles.
-        var restored = await db.Bottles
-            .Where(b => b.AcquiredFromOfferId == offerId && b.IsDeleted)
-            .ExecuteUpdateAsync(setters => setters
-                .SetProperty(b => b.IsDeleted, false)
-                .SetProperty(b => b.DeletedAt, (DateTime?)null)
-                .SetProperty(b => b.CreatedAt, addedAt)
-                .SetProperty(b => b.UpdatedAt, addedAt), cancellationToken);
+        // The bottle joins the buyer's entry of the same bottle, or its hidden copy is restored (#220).
+        var entryId = await BottleTransfer.AddToBuyersBarAsync(
+            db, b => b.AcquiredFromOfferId == offerId, addedAt, cancellationToken);
 
-        if (restored == 0)
+        if (entryId is null)
             return Result<OfferDto>.Conflict("The bought bottle is no longer there.");
 
         await transaction.CommitAsync(cancellationToken);
@@ -287,7 +282,7 @@ public sealed class OfferService(
 
         var bought = await db.Bottles
             .AsNoTracking()
-            .FirstAsync(b => b.AcquiredFromOfferId == offerId && !b.IsDeleted, cancellationToken);
+            .FirstAsync(b => b.Id == entryId, cancellationToken);
 
         var followerIds = await db.UserFollows
             .Where(f => f.FollowedId == offer.BuyerId)

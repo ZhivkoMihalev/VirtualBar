@@ -83,6 +83,35 @@ public sealed class MarketplaceFlowTests(ApiHosts hosts)
     }
 
     /// <summary>
+    /// A buyer who already has the bottle, of the same catalog product, gets one more of it in that entry instead of a
+    /// second entry (#220); the entry stays their own, with no "bought from".
+    /// </summary>
+    [SqlServerFact]
+    public async Task AddToBar_WhenTheBuyerHasTheSameBottle_AddsItToTheirEntry()
+    {
+        var seller = await Collector.RegisterAsync(Api, "seller");
+        var buyer = await Collector.RegisterAsync(Api, "buyer");
+        var productId = await CatalogData.SeedProductAsync(Api);
+        var soldId = await CollectorApi.IdAsync(await seller.Client.PostAsJsonAsync(
+            "/api/bottles", new { name = CollectorApi.UniqueName("sold"), category = "Rum", productId }));
+        var ownId = await CollectorApi.IdAsync(await buyer.Client.PostAsJsonAsync(
+            "/api/bottles", new { name = CollectorApi.UniqueName("own"), category = "Rum", productId }));
+        var offerId = await buyer.MakeOfferAsync(soldId);
+        await CollectorApi.AssertSucceededAsync(await seller.Client.PatchAsync($"/api/offers/{offerId}/accept", content: null));
+        await CollectorApi.AssertSucceededAsync(await buyer.Client.PatchAsync($"/api/offers/{offerId}/confirm-receipt", content: null));
+
+        var add = await buyer.Client.PatchAsync($"/api/offers/{offerId}/add-to-bar", content: null);
+
+        Assert.Equal(HttpStatusCode.OK, add.StatusCode);
+        Assert.Equal("Added", (await add.JsonAsync()).GetProperty("barChoice").GetString());
+        var bar = await (await buyer.Client.GetAsync($"/api/bottles?userId={buyer.Id}")).JsonAsync();
+        var entry = Assert.Single(bar.EnumerateArray());
+        Assert.Equal(ownId, entry.GetProperty("id").GetGuid());
+        Assert.Equal(2, entry.GetProperty("quantity").GetInt32());
+        Assert.Equal(JsonValueKind.Null, entry.GetProperty("acquiredFromUserId").ValueKind);
+    }
+
+    /// <summary>
     /// "No, thanks" leaves the bar empty and can be changed later; once the bottle is in the bar, both answers are
     /// refused with 409 (#218).
     /// </summary>

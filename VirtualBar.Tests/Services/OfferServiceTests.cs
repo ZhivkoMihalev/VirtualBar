@@ -1955,6 +1955,50 @@ public sealed class OfferServiceTests
         badgeMock.Verify(b => b.EvaluateAsync(buyer.Id, BadgeTrigger.BottleAdded, It.IsAny<CancellationToken>()), Times.Once);
     }
 
+    /// <summary>
+    /// A buyer who already has the bottle (same product, vintage and condition) gets one more in that entry, not a second
+    /// entry (#220); their followers hear of that entry, and <c>BottleAdded</c> is evaluated.
+    /// </summary>
+    [Fact]
+    public async Task AddToBarAsync_WhenTheBuyerHasTheSameBottle_AddsItToThatEntryAndNotifiesAboutIt()
+    {
+        var db = CreateSqliteDbContext();
+        var product = SeedProduct(db);
+        var (_, buyer, offer) = await SeedCompletedDealAsync(db, productId: product.Id, name: "16 Year Old");
+        var own = new Bottle
+        {
+            UserId = buyer.Id,
+            Name = "16 Year Old",
+            Category = SpiritCategory.Whisky,
+            ProductId = product.Id,
+            VintageYear = 2005,
+            Condition = BottleCondition.Sealed,
+            Quantity = 1,
+        };
+        db.Bottles.Add(own);
+        var follower = SeedUser(db, "Follower");
+        db.UserFollows.Add(new UserFollow { FollowerId = follower.Id, FollowedId = buyer.Id });
+        db.SaveChanges();
+        var notificationMock = new Mock<INotificationService>();
+        var badgeMock = new Mock<IBadgeService>();
+        var service = CreateOfferService(db, buyer.Id, notificationMock.Object, badgeMock.Object);
+
+        var result = await service.AddToBarAsync(offer.Id, CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.Equal(OfferBarChoice.Added, result.Data!.BarChoice);
+        db.ChangeTracker.Clear();
+        var bar = await db.Bottles.Where(b => b.UserId == buyer.Id && !b.IsDeleted).ToListAsync();
+        Assert.Equal(own.Id, Assert.Single(bar).Id);
+        Assert.Equal(2, bar[0].Quantity);
+        Assert.True((await db.Bottles.SingleAsync(b => b.AcquiredFromOfferId == offer.Id)).IsDeleted);
+        notificationMock.Verify(n => n.CreateBulkAsync(
+            It.Is<IEnumerable<Guid>>(ids => ids.SequenceEqual(new[] { follower.Id })),
+            NotificationType.NewBottleFromFollowing, own.Id, "Lagavulin · 16 Year Old", It.IsAny<CancellationToken>()),
+            Times.Once);
+        badgeMock.Verify(b => b.EvaluateAsync(buyer.Id, BadgeTrigger.BottleAdded, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     [Fact]
     public async Task AddToBarAsync_WhenTheBuyerFirstSaidNo_AddsTheBottle()
     {

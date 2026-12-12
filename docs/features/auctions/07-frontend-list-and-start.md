@@ -13,7 +13,8 @@
    - **Текущи / Current**: card grid (`AuctionCard`: cover, title, "N бутилки", current price, bids, a countdown),
      category filter, ordered by the end, "Покажи още" paging;
    - **Продавам / Selling** and **Наддавам / Bidding**: logged in only (the tabs are hidden for a visitor); a list of
-     the caller's auctions with their state and, for a deal, its next step ("Чака потвърждение", "Реши до …").
+     the caller's auctions with their state and, for a deal, its next step ("Чака потвърждение", "Реши до …",
+     and for the buyer of a received lot not yet in the bar "Добави в бара", slice 08).
    - The tab is in the URL (`/auctions?tab=selling`) so notifications can open it.
 4. **Start form — `StartAuctionDialog`**, opened by **"Пусни на аукцион"** in `BottleDetailPanel` for the owner of a
    bottle with a free bottle:

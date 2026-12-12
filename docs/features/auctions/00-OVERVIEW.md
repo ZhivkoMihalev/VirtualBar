@@ -10,13 +10,15 @@
 > into a lot; they are reserved at once with the `ReservedQuantity` of #130, so every existing guard (no delete, no
 > listing, no lower quantity) holds without new code. Bids raise one current price. When the auction ends, the lot
 > goes to a buyer through an `AuctionDeal`, which walks the same steps as an accepted offer: awaiting receipt →
-> completed or cancelled → rated.
+> completed or cancelled → rated. As for an offer since #218, the received bottles enter the buyer's bar only when the
+> buyer chooses to add them.
 
 ---
 
 ## 1. Goal
 - A collector starts an auction for one bottle or a whole collection, and the market sets the price.
-- Anyone sees the auctions; logged-in collectors bid, watch, win, confirm receipt and rate the deal.
+- Anyone sees the auctions; logged-in collectors bid, watch, win, confirm receipt, add the lot to their bar and rate
+  the deal.
 - A buyer who backs out does not end the sale: the seller may offer the lot to the next bidders in turn.
 
 ## 2. The owner's decisions (2026-12-11, #215)
@@ -34,7 +36,8 @@
    reserve (not the bottles, not the end). After it, nothing; an **admin** may still cancel, and the bidders are told.
    Bids are binding. The seller cannot bid on their own auction.
 6. **The end.** A winner → an `AuctionDeal` awaiting receipt. No bid, or reserve not met → unsold, bottles freed.
-   The seller cancelling the deal frees the bottles.
+   The seller cancelling the deal frees the bottles. A received lot enters the buyer's bar only when the buyer adds it
+   (§11.8).
 7. **The buyer backs out** (cancels while awaiting receipt): the seller has **48 hours** to offer the lot to the next
    bidder at that bidder's highest bid (even below the reserve); that bidder has **48 hours** to accept. A no or a
    passed deadline moves on in bid order, each bidder once; the seller's no or passed deadline frees the bottles.
@@ -118,6 +121,7 @@ Each buyer the lot is offered or sold to: the winner first, then the next bidder
 | `AnswerDueAt` | `DateTime?` | `OfferedAt` + 48 h |
 | `AcceptedAt` | `DateTime?` | the winner at the end, or the next bidder's yes |
 | `CompletedAt` | `DateTime?` | the buyer confirmed receipt |
+| `BarChoice` | `OfferBarChoice` | the buyer's answer about the bar once `Completed` (§11.8) — see below |
 | `CancelledAt` | `DateTime?` | one side cancelled while awaiting receipt |
 | `CancelledByBuyer` | `bool` | starts the next-bidder flow |
 | `SellerDecisionDueAt` | `DateTime?` | the buyer cancelled: `CancelledAt` + 48 h |
@@ -128,6 +132,9 @@ Each buyer the lot is offered or sold to: the winner first, then the next bidder
 - `AwaitingReceipt` → `Completed` (buyer confirms) or `Cancelled` (either side).
 - At most one deal of an auction is `Offered` or `AwaitingReceipt`: a filtered unique index on `AuctionId`
   `WHERE Status IN (0, 1) AND IsDeleted = 0`. One deal per buyer per auction: unique `(AuctionId, BuyerId)`.
+- **`BarChoice`** reuses `OfferBarChoice` of #218 (`Added`, `Pending`, `Skipped`, `.claude/rules/domain/offers.md`); no
+  enum of its own. It means something only for a `Completed` deal: `ConfirmReceiptAsync` sets `Pending`, the buyer's
+  answer `Added` or `Skipped`. Its default is `Added` (0), as on `Offer`.
 - "Waiting for the seller" is not a status: it is the last deal with `CancelledByBuyer` and a null `SellerDecidedAt`,
   or the last deal `Declined`/`Expired` with a null `SellerDecidedAt`. Each decision stamps `SellerDecidedAt` on the
   deal that led to it.
@@ -136,7 +143,8 @@ Each buyer the lot is offered or sold to: the winner first, then the next bidder
 - **`DealRating`:** `OfferId` becomes `Guid?`; new `AuctionDealId` `Guid?` (FK → AuctionDeal); a check constraint
   "exactly one of the two"; a second filtered unique index `(AuctionDealId, RaterId)`. Making a column nullable is
   not destructive, so no `db-destructive-approved` label.
-- **`Bottle`:** new `AcquiredFromAuctionDealId` `Guid?` (FK → AuctionDeal), as `AcquiredFromOfferId`.
+- **`Bottle`:** new `AcquiredFromAuctionDealId` `Guid?` (FK → AuctionDeal), as `AcquiredFromOfferId`. The buyer's copies
+  are saved soft-deleted and restored by this column when the buyer adds the lot (§11.8).
 - **`NotificationType`:** append the members of §5.
 - **`BadgeType`:** append `FirstAuctionSold`, `Auctioneer5`. **`BadgeTrigger`:** append `AuctionSold`.
   **`BadgeCountKind`:** append `AuctionsSold`.
@@ -151,7 +159,10 @@ start ─▶ Auction Active, items reserved (ReservedQuantity += Quantity)
   ▼ job: EndsAt ≤ now
   ├─ no bid, or reserve not met ─▶ Unsold, bottles freed
   └─ winner ─▶ Sold + AuctionDeal(winner, AwaitingReceipt)
-                 ├─ buyer confirms ─▶ Completed: every bottle moves to the buyer's bar, ratings open
+                 ├─ buyer confirms ─▶ Completed: the bottles leave the seller's bar, ratings open; the buyer's
+                 │     copies wait hidden and the buyer is asked (§11.8):
+                 │     ├─ add to bar ─▶ every bottle of the lot appears in the buyer's bar
+                 │     └─ no, thanks ─▶ Skipped; "add to bar" stays offered, with no deadline
                  ├─ seller cancels ─▶ Cancelled: bottles freed, ratings open
                  └─ buyer cancels ─▶ Cancelled (CancelledByBuyer), ratings open; seller has 48 h:
                        ├─ offer next bidder ─▶ AuctionDeal(next, Offered, 48 h)
@@ -178,13 +189,16 @@ auction id, so the type alone tells the bell where to go: no new column, no look
 | `AuctionLotOffered` | the next bidder | the seller offers them the lot; answer in 48 h | seller |
 | `AuctionLotOfferAnswered` | seller | the next bidder said yes or no, or let it expire | that bidder |
 | `AuctionSaleCompleted` | seller | the buyer confirmed receipt | the buyer |
+| `AuctionAddToBarOffered` | the buyer | they confirmed receipt: add the lot to the bar? | the buyer (recipient) |
 | `AuctionDealCancelled` | the other side | a deal awaiting receipt was cancelled | who cancelled |
 | `AuctionDealRated` | the rated side | as `DealRated` for offers | the rater |
 
 - `Notification.ActorId` is required: the "Actor" column says who it is. The job's notifications name the seller,
   whose auction it is.
-- `NewBottleFromFollowing` goes to the buyer's followers when the lot arrives, as after an offer (`ResourceId` = the
-  buyer's first new bottle).
+- `AuctionAddToBarOffered` is the auction's `AddToBarOffered` (#218): sent with `CreateSystemAsync`, so its actor is
+  the buyer it goes to.
+- `NewBottleFromFollowing` goes to the buyer's followers when the buyer adds the lot to their bar, once per lot, as
+  after an offer since #218 (`ResourceId` = the buyer's first new bottle). Confirming receipt alone sends it to no one.
 
 ## 6. What already exists (reuse, don't rebuild)
 - **The reservation** (`Bottle.ReservedQuantity`, `.claude/rules/domain/bottles.md`) and its guards.
@@ -197,13 +211,17 @@ auction id, so the type alone tells the bell where to go: no new column, no look
     buyer's copy, the barcode, and the image copy after the commit).
   - `OfferService` switches to them with no change of behaviour; the existing offer tests pass unchanged, which is
     the proof. Never a second copy of the field list.
+- **The bar choice of #218**: `OfferBarChoice`, and `OfferService.AddToBarAsync` / `SkipAddToBarAsync` (the conditional
+  update, the restore of the hidden copy with `CreatedAt` = now, then the followers and `BottleAdded`) as the template
+  for the auction deal's (slice 04).
 - **`DealRatingService` / `DealRatingQueries`**: the window and the shown/hidden rule; they learn the auction deal.
 - **`NotificationService.CreateBulkAsync`**, **`WishListService`**'s matching (the query behind `WishListMatch` in
   `BottleService`), **`BadgeService.EvaluateAsync`**, **`InternalMarketPriceProvider`**.
 - **`PreWarmRefreshJob`** — the template for a `BackgroundService` with a scoped worker (`PreWarmWorker`).
 - **`DealRatingOptions`** + its guard in `Program.cs` — the template for `AuctionOptions`.
-- Frontend: `OffersPage` (deal actions), `RateDealDialog`, `ReceiptReminder`, `MarketplacePage` cards, `NavBar`,
-  `BottleDetailPanel`, `ProductPage`, the shadcn primitives in `components/ui/`, TanStack Query conventions.
+- Frontend: `OffersPage` (deal actions), `RateDealDialog`, `ReceiptReminder`, `AddToBarChoice` (#218),
+  `MarketplacePage` cards, `NavBar`, `BottleDetailPanel`, `ProductPage`, the shadcn primitives in `components/ui/`,
+  TanStack Query conventions.
 
 ## 7. Settings — `Auctions` section, `AuctionOptions`
 | Setting | Default | Guard at startup |
@@ -253,6 +271,8 @@ stores `TermsAcceptedAt`.
 - E-mail notifications (the app has no SMTP in Docker by default); push notifications.
 - Payments or escrow — payment stays outside the platform, as for offers.
 - Splitting a lot's price per bottle for the price estimate.
+- Adding only some bottles of a received lot: the buyer adds the whole lot or none (§11.8) and removes a bottle from the
+  bar afterwards like any other.
 - Feed items for auctions.
 
 ## 11. Backend decisions (the owner's, 2026-12-11, second round)
@@ -270,12 +290,17 @@ stores `TermsAcceptedAt`.
    on its own and logs a failure without stopping the others. Shared code with offers goes into the PR 0 helpers.
 6. **Notifications of their own** (§5), with the actor of each.
 7. **Three PRs** — §12. Nothing half-done reaches `master`, since testing happens there and then ships to Azure.
+8. **A received lot enters the buyer's bar only when the buyer adds it** (comment on #215, 2026-12-11, as #218 does for
+   offers): confirming receipt completes the deal and takes the bottles out of the seller's bar, but the buyer's copies
+   are saved hidden (soft-deleted) and the buyer gets `AuctionAddToBarOffered`. One answer covers the whole lot:
+   "Добави в бара" restores every copy at once; "Не, благодаря" can still be changed to adding; there is no deadline
+   (slice 04).
 
 ## 12. Slice index, dependencies & order
 | Slice | Doc | Depends on | PR |
 |---|---|---|---|
 | 0 | `BottleReservations` + `BottleTransfer` extracted from `OfferService` (§6) | — | 0 |
-| 1 | `01-domain-migration.md` | PR 0 merged | 1 |
+| 1 | `01-domain-migration.md` | PR 0 and #218 merged | 1 |
 | 2 | `02-contracts-dtos.md` | 1 | 1 |
 | 3 | `03-auction-service.md` (start, edit, cancel, bid, watch, reads) | 2 | 1 |
 | 4 | `04-deals-and-job.md` (close, deals, next bidder, receipt, `AuctionCloseJob`) | 3 | 1 |

@@ -14,7 +14,8 @@ Flows:
    controls.
 2. Two collectors bid (button and own amount); the leader and the pseudonyms show; the outbid collector's bell shows
    `AuctionOutbid`.
-3. The auction closes; the winner confirms receipt; both bottles are in the winner's bar; "Оцени" works.
+3. The auction closes; the winner confirms receipt and the lot is not in their bar yet; they choose "Добави в бара";
+   both bottles are in the winner's bar; "Оцени" works.
 4. At 1280 px and 375 px.
 The PR carries the `e2e` label (`e2e-label.md`), added after opening it.
 
@@ -25,9 +26,11 @@ Slice 06's list, run against SQL Server (`.claude/rules/testing/http.md`).
 - New `.claude/rules/domain/auctions.md` with `paths` (`"**/*Auction*"`, `"**/auction*"`): the entities, the
   statuses, the flow, the endpoints, the settings, the frontend, Related rules, and the design record line naming
   this folder.
-- Related rules both ways: `offers.md` (the shared `BottleTransfer`), `bottles.md` (`AuctionId`,
-  `AcquiredFromAuctionDealId`, the reservation), `deal-ratings.md` (auction deals), `notifications.md` (the new types),
-  `badges.md` (the two badges, the counts), `pricing.md` (single-bottle lots), `wish-list.md` (the
-  shared matching), `catalog.md` (the product page section), `frontend/routing.md` (`/auctions`, `/auction/:id`).
+- Related rules both ways: `offers.md` (the shared `BottleTransfer`, `OfferBarChoice` and the add-to-bar choice),
+  `bottles.md` (`AuctionId`, `AcquiredFromAuctionDealId`, the reservation, the hidden copies), `deal-ratings.md`
+  (auction deals), `notifications.md` (the new types), `badges.md` (the two badges, the counts), `pricing.md`
+  (single-bottle lots), `wish-list.md` (the shared matching), `catalog.md` (the product page section),
+  `frontend/routing.md` (`/auctions`, `/auction/:id`),
+  `frontend/shared-components.md` (`AddToBarChoice` for auction deals, the bell's `AuctionAddToBarOffered`).
 - `CLAUDE.md`: a bullet in "What is VirtualBar", `auctions.md` in the `domain/` index line.
 - This overview's Status line names `auctions.md` once the feature is built.

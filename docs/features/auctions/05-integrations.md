@@ -7,7 +7,8 @@
 - The text names the auction's title (the `name` argument of `CreateAsync` / `CreateBulkAsync`).
 - `ResourceId` is always the auction, and every type is an auction type of its own (overview §5): the bell routes by
   the type alone. No existing type is reused for an auction; no column is added to `Notification`.
-- The actor of each type is the one in overview §5.
+- The actor of each type is the one in overview §5. `AuctionAddToBarOffered` goes through `CreateSystemAsync`, as
+  `AddToBarOffered` does, since its recipient is the one acting.
 
 ## Wish list
 - On start, every collector (not the seller) whose wish matches **any** item gets one `AuctionWishListMatch`,
@@ -19,11 +20,14 @@
   seller / as buyer), each deal once whatever its number of bottles.
 - `AuctionsSold` counts the seller's completed auction deals.
 - `AuctionDealService.ConfirmReceiptAsync` evaluates `OfferAccepted` for both sides (the existing trigger, which now
-  counts both kinds), `AuctionSold` for the seller and `BottleAdded` for the buyer.
+  counts both kinds) and `AuctionSold` for the seller.
+- `BottleAdded` is evaluated for the buyer only when they add the lot (`AddToBarAsync`, slice 04), as for an offer
+  since #218: the hidden copies count toward no bottle badge until then.
 
 ## Price estimate
 `InternalMarketPriceProvider` adds completed auction deals whose auction has exactly one item with `Quantity` 1, at the
-deal's `Price` and currency, keyed like that bottle (`PriceKey.ForBottle`). Anything larger is left out (#215,
+deal's `Price` and currency, keyed like that bottle (`PriceKey.ForBottle`), whatever the buyer's bar choice, as for
+offers. Anything larger is left out (#215,
 decision 11).
 
 ## Deal ratings
@@ -41,4 +45,5 @@ decision 11).
 ## Tests
 Extend `BadgeServiceTests`, `InternalMarketPriceProviderTests`, `DealRatingServiceTests`, `WishListServiceTests` and
 `ProductCatalogServiceTests` for every new branch; an integration test in `VirtualBar.Tests/Integration/` for
-start → bid → close → confirm → badges + notifications.
+start → bid → close → confirm → add to bar → badges + notifications (the lot hidden from the buyer's bar after the
+confirm, in it after the add).

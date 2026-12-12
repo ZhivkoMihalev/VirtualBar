@@ -144,7 +144,8 @@ Each buyer the lot is offered or sold to: the winner first, then the next bidder
   "exactly one of the two"; a second filtered unique index `(AuctionDealId, RaterId)`. Making a column nullable is
   not destructive, so no `db-destructive-approved` label.
 - **`Bottle`:** new `AcquiredFromAuctionDealId` `Guid?` (FK → AuctionDeal), as `AcquiredFromOfferId`. The buyer's copies
-  are saved soft-deleted and restored by this column when the buyer adds the lot (§11.8).
+  are saved soft-deleted and found by this column when the buyer adds the lot (§11.8): restored, or left hidden as the
+  record of the purchase when they join a matching entry (#220).
 - **`NotificationType`:** append the members of §5.
 - **`BadgeType`:** append `FirstAuctionSold`, `Auctioneer5`. **`BadgeTrigger`:** append `AuctionSold`.
   **`BadgeCountKind`:** append `AuctionsSold`.
@@ -161,7 +162,7 @@ start ─▶ Auction Active, items reserved (ReservedQuantity += Quantity)
   └─ winner ─▶ Sold + AuctionDeal(winner, AwaitingReceipt)
                  ├─ buyer confirms ─▶ Completed: the bottles leave the seller's bar, ratings open; the buyer's
                  │     copies wait hidden and the buyer is asked (§11.8):
-                 │     ├─ add to bar ─▶ every bottle of the lot appears in the buyer's bar
+                 │     ├─ add to bar ─▶ each bottle joins the buyer's matching entry (#220) or appears as a new one
                  │     └─ no, thanks ─▶ Skipped; "add to bar" stays offered, with no deadline
                  ├─ seller cancels ─▶ Cancelled: bottles freed, ratings open
                  └─ buyer cancels ─▶ Cancelled (CancelledByBuyer), ratings open; seller has 48 h:
@@ -198,7 +199,8 @@ auction id, so the type alone tells the bell where to go: no new column, no look
 - `AuctionAddToBarOffered` is the auction's `AddToBarOffered` (#218): sent with `CreateSystemAsync`, so its actor is
   the buyer it goes to.
 - `NewBottleFromFollowing` goes to the buyer's followers when the buyer adds the lot to their bar, once per lot, as
-  after an offer since #218 (`ResourceId` = the buyer's first new bottle). Confirming receipt alone sends it to no one.
+  after an offer since #218 (`ResourceId` = the entry the lot's first bottle went into, joined or new). Confirming
+  receipt alone sends it to no one.
 
 ## 6. What already exists (reuse, don't rebuild)
 - **The reservation** (`Bottle.ReservedQuantity`, `.claude/rules/domain/bottles.md`) and its guards.
@@ -212,8 +214,11 @@ auction id, so the type alone tells the bell where to go: no new column, no look
   - `OfferService` switches to them with no change of behaviour; the existing offer tests pass unchanged, which is
     the proof. Never a second copy of the field list.
 - **The bar choice of #218**: `OfferBarChoice`, and `OfferService.AddToBarAsync` / `SkipAddToBarAsync` (the conditional
-  update, the restore of the hidden copy with `CreatedAt` = now, then the followers and `BottleAdded`) as the template
-  for the auction deal's (slice 04).
+  update, the hidden copy restored with `CreatedAt` = now, then the followers and `BottleAdded`) as the template for the
+  auction deal's (slice 04).
+- **The joining of #220**: the `BottleTransfer` step that puts a hidden copy into the buyer's bar, joining their
+  matching entry (same product, vintage and condition) or restoring the copy. Auctions call it for each bottle of the
+  lot; never a second copy of the match.
 - **`DealRatingService` / `DealRatingQueries`**: the window and the shown/hidden rule; they learn the auction deal.
 - **`NotificationService.CreateBulkAsync`**, **`WishListService`**'s matching (the query behind `WishListMatch` in
   `BottleService`), **`BadgeService.EvaluateAsync`**, **`InternalMarketPriceProvider`**.
@@ -293,14 +298,18 @@ stores `TermsAcceptedAt`.
 8. **A received lot enters the buyer's bar only when the buyer adds it** (comment on #215, 2026-12-11, as #218 does for
    offers): confirming receipt completes the deal and takes the bottles out of the seller's bar, but the buyer's copies
    are saved hidden (soft-deleted) and the buyer gets `AuctionAddToBarOffered`. One answer covers the whole lot:
-   "Добави в бара" restores every copy at once; "Не, благодаря" can still be changed to adding; there is no deadline
+   "Добави в бара" adds every bottle at once; "Не, благодаря" can still be changed to adding; there is no deadline
    (slice 04).
+   - **A bottle the buyer already has joins that entry** (owner's decision of 2026-12-12, #220, the same for offers):
+     its `Quantity` grows by the item's quantity instead of a second entry appearing. The same bottle is a live entry
+     of the buyer's with the same catalog product, vintage and condition; a bottle not linked to the catalog is always
+     added as its own entry. A joined entry shows no "Купена от <seller>".
 
 ## 12. Slice index, dependencies & order
 | Slice | Doc | Depends on | PR |
 |---|---|---|---|
 | 0 | `BottleReservations` + `BottleTransfer` extracted from `OfferService` (§6) | — | 0 |
-| 1 | `01-domain-migration.md` | PR 0 and #218 merged | 1 |
+| 1 | `01-domain-migration.md` | PR 0, #218 and #220 merged | 1 |
 | 2 | `02-contracts-dtos.md` | 1 | 1 |
 | 3 | `03-auction-service.md` (start, edit, cancel, bid, watch, reads) | 2 | 1 |
 | 4 | `04-deals-and-job.md` (close, deals, next bidder, receipt, `AuctionCloseJob`) | 3 | 1 |

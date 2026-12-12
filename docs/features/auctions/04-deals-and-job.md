@@ -56,10 +56,15 @@ bid that moves the end does not send it again.
 As `OfferService.AddToBarAsync` / `SkipAddToBarAsync` (`.claude/rules/domain/offers.md`), for the whole lot at once,
 with no deadline. The decorator answers `404` for an unknown deal and `403` for anyone but its buyer.
 - **`AddToBarAsync(dealId)`** — `Completed` with `BarChoice` `Pending` or `Skipped` (`409` otherwise, so also when
-  already added). One transaction: a conditional update `BarChoice = Added`, then every copy with
-  `AcquiredFromAuctionDealId = dealId` restored (`IsDeleted` false, `DeletedAt` null, `CreatedAt` = now, so the lot
-  is the buyer's newest bottles); 0 copies restored → `409` and a rollback. After the commit: `NewBottleFromFollowing`
-  to the buyer's followers, once per lot (overview §5), and the buyer's badges (`BottleAdded`, slice 05).
+  already added). One transaction: a conditional update `BarChoice = Added`, then each hidden copy with
+  `AcquiredFromAuctionDealId = dealId` goes into the buyer's bar through the `BottleTransfer` step of #220:
+  - the buyer has a matching entry (same `ProductId`, `VintageYear` and `Condition`; the oldest of several): its
+    `Quantity` grows by the copy's quantity, and the copy stays hidden as the record of the purchase;
+  - otherwise the copy is restored (`IsDeleted` false, `DeletedAt` null, `CreatedAt` = now, so it is among the buyer's
+    newest bottles);
+  - no hidden copy for the deal → `409` and a rollback.
+- After the commit: `NewBottleFromFollowing` to the buyer's followers, once per lot (overview §5), and the buyer's
+  badges (`BottleAdded`, slice 05).
 - **`SkipAddToBarAsync(dealId)`** — `Completed` with `BarChoice` `Pending` (`409` otherwise): `BarChoice = Skipped`,
   nothing else; "Добави в бара" stays on the auction page and in the Bidding tab.
 - An added lot cannot be taken back here; the buyer removes a bottle from the bar like any other.
@@ -89,3 +94,7 @@ quantities, and one add shows both.
 - The bar choice: confirming leaves every copy hidden, asks the buyer and notifies no follower; add restores every copy
   and sends `NewBottleFromFollowing` once; a second add → `409`; skip, then add → added; skip after add → `409`; the
   seller adding or skipping → `403`; add on a deal not `Completed` → `409`.
+- Joining (#220): a lot of two entries, one matching an entry of the buyer's (sealed, same product and vintage, 1
+  bottle) and one not, added at once → the matching entry has 1 + the item's quantity and no second entry of it
+  appears, the other is a new entry; an item that differs in condition or vintage, or is not linked to the catalog,
+  becomes a new entry; the follower notification points at the entry of the lot's first bottle.

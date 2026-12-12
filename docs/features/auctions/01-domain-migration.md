@@ -1,6 +1,6 @@
 # 01 — Domain & Migration
 
-> Depends on: **PR 0 and #218 merged** · Read `00-OVERVIEW.md` first (§3 is the data model).
+> Depends on: **PR 0, #218 and #220 merged** · Read `00-OVERVIEW.md` first (§3 is the data model).
 
 ## Goal
 The entities, enums and EF configuration of the auction, the changes to `DealRating` and `Bottle`, and one additive

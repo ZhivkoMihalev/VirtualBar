@@ -80,8 +80,13 @@ The stack's database is a new one. To fill it with the development database inst
    the file there and `chown` it to `mssql`.
 3. Restore it as `VirtualBar` with `REPLACE`, moving `VirtualBarDb` and `VirtualBarDb_log` to `/var/opt/mssql/data/`,
    through `/opt/mssql-tools18/bin/sqlcmd` in the container with the `sa` password from `$MSSQL_SA_PASSWORD`.
-4. `docker cp VirtualBar.Api/wwwroot/uploads/. virtualbar-app-1:/app/wwwroot/uploads/`, `chown` them to `$APP_UID`, and
-   `docker compose start app`. Its startup applies any newer migration.
+4. `docker cp VirtualBar.Api/wwwroot/uploads/. virtualbar-app-1:/app/wwwroot/uploads/`, then `docker compose start app`.
+   Its startup applies any newer migration.
+5. Once the app runs, give the uploads to its user:
+   `docker exec -u root virtualbar-app-1 sh -c 'chown -R "$APP_UID" /app/wwwroot/uploads'`.
+   - `docker cp` leaves the files and the `bottles` folder to root, and the app runs as `$APP_UID`, so until then every
+     new photo answers `500` (`Permission denied`).
+   - It comes after the start because `docker exec` cannot reach a stopped container.
 - The accounts come along with their passwords, but a login token of the development API does not work: `JWT_KEY`
   differs, so everyone logs in again.
 - In Git Bash, set `MSYS_NO_PATHCONV=1` first, or it turns the container's `/var/opt/...` paths into Windows ones.

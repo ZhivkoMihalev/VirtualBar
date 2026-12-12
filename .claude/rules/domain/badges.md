@@ -50,9 +50,10 @@ Every bottle count below sums `Bottle.Quantity`, so one ×5 entry counts as five
   - `ListForSaleAsync` (`BottleListed`);
   - `LikeAsync` (`LikeReceived` → the bottle **owner**);
   - `FollowAsync` (`FollowerGained` → the **followed** user);
-  - `OfferService.ConfirmReceiptAsync` (`OfferAccepted` ×2 — seller and buyer — and `BottleAdded` for the buyer's new
-    bottle; winning path only). A deal counts once the buyer confirms receiving the bottle, not when the seller accepts
-    (#130, `.claude/rules/domain/offers.md`);
+  - `OfferService.ConfirmReceiptAsync` (`OfferAccepted` ×2 — seller and buyer; winning path only). A deal counts once
+    the buyer confirms receiving the bottle, not when the seller accepts (#130, `.claude/rules/domain/offers.md`);
+  - `OfferService.AddToBarAsync` (`BottleAdded` → the **buyer**, #218): the bought bottle counts only once the buyer
+    adds it to their bar, never on the confirm, which leaves it hidden; the `Conflict` paths return before it;
   - `ProductRequestService.ApproveAsync` (`ProductRequestApproved` → the **requester**, never the admin; the
     `Conflict` race path returns before it);
   - `BottleReviewService.AddReviewAsync` (`ReviewWritten` → the **reviewer**, #125). Only a new review: an update or a

@@ -41,7 +41,7 @@ Both FK relations use `DeleteBehavior.Restrict`. Composite index on `(UserId, Is
 | `BottleCommented` | `BottleCommentService.AddCommentAsync` |
 | `NewFollower` | `UserFollowService.FollowAsync` |
 | `NewMessage` | `MessageService.SendAsync` |
-| `NewBottleFromFollowing` | `BottleService.AddBottleAsync` — fan-out to all followers; also `OfferService.AddToBarAsync` when a buyer adds a bought bottle to their bar (#130, #218) |
+| `NewBottleFromFollowing` | `BottleService.AddBottleAsync` — fan-out to all followers; also `OfferService.AddToBarAsync` when a buyer adds a bought bottle to their bar (#130, #218), `ResourceId` = the entry it went into, theirs of the same bottle or the copy (#220) |
 | `BottleListedForSale` | `BottleService.ListForSaleAsync` — fan-out to all followers |
 | `WishListMatch` | `BottleService.ListForSaleAsync` — fan-out to wish list owners whose criteria match the listed bottle |
 | `OfferReceived` | `OfferService.CreateAsync` — sent to the seller |

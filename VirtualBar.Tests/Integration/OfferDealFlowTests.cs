@@ -85,13 +85,14 @@ public sealed class OfferDealFlowTests
         return user;
     }
 
-    private static Bottle SeedListedBottle(AppDbContext db, Guid sellerId)
+    private static Bottle SeedListedBottle(AppDbContext db, Guid sellerId, Guid? productId = null)
     {
         var bottle = new Bottle
         {
             UserId = sellerId,
             Name = "Springbank 21",
             Category = SpiritCategory.Whisky,
+            ProductId = productId,
             Condition = BottleCondition.Sealed,
             Quantity = 1,
             IsForSale = true,
@@ -192,6 +193,66 @@ public sealed class OfferDealFlowTests
             await db.UserBadges.AsNoTracking().ToListAsync(),
             b => b.UserId == buyer.Id && b.Badge == BadgeType.FirstBottle);
         Assert.Equal([NotificationType.NewBottleFromFollowing], await NotificationsOfAsync(db, follower.Id));
+    }
+
+    /// <summary>
+    /// A buyer who already has the bottle in their bar gets one more of it in that entry when they add it, not a second
+    /// entry (#220); the follower hears of that entry, and the badge counts both bottles.
+    /// </summary>
+    [Fact]
+    public async Task ConfirmedDeal_WhenTheBuyerHasTheBottle_AddsItToTheirEntry()
+    {
+        var db = CreateDbContext();
+        var seller = SeedUser(db, "Seller");
+        var buyer = SeedUser(db, "Buyer");
+        var follower = SeedUser(db, "Follower");
+        db.UserFollows.Add(new UserFollow { FollowerId = follower.Id, FollowedId = buyer.Id });
+        var product = new Product
+        {
+            Name = "Springbank 21",
+            Category = SpiritCategory.Whisky,
+            CanonicalKey = $"springbank 21|{Guid.NewGuid()}",
+            Origin = ProductOrigin.Seeded,
+        };
+        db.Products.Add(product);
+        db.SaveChanges();
+        var own = new Bottle
+        {
+            UserId = buyer.Id,
+            Name = "Springbank 21 Year Old",
+            Category = SpiritCategory.Whisky,
+            ProductId = product.Id,
+            Condition = BottleCondition.Sealed,
+            Quantity = 1,
+        };
+        db.Bottles.Add(own);
+        db.SaveChanges();
+        var bottle = SeedListedBottle(db, seller.Id, product.Id);
+        var sellerScope = CreateScope(db, seller.Id);
+        var buyerScope = CreateScope(db, buyer.Id);
+
+        var offer = await buyerScope.Offers.CreateAsync(
+            new CreateOfferRequest { BottleId = bottle.Id, OfferedPrice = 850m, Currency = "EUR" }, CancellationToken.None);
+        Assert.True((await sellerScope.Offers.AcceptAsync(offer.Data!.Id, CancellationToken.None)).Success);
+        // Each step is a request of its own, with a fresh context: nothing tracked from the step before.
+        db.ChangeTracker.Clear();
+        Assert.True((await buyerScope.Offers.ConfirmReceiptAsync(offer.Data.Id, CancellationToken.None)).Success);
+        db.ChangeTracker.Clear();
+        var added = await buyerScope.Offers.AddToBarAsync(offer.Data.Id, CancellationToken.None);
+
+        Assert.True(added.Success);
+        AssertNoBadgeEngineErrors(buyerScope.BadgeLogger);
+        db.ChangeTracker.Clear();
+        var entry = Assert.Single(await db.Bottles.AsNoTracking().Where(b => b.UserId == buyer.Id && !b.IsDeleted).ToListAsync());
+        Assert.Equal(own.Id, entry.Id);
+        Assert.Equal(2, entry.Quantity);
+        Assert.Equal("Springbank 21 Year Old", entry.Name);
+        var notification = Assert.Single(await db.Notifications.AsNoTracking().Where(n => n.UserId == follower.Id).ToListAsync());
+        Assert.Equal(NotificationType.NewBottleFromFollowing, notification.Type);
+        Assert.Equal(own.Id, notification.ResourceId);
+        Assert.Contains(
+            await db.UserBadges.AsNoTracking().ToListAsync(),
+            b => b.UserId == buyer.Id && b.Badge == BadgeType.FirstBottle);
     }
 
     [Fact]

@@ -1,14 +1,17 @@
+using System.Linq.Expressions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+using VirtualBar.Application.Common;
 using VirtualBar.Domain.Entities;
 using VirtualBar.Infrastructure.Persistence;
 
 namespace VirtualBar.Infrastructure.Services;
 
 /// <summary>
-/// Moves reserved bottles of a seller's entry to a buyer's bar when a deal completes (#130). Shared by offers and auctions
-/// (#215), so the list of copied fields exists once.
+/// Moves reserved bottles of a seller's entry to a buyer's bar when a deal completes (#130), and puts them into that bar
+/// when the buyer adds them (#218, #220). Shared by offers and auctions (#215), so the list of copied fields and the
+/// rule of which entry a bought bottle joins each exist once.
 /// </summary>
 internal static class BottleTransfer
 {
@@ -58,6 +61,71 @@ internal static class BottleTransfer
             await ProductBarcodeRecorder.RecordAsync(db, productId, barcode, buyerId, cancellationToken);
 
         return (sold, bought);
+    }
+
+    /// <summary>
+    /// Puts a bought bottle, hidden in the buyer's bar since the deal completed (#218), into that bar (#220). A live entry
+    /// of the buyer's with the same catalog product, vintage and condition takes the copy's bottles, the oldest such entry
+    /// that stays within <see cref="BottleLimits.MaxQuantity"/>; the copy then stays hidden, as the record of the
+    /// purchase. A copy without a product, or with no such entry, is restored instead, as the buyer's newest bottle. The
+    /// caller runs it inside its transaction.
+    /// </summary>
+    /// <param name="isCopy">Which bottle is the copy (e.g. by <c>AcquiredFromOfferId</c>); only a hidden one counts.</param>
+    /// <returns>The id of the entry that holds the bottles now: the one they joined, or the copy itself; null when there is
+    /// no hidden copy, nothing changed then.</returns>
+    public static async Task<Guid?> AddToBuyersBarAsync(
+        AppDbContext db,
+        Expression<Func<Bottle, bool>> isCopy,
+        DateTime now,
+        CancellationToken cancellationToken)
+    {
+        var copy = await db.Bottles
+            .AsNoTracking()
+            .Where(isCopy)
+            .Where(b => b.IsDeleted)
+            .Select(b => new { b.Id, b.UserId, b.ProductId, b.VintageYear, b.Condition, b.Quantity })
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (copy is null)
+            return null;
+
+        if (copy.ProductId is Guid productId)
+        {
+            var mostBeforeJoining = BottleLimits.MaxQuantity - copy.Quantity;
+
+            var entryId = await db.Bottles
+                .Where(b => b.UserId == copy.UserId && !b.IsDeleted && b.ProductId == productId
+                    && b.VintageYear == copy.VintageYear && b.Condition == copy.Condition
+                    && b.Quantity <= mostBeforeJoining)
+                .OrderBy(b => b.CreatedAt)
+                .ThenBy(b => b.Id)
+                .Select(b => (Guid?)b.Id)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            // The entry may have been removed or filled since it was read; the copy is restored then.
+            if (entryId is Guid id)
+            {
+                var joined = await db.Bottles
+                    .Where(b => b.Id == id && !b.IsDeleted && b.Quantity <= mostBeforeJoining)
+                    .ExecuteUpdateAsync(setters => setters
+                        .SetProperty(b => b.Quantity, b => b.Quantity + copy.Quantity)
+                        .SetProperty(b => b.UpdatedAt, now), cancellationToken);
+
+                if (joined == 1)
+                    return id;
+            }
+        }
+
+        // The bottle enters the bar now, so it counts as added now: CreatedAt puts it with the newest bottles.
+        await db.Bottles
+            .Where(b => b.Id == copy.Id)
+            .ExecuteUpdateAsync(setters => setters
+                .SetProperty(b => b.IsDeleted, false)
+                .SetProperty(b => b.DeletedAt, (DateTime?)null)
+                .SetProperty(b => b.CreatedAt, now)
+                .SetProperty(b => b.UpdatedAt, now), cancellationToken);
+
+        return copy.Id;
     }
 
     /// <summary>

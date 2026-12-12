@@ -23,7 +23,10 @@ public interface IOfferService
     /// </summary>
     Task<Result<OfferDto>> ConfirmReceiptAsync(Guid offerId, CancellationToken cancellationToken);
 
-    /// <summary>The buyer of a completed deal adds the bottle to their bar (#218), also after first saying no.</summary>
+    /// <summary>
+    /// The buyer of a completed deal adds the bottle to their bar (#218), also after first saying no. A bottle they already
+    /// have, of the same catalog product, vintage and condition, joins that entry instead of making a second one (#220).
+    /// </summary>
     Task<Result<OfferDto>> AddToBarAsync(Guid offerId, CancellationToken cancellationToken);
 
     /// <summary>The buyer of a completed deal answers "No, thanks" to adding the bottle (#218); they can add it later.</summary>

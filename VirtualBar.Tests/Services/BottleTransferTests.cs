@@ -272,6 +272,41 @@ public sealed class BottleTransferTests
         Assert.Equal(2, (await ReadAsync(db, next.Id)).Quantity);
     }
 
+    /// <summary>
+    /// An entry the buyer has listed, with a bottle reserved for another buyer, takes the bought bottle and keeps its
+    /// listing, its reservation and its place on the shelf: only its bottles grow (#220).
+    /// </summary>
+    [Fact]
+    public async Task AddToBuyersBarAsync_WhenTheEntryIsListedAndReserved_KeepsItsListingAndReservations()
+    {
+        using var db = CreateSqliteDbContext();
+        var buyer = SeedUser(db, "buyer");
+        var product = SeedProduct(db);
+        var entry = SeedBuyersBottle(db, buyer.Id, product.Id, quantity: 3);
+        entry.IsForSale = true;
+        entry.ForSaleQuantity = 1;
+        entry.ReservedQuantity = 1;
+        entry.AskingPrice = 250m;
+        entry.Currency = "EUR";
+        entry.ForSaleAt = Now.AddDays(-3);
+        entry.DisplayOrder = 4;
+        db.SaveChanges();
+        var copy = SeedBuyersBottle(db, buyer.Id, product.Id, hidden: true);
+
+        var added = await BottleTransfer.AddToBuyersBarAsync(db, b => b.Id == copy.Id, Now, CancellationToken.None);
+
+        Assert.Equal(entry.Id, added);
+        var joined = await ReadAsync(db, entry.Id);
+        Assert.Equal(4, joined.Quantity);
+        Assert.True(joined.IsForSale);
+        Assert.Equal(1, joined.ForSaleQuantity);
+        Assert.Equal(1, joined.ReservedQuantity);
+        Assert.Equal(250m, joined.AskingPrice);
+        Assert.Equal("EUR", joined.Currency);
+        Assert.Equal(Now.AddDays(-3), joined.ForSaleAt);
+        Assert.Equal(4, joined.DisplayOrder);
+    }
+
     public enum Difference { Condition, Vintage, Product, NoProduct, RemovedEntry, OtherCollector, TooMany }
 
     /// <summary>

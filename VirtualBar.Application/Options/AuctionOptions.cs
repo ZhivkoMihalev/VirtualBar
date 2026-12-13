@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Configuration;
+
 namespace VirtualBar.Application.Options;
 
 /// <summary>
@@ -49,10 +51,20 @@ public sealed class AuctionOptions
     /// <summary>The highest starting price, reserve price or bid.</summary>
     public decimal MaxAmount { get; set; } = 1_000_000m;
 
-    /// <summary>The durations a seller may choose, in days.</summary>
-    public int[] AllowedDurationsDays { get; set; } = [1, 3, 5, 7, 10, 14];
+    /// <summary>The durations a seller may choose when the settings list none, in days.</summary>
+    public static readonly int[] DefaultAllowedDurationsDays = [1, 3, 5, 7, 10, 14];
 
-    /// <summary>The duration of a start request that names none; one of <see cref="AllowedDurationsDays"/>.</summary>
+    /// <summary>
+    /// The durations the settings list, in days; null for <see cref="DefaultAllowedDurationsDays"/>. Read
+    /// <see cref="Durations"/>. It starts null because the configuration binder appends a configured list to the one a
+    /// property starts with: a default here would stay allowed whatever the settings say.
+    /// </summary>
+    public int[]? AllowedDurationsDays { get; set; }
+
+    /// <summary>The durations a seller may choose, in days.</summary>
+    public int[] Durations => AllowedDurationsDays ?? DefaultAllowedDurationsDays;
+
+    /// <summary>The duration of a start request that names none; one of <see cref="Durations"/>.</summary>
     public int DefaultDurationDays { get; set; } = 7;
 
     /// <summary>A bid this close to the end moves the end to this long after the bid.</summary>
@@ -90,11 +102,10 @@ public sealed class AuctionOptions
         if (MaxAmount <= 0)
             return $"{SectionName}:{nameof(MaxAmount)} must be greater than 0.";
 
-        if (AllowedDurationsDays is not { Length: > 0 }
-            || AllowedDurationsDays.Any(d => d is < MinDurationDays or > MaxDurationDays))
+        if (Durations.Length == 0 || Durations.Any(d => d is < MinDurationDays or > MaxDurationDays))
             return $"{SectionName}:{nameof(AllowedDurationsDays)} must list at least one duration, each between {MinDurationDays} and {MaxDurationDays} days.";
 
-        if (!AllowedDurationsDays.Contains(DefaultDurationDays))
+        if (!Durations.Contains(DefaultDurationDays))
             return $"{SectionName}:{nameof(DefaultDurationDays)} must be one of {nameof(AllowedDurationsDays)}.";
 
         if (ExtendWindowMinutes is < MinExtendWindowMinutes or > MaxExtendWindowMinutes)
@@ -114,6 +125,10 @@ public sealed class AuctionOptions
 
         return null;
     }
+
+    /// <summary>The <c>Auctions</c> section of <paramref name="configuration"/>, bound as the options are; the defaults without one.</summary>
+    public static AuctionOptions From(IConfiguration configuration) =>
+        configuration.GetSection(SectionName).Get<AuctionOptions>() ?? new AuctionOptions();
 
     private static string OutOfRange(string name, int min, int max) =>
         $"{SectionName}:{name} must be between {min} and {max}.";

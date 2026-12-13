@@ -76,6 +76,14 @@ codes, JWT validation and the startup guards. They are not a place for branch co
   - `DealRatingFlowTests` (#128): both sides rate a completed deal, each rating hidden (from the summary and the
     marketplace card too) until the other has rated, then final; a rating shows once the window has closed (the test
     moves the deal back in the app's own database); a cancelled deal can be rated, one awaiting receipt cannot.
+  - `AuctionFlowTests` (#215): two bids, the close (`AuctionApi.EndAsync` moves the end into the past in the app's own
+    database and runs `IAuctionCloser` as the job would), confirm receipt and add to bar with every notification and
+    the `FirstSale`/`FirstAuctionSold`/`FirstPurchase` badges; both sides rating the deal; the winner backing out and
+    the seller offering the lot to the next bidder, who accepts.
+  - `AuctionBidConcurrencyTests` (#215): 20 bids 5 apart from five collectors at once, with an increment of 10 and the
+    automatic one, three rounds each. Every answer is `200`, `400` or `409` with `BidTooLow`; the accepted bids each
+    clear the one before, every refused bid was too low for a price the auction had, and the auction holds exactly the
+    accepted bids with the highest one leading.
   - `RacingDealTests` (#130): requests sent at the same moment, which only SQL Server can deadlock. Accepts racing for
     the last bottle give one winner per bottle and one `409`; an accept does not wait for another seller's locked offer
     (the test holds the lock in a transaction of its own); offers made during an accept are made or refused, and none of them is left pending on the sold-out bottle (#151).
@@ -84,7 +92,8 @@ codes, JWT validation and the startup guards. They are not a place for branch co
 ## Folders
 - `Support/`: test host, shared throwaway database, email pickup reader, `[SqlServerFact]`/`[SqlServerTheory]`,
   collectors + admins, setup calls, catalog products with an image and distilleries of their own (`CatalogData`,
-  written to the database since no endpoint creates a product outside the admin request flow, nor any distillery)
+  written to the database since no endpoint creates a product outside the admin request flow, nor any distillery),
+  auctions (`AuctionApi`: start, bid, end now, a sold auction with its deal)
 - `Access/`: access matrix (anonymous list, 401 without a token), other collectors' resources, admin-only actions
 - `Auth/`: email confirmation, email failure, error reasons, JWT + logout, password reset (#81); a confirmation and a
   reset link made by one container work on another (`EmailLinkAcrossRestartTests`, #187)
@@ -113,12 +122,19 @@ codes, JWT validation and the startup guards. They are not a place for branch co
 - `Uploads/`: the six multipart upload endpoints: saved + served, wrong type and oversized refused; the temporary web
   root exists before its host (`WebRootTests`, #68)
 - `Flows/`: cross-user flows end to end (offer → accept → confirm receipt or cancel → notifications + badges; deal
-  ratings; deals racing each other)
+  ratings; deals racing each other; an auction from the first bid to the rating, and parallel bids)
+- `Auctions/`: the auction endpoints (#215, `AuctionApiTests`): a start answers `201` with its page, and `400` without
+  the legal notice; a bid answers the new price, `400` `BidTooLow` below the minimum, `403` for the seller, and `409`
+  `{ error, reason: "AuctionEnded", auction }` once ended; a visitor sees no reserve and no bidder names; the list by
+  category; `auctionId` on the public bar and `auctions` on the product page for a visitor; watching is idempotent.
+  The seller's and the buyer's steps by anyone else are in `Access/OwnershipTests.cs`, the admin cancel in
+  `Access/AdminTests.cs`, the settings in `Startup/StartupGuardTests.cs`.
 - `Proxy/`: behind a reverse proxy (#186): two clients through one proxy get an auth rate limit each, an
   `X-Forwarded-For` a client writes itself does not change its partition, and with the setting off the header is
   ignored
-- `Startup/`: configuration Program.cs refuses to start with; how the app's `AppDbContext` logs a database that does
-  not exist yet (`NewDatabaseLoggingTests`, #194): no error for the check startup makes, one for a query
+- `Startup/`: configuration Program.cs refuses to start with (every `Auctions` setting out of bounds too, #215); how the
+  app's `AppDbContext` logs a database that does not exist yet (`NewDatabaseLoggingTests`, #194): no error for the
+  check startup makes, one for a query
 - `WebApp/`: the React app served by the API (#185, `.claude/rules/deploy/docker-image.md`). Every page route, `/` and a
   deep link alike, gets `index.html` uncached, and a built file under `/assets` is cached for a year. An unknown `/api`
   route keeps its 404, a wrong method its 405, and a missing upload or asset is a 404. Without a build a page route is

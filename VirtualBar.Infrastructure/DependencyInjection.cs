@@ -161,6 +161,28 @@ public static class DependencyInjection
             sp.GetRequiredService<ICurrentUser>(),
             sp.GetRequiredService<IOptions<DealRatingOptions>>()));
 
+        // --- Auctions (#215) ---
+        services.Configure<AuctionOptions>(configuration.GetSection(AuctionOptions.SectionName));
+
+        services.AddScoped<AuctionService>();
+        services.AddScoped<IAuctionService>(sp => new AuctionValidationDecorator(
+            sp.GetRequiredService<AuctionService>(),
+            sp.GetRequiredService<AppDbContext>(),
+            sp.GetRequiredService<ICurrentUser>(),
+            sp.GetRequiredService<IOptions<AuctionOptions>>(),
+            sp.GetRequiredService<TimeProvider>()));
+
+        services.AddScoped<AuctionDealService>();
+        services.AddScoped<IAuctionDealService>(sp => new AuctionDealValidationDecorator(
+            sp.GetRequiredService<AuctionDealService>(),
+            sp.GetRequiredService<AppDbContext>(),
+            sp.GetRequiredService<ICurrentUser>(),
+            sp.GetRequiredService<TimeProvider>()));
+
+        // The job closes ended auctions and runs the deals' deadlines, each run in a scope of its own.
+        services.AddScoped<IAuctionCloser, AuctionCloser>();
+        services.AddHostedService<AuctionCloseJob>();
+
         // --- Collection value (bottle price estimation) ---
         services.Configure<PricingOptions>(configuration.GetSection(PricingOptions.SectionName));
         services.Configure<AnthropicOptions>(configuration.GetSection(AnthropicOptions.SectionName));

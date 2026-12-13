@@ -73,7 +73,10 @@ public sealed class BottleDto
     /// </summary>
     public Guid? AuctionId { get; set; }
 
-    /// <summary>The seller of the completed deal this bottle came from (#130); null for a bottle added by hand.</summary>
+    /// <summary>
+    /// The seller of the completed deal this bottle came from: an accepted offer (#130) or a won auction (#215); null for a
+    /// bottle added by hand.
+    /// </summary>
     public Guid? AcquiredFromUserId { get; set; }
 
     public string? AcquiredFromDisplayName { get; set; }

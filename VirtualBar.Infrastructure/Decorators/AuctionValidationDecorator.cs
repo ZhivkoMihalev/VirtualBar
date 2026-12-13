@@ -46,8 +46,8 @@ public sealed class AuctionValidationDecorator(
         if (PricesError(request.StartingPrice, request.MinIncrement, request.ReservePrice) is string pricesError)
             return Result<AuctionDetailDto>.Fail(pricesError);
 
-        if (!Options.AllowedDurationsDays.Contains(request.DurationDays ?? Options.DefaultDurationDays))
-            return Result<AuctionDetailDto>.Fail($"Duration must be one of {string.Join(", ", Options.AllowedDurationsDays)} days.");
+        if (!Options.Durations.Contains(request.DurationDays ?? Options.DefaultDurationDays))
+            return Result<AuctionDetailDto>.Fail($"Duration must be one of {string.Join(", ", Options.Durations)} days.");
 
         if (request.Items is not { Count: > 0 })
             return Result<AuctionDetailDto>.Fail("Add at least one bottle to the lot.");
@@ -211,7 +211,7 @@ public sealed class AuctionValidationDecorator(
     {
         cancellationToken.ThrowIfCancellationRequested();
 
-        // A number in the query string binds to any int, so an undefined value can reach this far.
+        // Over HTTP the model binder already refuses an undefined value; this guards a caller in code.
         if (query.Category is SpiritCategory category && !Enum.IsDefined(category))
             return Result<PagedResult<AuctionCardDto>>.Fail("Unknown category.");
 

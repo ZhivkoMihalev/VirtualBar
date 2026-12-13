@@ -36,6 +36,7 @@ paths:
 | `ProductId` | `Guid?` | FK → Product (nullable) — catalog link; see below |
 | `DisplayOrder` | `int` | The bottle's place on its owner's shelf — see below |
 | `AcquiredFromOfferId` | `Guid?` | FK → Offer (`Restrict`, indexed): the completed deal the bottle came from (#130) |
+| `AcquiredFromAuctionDealId` | `Guid?` | FK → AuctionDeal (`Restrict`): the auction deal the bottle came from (#215) — see below |
 
 ### Quantity
 - Default `1` (a store default backfills old rows), validated 1 to `BottleLimits.MaxQuantity` (99) in the decorator.
@@ -56,7 +57,7 @@ paths:
   (`.claude/rules/domain/offers.md`); the free bottles are `Quantity - ReservedQuantity`.
 - Set only by `OfferService` with conditional updates on the bottle row (accept `+ 1`, confirm and cancel `- 1`).
   Confirming also takes the bottle out (`Quantity - 1`) and soft-deletes the entry with its last bottle.
-- Those updates live in two helpers that auctions will share (#215):
+- Those updates live in two helpers that auctions share (#215, `.claude/rules/domain/auctions.md`):
   - `BottleReservations`: reserves or frees n bottles of an entry; reserved bottles come off sale first;
   - `BottleTransfer`: takes n reserved bottles out of the seller's entry and gives the buyer a copy, then its image;
     when the buyer adds it, puts the copy into their bar (`AddToBuyersBarAsync`: joins the entry of the same bottle, or
@@ -74,6 +75,18 @@ paths:
   own `AcquiredFromOfferId` (none for a bottle added by hand), so this purchase gives it no "Купена от".
 - `BottleDto` returns the seller as `AcquiredFromUserId` / `AcquiredFromDisplayName` (null for a bottle added by hand);
   the bottle panel shows "Купена от <seller>" with a link to their bar.
+
+### AcquiredFromAuctionDealId (#215)
+- The same for a lot won at an auction: set on each of the buyer's copies when they confirm receipt, saved hidden, and
+  found by this column when they add the lot to their bar (`AuctionDealService.AddToBarAsync`); a copy that joins an
+  entry of theirs stays hidden.
+- `BottleDto.AcquiredFromUserId` / `AcquiredFromDisplayName` name the auction's seller too, the offer's seller first.
+
+### AuctionId (#215)
+- `BottleDto.AuctionId`: the running auction whose lot holds bottles of this entry, for everyone, visitors included,
+  since auctions are public; null when none does. An entry in two running auctions names one of them.
+- Filled on the bar (`GET /api/bottles?userId=`), on one bottle and on the marketplace (`BottleService.WithAuctionsAsync`).
+- The bottles of a running auction are reserved, so they are off sale and cannot be removed (see ReservedQuantity).
 
 ### ForSaleQuantity
 - A stack can be listed **in part**.
@@ -238,7 +251,8 @@ Bottle code also does work that other rule files describe:
   `BottleCommentService.AddCommentAsync` sends `BottleCommented`.
 - `ListForSaleAsync` accepts only the supported currencies (`.claude/rules/domain/currencies.md`).
 - A deal reserves a bottle, takes it off sale, takes it out of the seller's bar when the buyer confirms receipt, and
-  puts it in the buyer's bar when they choose to add it (`.claude/rules/domain/offers.md`).
+  puts it in the buyer's bar when they choose to add it (`.claude/rules/domain/offers.md`); an auction does the same for
+  every bottle of its lot (`.claude/rules/domain/auctions.md`).
 - `BottleImageService.LinkImageAsync` gives a bottle its catalog product's `ImageUrl` (`.claude/rules/domain/catalog.md`).
 - Notification types: `.claude/rules/domain/notifications.md`. Badges: `.claude/rules/domain/badges.md`. A bottle's price estimate
   and the collection value: `.claude/rules/domain/pricing.md`.

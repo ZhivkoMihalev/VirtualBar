@@ -7,22 +7,26 @@ paths:
 # Deal ratings
 
 Buyer and seller rate each other after a deal (#128), so a collector's past deals are a trust signal on their bar and
-next to their listings. The owner's decisions (2026-11-29) are recorded in #128.
+next to their listings. The owner's decisions (2026-11-29) are recorded in #128. A deal is an accepted offer or the sale
+of an auction's lot (#215, `.claude/rules/domain/auctions.md`): one table, one rule for both.
 
 ## DealRating
 One side's rating of the other. `BaseEntity` (soft delete).
 | Property | Type | Notes |
 |---|---|---|
-| `OfferId` | `Guid` | FK → Offer (`Restrict`): the offer of the deal |
+| `OfferId` | `Guid?` | FK → Offer (`Restrict`): the offer of the deal, or null for an auction deal |
+| `AuctionDealId` | `Guid?` | FK → AuctionDeal (`Restrict`): the auction deal, or null for an offer (#215) |
 | `RaterId` | `Guid` | FK → AppUser (`Restrict`): who gives the rating |
 | `RatedUserId` | `Guid` | FK → AppUser (`Restrict`): who receives it |
 | `RatedAs` | `DealRole` | The rated collector's side: `Seller` or `Buyer` (append-only enum) |
 | `Stars` | `int` | 1 to 5 |
 | `Comment` | `string?` | Trimmed, a blank one is null; `nvarchar(500)` |
 
-- **One live rating per side per deal:** a filtered unique index on `(OfferId, RaterId)` `WHERE [IsDeleted] = 0`. The
-  decorator's pre-check is a fast path; `DealRatingService.RateAsync` maps the lost race's `DbUpdateException` to
-  `Conflict`, as reviews do.
+- **Exactly one deal:** the check constraint `CK_DealRatings_OneDeal` keeps one of `OfferId` and `AuctionDealId` set.
+- **One live rating per side per deal:** a filtered unique index on `(OfferId, RaterId)` and one on
+  `(AuctionDealId, RaterId)`, each where its column is set and `[IsDeleted] = 0`. The decorator's pre-check is a fast
+  path; `DealRatingService.RateAsync` and `RateAuctionDealAsync` map the lost race's `DbUpdateException` to `Conflict`,
+  as reviews do.
 - An index on `(RatedUserId, IsDeleted)` serves the summaries.
 - The buyer rates the seller (`RatedAs = Seller`) and the seller rates the buyer (`RatedAs = Buyer`).
 
@@ -30,6 +34,8 @@ One side's rating of the other. `BaseEntity` (soft delete).
 - **A deal that ended:** the buyer confirmed receipt (`Accepted`, `CompletedAt`) or one side cancelled it (`Cancelled`,
   `CancelledAt`), whoever cancelled (`.claude/rules/domain/offers.md`). A pending, declined, withdrawn or
   awaiting-receipt offer cannot be rated.
+  - An auction deal likewise once `Completed` or `Cancelled`; an `Offered`, `Declined` or `Expired` one, or one
+    awaiting receipt, cannot.
 - **Within the rating window** after that end: `DealRatings:RatingWindowDays` days, 14 by default (see Settings).
   `DealRatingLimits.RatingClosesAt` gives the moment the window closes, or null for an offer that has not ended and for
   one accepted before #130, which has no `CompletedAt`.
@@ -62,11 +68,15 @@ All `[Authorize]`: a visitor gets `401`, so the frontend never asks for ratings 
     window has closed; `403` neither buyer nor seller; `404` unknown or deleted offer; `409` already rated.
 - `PUT /api/offers/{id}/rating` → the changed rating. `400` and `403` as above; `404` unknown offer, or the caller has
   not rated it; `409` the rating already shows.
+- `POST` and `PUT /api/auctions/deals/{dealId}/rating` — the same for an auction deal (#215), with the same answers
+  (`IDealRatingService.RateAuctionDealAsync` / `UpdateAuctionDealRatingAsync`).
 - `GET /api/users/{userId}/ratings?page=&pageSize=` → `UserRatingsDto`: over the shown ratings only, `Average` (one
   decimal, null with none), `Count`, `AsSellerCount`, `AsBuyerCount`, and one page of them newest first (`Items`,
   `HasMore` from `pageSize + 1`).
   - Each `DealRatingDto` says the rater (`RaterDisplayName`, `RaterAvatarUrl`), `RatedAs`, `DealCompleted` (false for a
     cancelled deal) and `IsShown`.
+  - And the deal (#215): `Kind` (`DealKind`: `Offer` or `Auction`), `OfferId` or `AuctionDealId` with `AuctionId`, and
+    `DealTitle` (the bottle's name, or the auction's title).
   - `page` below 1 reads as 1, beyond 1000 → `400`; `pageSize` clamped 1–50 (default 10); `404` unknown collector.
 
 ## Where ratings show
@@ -77,6 +87,9 @@ All `[Authorize]`: a visitor gets `401`, so the frontend never asks for ratings 
   Both endpoints are for logged-in collectors only. A seller with no shown rating gets null.
 - **Notification:** `DealRated` goes to the rated collector each time the other side rates. It names the bottle
   (`ResourceId` = the offer) but never the stars, since the rating may still be hidden from them.
+  - For an auction deal it is `AuctionDealRated`, about the auction (#215).
+- **The auction page:** each `AuctionDealDto` carries `RatingClosesAt` and the caller's `MyRating`, as the offers lists
+  do (`.claude/rules/domain/auctions.md`); the seller's summary is `AuctionSellerDto.Rating`.
 
 ## Frontend
 - **"ОФЕРТИ"** (`OffersPage`): a deal that ended shows "Оцени" while its window lasts (`ratings.rateHint` names the last
@@ -100,7 +113,8 @@ All `[Authorize]`: a visitor gets `401`, so the frontend never asks for ratings 
 
 ## Related rules
 - The deal itself, its end and the offers lists: `.claude/rules/domain/offers.md`.
-- `DealRated`: `.claude/rules/domain/notifications.md`.
+- `DealRated` and `AuctionDealRated`: `.claude/rules/domain/notifications.md`.
+- The auction deal, its end and its page: `.claude/rules/domain/auctions.md`.
 - The seller's summary on listings: `.claude/rules/domain/bottles.md` (marketplace) and `.claude/rules/domain/catalog.md`
   (product page).
 - The components: `.claude/rules/frontend/shared-components.md`.

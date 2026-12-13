@@ -32,6 +32,7 @@ public sealed class BottleService(
             .Include(b => b.User)
             .Include(b => b.Distillery)
             .Include(b => b.AcquiredFromOffer!).ThenInclude(o => o.Seller)
+            .Include(b => b.AcquiredFromAuctionDeal!).ThenInclude(d => d.Auction).ThenInclude(a => a.Seller)
             .OrderBy(b => b.DisplayOrder)
             .ThenByDescending(b => b.CreatedAt)
             .ToListAsync(cancellationToken);
@@ -57,6 +58,7 @@ public sealed class BottleService(
             .Include(b => b.User)
             .Include(b => b.Distillery)
             .Include(b => b.AcquiredFromOffer!).ThenInclude(o => o.Seller)
+            .Include(b => b.AcquiredFromAuctionDeal!).ThenInclude(d => d.Auction).ThenInclude(a => a.Seller)
             .FirstOrDefaultAsync(b => b.Id == bottleId && !b.IsDeleted, cancellationToken);
 
         if (bottle is null)
@@ -181,6 +183,7 @@ public sealed class BottleService(
     {
         var bottle = await db.Bottles
             .Include(b => b.AcquiredFromOffer!).ThenInclude(o => o.Seller)
+            .Include(b => b.AcquiredFromAuctionDeal!).ThenInclude(d => d.Auction).ThenInclude(a => a.Seller)
             .FirstOrDefaultAsync(b => b.Id == bottleId && !b.IsDeleted, cancellationToken);
 
         bottle!.Name = request.Name;
@@ -321,6 +324,7 @@ public sealed class BottleService(
             .Include(b => b.User)
             .Include(b => b.Distillery)
             .Include(b => b.AcquiredFromOffer!).ThenInclude(o => o.Seller)
+            .Include(b => b.AcquiredFromAuctionDeal!).ThenInclude(d => d.Auction).ThenInclude(a => a.Seller)
             .Include(b => b.Product!).ThenInclude(p => p.Distillery)
             .AsQueryable();
 
@@ -448,7 +452,8 @@ public sealed class BottleService(
             IsPrimary = i.IsPrimary,
             SortOrder = i.SortOrder
         }).ToList(),
-        AcquiredFromUserId = bottle.AcquiredFromOffer?.SellerId,
-        AcquiredFromDisplayName = bottle.AcquiredFromOffer?.Seller.DisplayName
+        // Bought through an offer or won at an auction (#215): either way, from that seller.
+        AcquiredFromUserId = bottle.AcquiredFromOffer?.SellerId ?? bottle.AcquiredFromAuctionDeal?.Auction.SellerId,
+        AcquiredFromDisplayName = bottle.AcquiredFromOffer?.Seller.DisplayName ?? bottle.AcquiredFromAuctionDeal?.Auction.Seller.DisplayName
     };
 }

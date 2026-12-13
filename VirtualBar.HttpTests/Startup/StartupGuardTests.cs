@@ -47,6 +47,34 @@ public sealed class StartupGuardTests
         Assert.Contains("DealRatings:RatingWindowDays", exception.Message);
     }
 
+    /// <summary>
+    /// Every auction setting has bounds (#215): a value outside them, a default duration that is not an allowed one, or
+    /// one that is not a number stops the app, naming the setting.
+    /// </summary>
+    [Theory]
+    [InlineData("MaxRunningPerSeller", "0", "MaxRunningPerSeller")]
+    [InlineData("MaxRunningPerSeller", "ten", "MaxRunningPerSeller")]
+    [InlineData("MaxBottlesPerLot", "201", "MaxBottlesPerLot")]
+    [InlineData("MaxAmount", "0", "MaxAmount")]
+    [InlineData("AllowedDurationsDays:0", "45", "AllowedDurationsDays")]
+    [InlineData("DefaultDurationDays", "2", "DefaultDurationDays")]
+    [InlineData("ExtendWindowMinutes", "0", "ExtendWindowMinutes")]
+    [InlineData("EndingSoonMinutes", "4", "EndingSoonMinutes")]
+    [InlineData("DecisionHours", "169", "DecisionHours")]
+    [InlineData("DefaultIncrementPercent", "51", "DefaultIncrementPercent")]
+    [InlineData("JobIntervalSeconds", "5", "JobIntervalSeconds")]
+    public void Startup_WhenAnAuctionSettingIsOutOfRange_Refuses(string key, string value, string named)
+    {
+        using var factory = new ApiFactory(UnusedConnectionString, new Dictionary<string, string>
+        {
+            [$"Auctions:{key}"] = value,
+        });
+
+        var exception = Assert.Throws<InvalidOperationException>(() => factory.CreateClient());
+
+        Assert.Contains($"Auctions:{named}", exception.Message);
+    }
+
     [Fact]
     public void Startup_WhenThePickupDirectoryIsSetOutsideDevelopment_Refuses()
     {

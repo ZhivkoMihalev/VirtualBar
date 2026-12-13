@@ -55,6 +55,26 @@ Both FK relations use `DeleteBehavior.Restrict`. Composite index on `(UserId, Is
 | `DealCancelled` | `OfferService.CancelAsync` — sent to the other side of a deal cancelled while it awaited receipt (`ResourceId` = offer id, #130) |
 | `DealRated` | `DealRatingService.RateAsync` — sent to the rated collector when the other side rates the deal; names the bottle, never the stars (`ResourceId` = offer id, #128) |
 | `AddToBarOffered` | `OfferService.ConfirmReceiptAsync` — sent to the buyer, asking whether to add the bottle to their bar, via `CreateSystemAsync` (actor = recipient; `ResourceId` = offer id, #218) |
+| `AuctionStarted` | `AuctionService.StartAsync` — fan-out to the seller's followers (#215) |
+| `AuctionFirstBid` | `AuctionService.PlaceBidAsync` — sent to the seller for the first bid |
+| `AuctionOutbid` | `AuctionService.PlaceBidAsync` — sent to the leader a higher bid replaced |
+| `AuctionEndingSoon` | `AuctionCloser.SendEndingSoonAsync` — to the bidders and watchers, once per auction (actor = the seller) |
+| `AuctionWon` | `AuctionCloser.CloseEndedAsync` — to the winner (actor = the seller) |
+| `AuctionLost` | `AuctionCloser.CloseEndedAsync` — to the other bidders, sold or unsold (actor = the seller) |
+| `AuctionEnded` | `AuctionCloser` — to the seller when it closes, sold or unsold, and when the job frees a lot whose decision passed (`CreateSystemAsync`) |
+| `AuctionCancelled` | `AuctionService.AdminCancelAsync` — to the bidders, the watchers and the seller (actor = the admin) |
+| `AuctionBuyerBackedOut` | `AuctionDealService.CancelAsync` — to the seller when the buyer cancels, who then decides |
+| `AuctionLotOffered` | `AuctionDealService.OfferNextAsync` — to the next bidder the seller offers the lot to |
+| `AuctionLotOfferAnswered` | `AuctionDealService.AcceptOfferAsync` / `DeclineOfferAsync`, and the job's expiry — to the seller (actor = that bidder) |
+| `AuctionWishListMatch` | `AuctionService.StartAsync` — to collectors whose wish a bottle of the lot fulfils |
+| `AuctionSaleCompleted` | `AuctionDealService.ConfirmReceiptAsync` — to the seller |
+| `AuctionDealCancelled` | `AuctionDealService.CancelAsync` — to the buyer when the seller cancels |
+| `AuctionDealRated` | `DealRatingService.RateAuctionDealAsync` — to the rated side, never the stars |
+| `AuctionAddToBarOffered` | `AuctionDealService.ConfirmReceiptAsync` — to the buyer, via `CreateSystemAsync` (actor = recipient) |
+
+Every auction type has `ResourceId` = the auction and `ResourceName` = its title, so the type alone tells the bell where
+to go (#215, `.claude/rules/domain/auctions.md`). `NewBottleFromFollowing` also comes from `AuctionDealService.AddToBarAsync`,
+once per lot.
 
 ## INotificationService methods
 - `CreateAsync(recipientId, type, resourceId, resourceName, cancellationToken)` — single recipient; decorator skips if
@@ -65,10 +85,14 @@ Both FK relations use `DeleteBehavior.Restrict`. Composite index on `(UserId, Is
   self-skip**:
   - the recipient MAY equal the current user (own-milestone notifications);
   - inner sets `ActorId = recipientId` + the recipient's **own** display name (missing recipient → silent return);
-  - used by the badge engine (`BadgeEarned`) and by `OfferService.ConfirmReceiptAsync` (`AddToBarOffered`, #218),
-    where the buyer acts and is also the recipient;
+  - used by the badge engine (`BadgeEarned`), by `OfferService.ConfirmReceiptAsync` (`AddToBarOffered`, #218) and
+    `AuctionDealService.ConfirmReceiptAsync` (`AuctionAddToBarOffered`), where the buyer acts and is also the recipient,
+    and by the auction job (`AuctionEnded`);
   - do NOT "fix" the self-skip on the other two — it protects every other type.
-- All three are fire-and-forget calls from trigger services (not controller-exposed). They return `Task` (not
+- `CreateBulkAsActorAsync(actorId, recipientIds, type, resourceId, resourceName, cancellationToken)` — fan-out with an
+  explicit actor, for work with no current user: the auction job names the seller (#215). The decorator skips a
+  recipient who is the actor; an unknown actor creates nothing.
+- All four are fire-and-forget calls from trigger services (not controller-exposed). They return `Task` (not
   `Result<T>`).
 
 ## API endpoints
@@ -79,7 +103,7 @@ Both FK relations use `DeleteBehavior.Restrict`. Composite index on `(UserId, Is
 The triggers in the table live in each feature's services:
 - `.claude/rules/domain/bottles.md`: likes, comments, new bottles, listings;
 - `.claude/rules/domain/follows.md`, `.claude/rules/domain/messages.md`, `.claude/rules/domain/offers.md`, `.claude/rules/domain/reviews.md`,
-  `.claude/rules/domain/deal-ratings.md`;
+  `.claude/rules/domain/deal-ratings.md`, `.claude/rules/domain/auctions.md`;
 - `.claude/rules/domain/wish-list.md` (matching), `.claude/rules/domain/badges.md` (`BadgeEarned`), `.claude/rules/domain/catalog.md`
   (product requests).
 

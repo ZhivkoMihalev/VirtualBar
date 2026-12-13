@@ -143,3 +143,5 @@ already has joins that entry.
 - `CreateAsync` accepts only the supported currencies (`.claude/rules/domain/currencies.md`).
 - A deal that ended, completed or cancelled, can be rated by both sides within the rating window, 14 days by default
   (`.claude/rules/domain/deal-ratings.md`).
+- An auction's sale walks the same steps through `AuctionDeal`, on the same `BottleReservations` and `BottleTransfer`
+  helpers and the same `OfferBarChoice`; offers themselves do not change (`.claude/rules/domain/auctions.md`).

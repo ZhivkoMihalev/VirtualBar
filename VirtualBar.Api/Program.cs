@@ -79,6 +79,10 @@ if (ratingWindowDays is < DealRatingOptions.MinRatingWindowDays or > DealRatingO
     throw new InvalidOperationException(
         $"{DealRatingOptions.SectionName}:RatingWindowDays must be between {DealRatingOptions.MinRatingWindowDays} and {DealRatingOptions.MaxRatingWindowDays} days.");
 
+// The auctions' settings (#215): a mistyped limit, duration or deadline stops the app instead of reaching an auction.
+if (AuctionOptions.From(builder.Configuration).Validate() is { } auctionSettingsError)
+    throw new InvalidOperationException(auctionSettingsError);
+
 builder.Services.AddAuthentication(options =>
 {
     options.DefaultAuthenticateScheme = JwtBearerDefaults.AuthenticationScheme;

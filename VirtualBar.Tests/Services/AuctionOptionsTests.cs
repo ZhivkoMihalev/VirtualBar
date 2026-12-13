@@ -1,3 +1,6 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using VirtualBar.Application.Options;
 
 namespace VirtualBar.Tests.Services;
@@ -52,7 +55,6 @@ public sealed class AuctionOptionsTests
         { "MaxBottlesPerLot", o => o.MaxBottlesPerLot = 201 },
         { "MaxAmount", o => o.MaxAmount = 0 },
         { "AllowedDurationsDays", o => o.AllowedDurationsDays = [] },
-        { "AllowedDurationsDays", o => o.AllowedDurationsDays = null! },
         { "AllowedDurationsDays", o => o.AllowedDurationsDays = [0, 7] },
         { "AllowedDurationsDays", o => o.AllowedDurationsDays = [7, 31] },
         { "DefaultDurationDays", o => o.DefaultDurationDays = 2 },
@@ -90,5 +92,41 @@ public sealed class AuctionOptionsTests
         Assert.Equal(TimeSpan.FromMinutes(30), options.EndingSoon);
         Assert.Equal(TimeSpan.FromHours(24), options.Decision);
         Assert.Equal(TimeSpan.FromSeconds(15), options.JobInterval);
+    }
+
+    /// <summary>
+    /// The durations the settings list replace the defaults: the configuration binder appends a configured list to the
+    /// list a property starts with, so a setting of 3 and 7 days would still allow all six default durations.
+    /// </summary>
+    [Fact]
+    public void Configure_WhenTheSectionListsDurations_AllowsOnlyThose()
+    {
+        var configuration = new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["Auctions:AllowedDurationsDays:0"] = "3",
+                ["Auctions:AllowedDurationsDays:1"] = "7",
+            })
+            .Build();
+        var services = new ServiceCollection();
+        services.Configure<AuctionOptions>(configuration.GetSection(AuctionOptions.SectionName));
+
+        var options = services.BuildServiceProvider().GetRequiredService<IOptions<AuctionOptions>>().Value;
+
+        Assert.Equal([3, 7], options.Durations);
+        Assert.Equal([3, 7], AuctionOptions.From(configuration).Durations);
+    }
+
+    [Fact]
+    public void Configure_WhenTheSectionListsNoDurations_KeepsTheDefaults()
+    {
+        var configuration = new ConfigurationBuilder().Build();
+        var services = new ServiceCollection();
+        services.Configure<AuctionOptions>(configuration.GetSection(AuctionOptions.SectionName));
+
+        var options = services.BuildServiceProvider().GetRequiredService<IOptions<AuctionOptions>>().Value;
+
+        Assert.Equal(AuctionOptions.DefaultAllowedDurationsDays, options.Durations);
+        Assert.Equal(AuctionOptions.DefaultAllowedDurationsDays, AuctionOptions.From(configuration).Durations);
     }
 }

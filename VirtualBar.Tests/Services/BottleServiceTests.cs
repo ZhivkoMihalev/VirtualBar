@@ -2630,6 +2630,32 @@ public sealed class BottleServiceTests
         Assert.Equal(0, result.Data.ReservedQuantity);
     }
 
+    /// <summary>A bottle won at an auction names its seller as one bought through an offer does (#215).</summary>
+    [Fact]
+    public async Task GetBottleByIdAsync_WhenTheBottleCameFromAnAuction_ReturnsItsSeller()
+    {
+        var db = CreateDbContext();
+        var seller = SeedUser(db, "Auction seller");
+        var buyer = SeedUser(db, "Buyer");
+        var auction = new Auction
+        {
+            SellerId = seller.Id, Title = "Lot", Currency = "EUR", StartingPrice = 100m, Status = AuctionStatus.Sold,
+            StartsAt = DateTime.UtcNow.AddDays(-8), EndsAt = DateTime.UtcNow.AddDays(-1), TermsAcceptedAt = DateTime.UtcNow.AddDays(-8),
+        };
+        var deal = new AuctionDeal { Auction = auction, BuyerId = buyer.Id, Price = 100m, Status = AuctionDealStatus.Completed };
+        db.AuctionDeals.Add(deal);
+        db.SaveChanges();
+        var bought = SeedBottle(db, buyer.Id);
+        bought.AcquiredFromAuctionDealId = deal.Id;
+        db.SaveChanges();
+        var service = CreateBottleService(db, buyer.Id);
+
+        var result = await service.GetBottleByIdAsync(bought.Id, CancellationToken.None);
+
+        Assert.Equal(seller.Id, result.Data!.AcquiredFromUserId);
+        Assert.Equal("Auction seller", result.Data.AcquiredFromDisplayName);
+    }
+
     [Fact]
     public async Task GetBottleByIdAsync_WhenTheBottleWasAddedByHand_HasNoSeller()
     {

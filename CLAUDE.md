@@ -18,6 +18,7 @@ VirtualBar is a platform for collectors of premium spirits (whisky, rum, cognac,
   - Once a deal ends, completed or cancelled, buyer and seller **rate each other** (1–5 stars and a comment). A rating
     stays hidden until both have rated or the rating window closes (14 days by default), and only logged-in collectors
     see ratings.
+- A collector can put a lot of bottles up for **auction** (#215); the winner's sale walks the steps of an accepted offer.
 - Collectors earn **permanent achievement badges** for milestones (first bottle, 10 bottles, 5 categories, 50 likes received, first sale…) — shown with progress on the own profile and as an earned-only strip on the public bar.
 - The platform maintains an admin-curated **product catalog** of canonical spirits: adding a bottle links it to a catalog product (explicit pick or silent exact-match auto-link). An admin corrects a product, or merges a duplicate into the right one, from its page.
 - A bottle can be added from its **barcode**, scanned with the camera or typed: the platform answers from barcodes its
@@ -181,7 +182,7 @@ Every other file has `paths` for the code it describes.
 - `documentation.md`: where documentation goes, `paths`, how a rule file is written; the `document-repository` skill applies it.
 - `backend/`: `result-pattern.md`, `validation-decorators.md`, `conventions.md` (ownership check, DI, registration, `CancellationToken`, naming, code style, XML docs, admin), `middleware.md`, `startup.md`.
 - `database/`: `app-db-context.md` (global delete behaviour and UTC rules, the DbSets).
-- `domain/`: one file per feature: `users.md`, `bottles.md`, `reviews.md`, `follows.md`, `messages.md`, `news.md`, `notifications.md`, `distilleries.md`, `wish-list.md`, `offers.md`, `deal-ratings.md`, `pricing.md` (with Collection Value), `currencies.md`, `badges.md`, `catalog.md`.
+- `domain/`: one file per feature: `users.md`, `bottles.md`, `reviews.md`, `follows.md`, `messages.md`, `news.md`, `notifications.md`, `distilleries.md`, `wish-list.md`, `offers.md`, `deal-ratings.md`, `auctions.md`, `pricing.md` (with Collection Value), `currencies.md`, `badges.md`, `catalog.md`.
 - `frontend/`: `conventions.md` (auth, API layer, data, types, contexts, i18n, app shell and theme), `routing.md`, `shared-components.md`.
 - `testing/`: `backend.md` (service and integration tests), `http.md`, `frontend-unit.md`, `e2e.md`.
 - `ci/`: `workflows.md`, `migration-guard.md`, `e2e.md`, `codeql-and-dependabot.md`.

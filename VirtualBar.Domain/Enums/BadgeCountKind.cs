@@ -12,4 +12,5 @@ public enum BadgeCountKind
     PurchasesAccepted,
     ApprovedProductRequests,
     ReviewsWritten,
+    AuctionsSold,
 }

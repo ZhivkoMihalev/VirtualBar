@@ -897,7 +897,7 @@ public sealed class BadgeServiceTests
     #region GetMyProgressAsync
 
     [Fact]
-    public async Task GetMyProgressAsync_ReturnsAllTwentyTwoRowsInCatalogOrder()
+    public async Task GetMyProgressAsync_ReturnsAllTwentyFourRowsInCatalogOrder()
     {
         var db = CreateDbContext();
         var user = SeedUser(db);
@@ -906,7 +906,7 @@ public sealed class BadgeServiceTests
         var result = await service.GetMyProgressAsync(CancellationToken.None);
 
         Assert.True(result.Success);
-        Assert.Equal(22, result.Data!.Count);
+        Assert.Equal(24, result.Data!.Count);
         Assert.Equal(BadgeCatalog.All.Select(d => d.Type), result.Data.Select(p => p.Badge));
         Assert.Equal(BadgeCatalog.All.Select(d => d.Threshold), result.Data.Select(p => p.Threshold));
     }
@@ -977,7 +977,7 @@ public sealed class BadgeServiceTests
         var result = await service.GetMyProgressAsync(CancellationToken.None);
 
         Assert.True(result.Success);
-        Assert.Equal(22, result.Data!.Count);
+        Assert.Equal(24, result.Data!.Count);
         Assert.All(result.Data, p =>
         {
             Assert.False(p.Earned);

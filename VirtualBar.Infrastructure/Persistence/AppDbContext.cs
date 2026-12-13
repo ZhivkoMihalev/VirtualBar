@@ -28,6 +28,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<NewsPostDistillery> NewsPostDistilleries => Set<NewsPostDistillery>();
     public DbSet<Offer> Offers => Set<Offer>();
     public DbSet<DealRating> DealRatings => Set<DealRating>();
+    public DbSet<Auction> Auctions => Set<Auction>();
+    public DbSet<AuctionItem> AuctionItems => Set<AuctionItem>();
+    public DbSet<AuctionBid> AuctionBids => Set<AuctionBid>();
+    public DbSet<AuctionWatch> AuctionWatches => Set<AuctionWatch>();
+    public DbSet<AuctionDeal> AuctionDeals => Set<AuctionDeal>();
     public DbSet<PriceSnapshot> PriceSnapshots => Set<PriceSnapshot>();
     public DbSet<BottleReview> BottleReviews => Set<BottleReview>();
     public DbSet<BottleReviewFlavor> BottleReviewFlavors => Set<BottleReviewFlavor>();
@@ -122,6 +127,13 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             .HasOne(b => b.AcquiredFromOffer)
             .WithMany()
             .HasForeignKey(b => b.AcquiredFromOfferId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        // The auction deal a bottle came from (#215), as AcquiredFromOffer.
+        builder.Entity<Bottle>()
+            .HasOne(b => b.AcquiredFromAuctionDeal)
+            .WithMany()
+            .HasForeignKey(b => b.AcquiredFromAuctionDealId)
             .OnDelete(DeleteBehavior.Restrict);
 
         builder.Entity<UserFollow>()
@@ -271,10 +283,19 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
                 .HasMaxLength(500);
 
             // One live rating per side per deal (#128) — DB-enforced. The decorator's pre-check is only a friendly
-            // fast path; this filtered unique index closes the concurrent-create race.
+            // fast path; this filtered unique index closes the concurrent-create race. An auction deal has its own (#215).
             e.HasIndex(r => new { r.OfferId, r.RaterId })
                 .IsUnique()
-                .HasFilter("[IsDeleted] = 0");
+                .HasFilter("[OfferId] IS NOT NULL AND [IsDeleted] = 0");
+
+            e.HasIndex(r => new { r.AuctionDealId, r.RaterId })
+                .IsUnique()
+                .HasFilter("[AuctionDealId] IS NOT NULL AND [IsDeleted] = 0");
+
+            // A rating is of an offer or of an auction deal, never both and never neither (#215).
+            e.ToTable(t => t.HasCheckConstraint(
+                "CK_DealRatings_OneDeal",
+                "([OfferId] IS NOT NULL AND [AuctionDealId] IS NULL) OR ([OfferId] IS NULL AND [AuctionDealId] IS NOT NULL)"));
 
             // A collector's ratings, for their summary next to every listing and on their bar.
             e.HasIndex(r => new { r.RatedUserId, r.IsDeleted });
@@ -282,6 +303,11 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasOne(r => r.Offer)
                 .WithMany()
                 .HasForeignKey(r => r.OfferId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(r => r.AuctionDeal)
+                .WithMany()
+                .HasForeignKey(r => r.AuctionDealId)
                 .OnDelete(DeleteBehavior.Restrict);
 
             e.HasOne(r => r.Rater)
@@ -292,6 +318,123 @@ public class AppDbContext(DbContextOptions<AppDbContext> options)
             e.HasOne(r => r.RatedUser)
                 .WithMany()
                 .HasForeignKey(r => r.RatedUserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<Auction>(e =>
+        {
+            e.Property(a => a.Title)
+                .HasMaxLength(AuctionLimits.MaxTitleLength);
+
+            e.Property(a => a.Description)
+                .HasMaxLength(AuctionLimits.MaxDescriptionLength);
+
+            e.Property(a => a.Currency)
+                .HasMaxLength(3);
+
+            e.Property(a => a.StartingPrice).HasColumnType("decimal(18,2)");
+            e.Property(a => a.MinIncrement).HasColumnType("decimal(18,2)");
+            e.Property(a => a.ReservePrice).HasColumnType("decimal(18,2)");
+            e.Property(a => a.CurrentPrice).HasColumnType("decimal(18,2)");
+
+            // The job's and the list's (#215): running auctions by their end.
+            e.HasIndex(a => new { a.Status, a.EndsAt });
+
+            // A seller's auctions: the limit of running ones and the "Selling" tab.
+            e.HasIndex(a => new { a.SellerId, a.Status });
+
+            e.HasOne(a => a.Seller)
+                .WithMany()
+                .HasForeignKey(a => a.SellerId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(a => a.LeadingBidder)
+                .WithMany()
+                .HasForeignKey(a => a.LeadingBidderId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<AuctionItem>(e =>
+        {
+            e.HasKey(i => new { i.AuctionId, i.BottleId });
+
+            // The bar's "on auction" tag and the product page read the auctions of a bottle.
+            e.HasIndex(i => i.BottleId);
+
+            e.HasOne(i => i.Auction)
+                .WithMany(a => a.Items)
+                .HasForeignKey(i => i.AuctionId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(i => i.Bottle)
+                .WithMany()
+                .HasForeignKey(i => i.BottleId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<AuctionBid>(e =>
+        {
+            e.Property(b => b.Amount).HasColumnType("decimal(18,2)");
+
+            e.HasIndex(b => new { b.AuctionId, b.Amount });
+
+            // A collector's bids: the "Bidding" tab.
+            e.HasIndex(b => new { b.BidderId, b.AuctionId });
+
+            e.HasOne(b => b.Auction)
+                .WithMany(a => a.Bids)
+                .HasForeignKey(b => b.AuctionId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(b => b.Bidder)
+                .WithMany()
+                .HasForeignKey(b => b.BidderId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<AuctionWatch>(e =>
+        {
+            e.HasKey(w => new { w.AuctionId, w.UserId });
+
+            // A collector's watched auctions: the "Bidding" tab.
+            e.HasIndex(w => w.UserId);
+
+            e.HasOne(w => w.Auction)
+                .WithMany()
+                .HasForeignKey(w => w.AuctionId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(w => w.User)
+                .WithMany()
+                .HasForeignKey(w => w.UserId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        builder.Entity<AuctionDeal>(e =>
+        {
+            e.Property(d => d.Price).HasColumnType("decimal(18,2)");
+
+            // At most one deal of an auction is open, offered (0) or awaiting receipt (1) — DB-enforced (#215).
+            e.HasIndex(d => d.AuctionId)
+                .IsUnique()
+                .HasFilter("[Status] IN (0, 1) AND [IsDeleted] = 0");
+
+            // Each buyer is offered or sold the lot once.
+            e.HasIndex(d => new { d.AuctionId, d.BuyerId })
+                .IsUnique()
+                .HasFilter("[IsDeleted] = 0");
+
+            // A collector's purchases: the badges and the "Bidding" tab.
+            e.HasIndex(d => new { d.BuyerId, d.Status });
+
+            e.HasOne(d => d.Auction)
+                .WithMany(a => a.Deals)
+                .HasForeignKey(d => d.AuctionId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            e.HasOne(d => d.Buyer)
+                .WithMany()
+                .HasForeignKey(d => d.BuyerId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 

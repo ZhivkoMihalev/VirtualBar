@@ -65,6 +65,11 @@ public class Bottle : BaseEntity
 
     public Offer? AcquiredFromOffer { get; set; }
 
+    /// <summary>The completed auction deal this bottle came from, when the buyer confirmed receiving the lot (#215).</summary>
+    public Guid? AcquiredFromAuctionDealId { get; set; }
+
+    public AuctionDeal? AcquiredFromAuctionDeal { get; set; }
+
     public ICollection<BottleImage> Images { get; set; } = [];
 
     public ICollection<BottleLike> Likes { get; set; } = [];

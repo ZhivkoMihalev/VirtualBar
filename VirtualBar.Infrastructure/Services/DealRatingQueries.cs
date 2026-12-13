@@ -50,7 +50,7 @@ public static class DealRatingQueries
             .Select(r => new Row
             {
                 Id = r.Id,
-                OfferId = r.OfferId,
+                OfferId = r.OfferId ?? Guid.Empty,
                 RaterId = r.RaterId,
                 RaterDisplayName = r.Rater.DisplayName,
                 RaterAvatarUrl = r.Rater.AvatarUrl,
@@ -58,8 +58,8 @@ public static class DealRatingQueries
                 RatedAs = r.RatedAs,
                 Stars = r.Stars,
                 Comment = r.Comment,
-                DealCompleted = r.Offer.Status == OfferStatus.Accepted,
-                DealEndedAt = r.Offer.Status == OfferStatus.Accepted ? r.Offer.CompletedAt : r.Offer.CancelledAt,
+                DealCompleted = r.Offer!.Status == OfferStatus.Accepted,
+                DealEndedAt = r.Offer!.Status == OfferStatus.Accepted ? r.Offer.CompletedAt : r.Offer.CancelledAt,
                 OtherSideRated = db.DealRatings.Any(o => o.OfferId == r.OfferId && o.RaterId != r.RaterId && !o.IsDeleted),
                 CreatedAt = r.CreatedAt,
             });

@@ -9,4 +9,5 @@ public enum BadgeTrigger
     OfferAccepted,
     ProductRequestApproved,
     ReviewWritten,
+    AuctionSold,
 }

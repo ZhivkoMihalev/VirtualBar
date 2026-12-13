@@ -22,6 +22,8 @@ public sealed class WebAppTests(ApiHosts hosts)
     [InlineData("/catalog?q=lagavulin&sort=TopRated")]
     [InlineData($"/product/{AnyId}")]
     [InlineData($"/bar/{AnyId}")]
+    [InlineData("/admin/product-requests")]
+    [InlineData("/no/such/page")]
     [InlineData("/apiary")]
     public async Task GetPage_WhenTheWebRootHoldsTheApp_ReturnsIndexHtmlNeverCached(string path)
     {
@@ -57,11 +59,52 @@ public sealed class WebAppTests(ApiHosts hosts)
         Assert.NotEqual(WebAppBuild.IndexHtml, await response.Content.ReadAsStringAsync());
     }
 
-    /// <summary>A known API route called with the wrong method keeps its 405.</summary>
-    [SqlServerFact]
-    public async Task CallApi_WhenTheMethodIsWrong_StillAnswers405()
+    /// <summary>
+    /// An API route that does not exist answers 404 whatever the method, never 405 as if only the method were wrong:
+    /// the page route is no candidate for an <c>/api</c> path, so it cannot turn the answer into its own 405 (#229).
+    /// </summary>
+    [SqlServerTheory]
+    [InlineData("POST", "/api")]
+    [InlineData("POST", "/api/nothing-here")]
+    [InlineData("PUT", $"/api/nothing-here/{AnyId}")]
+    [InlineData("DELETE", $"/api/nothing-here/{AnyId}")]
+    [InlineData("PATCH", $"/api/bottles/{AnyId}/nothing-here")]
+    [InlineData("POST", $"/API/Nothing-Here/{AnyId}/end")]
+    public async Task CallApi_WhenTheRouteIsUnknown_Answers404WhateverTheMethod(string method, string path)
     {
-        var response = await Client.DeleteAsync("/api/products/browse");
+        var response = await Client.SendAsync(new HttpRequestMessage(new HttpMethod(method), path));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    /// <summary>Without a build in the web root the page route is still mapped, and an unknown API route is a 404 too (#229).</summary>
+    [SqlServerFact]
+    public async Task CallApi_WhenTheRouteIsUnknownAndTheWebRootHasNoApp_Answers404()
+    {
+        var response = await hosts.ConfirmationOff.CreateClient().PostAsync("/api/nothing-here", null);
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    /// <summary>
+    /// A known API route called with the wrong method keeps its 405, a <c>GET</c> too: the page route, which takes
+    /// <c>GET</c>, is no candidate for an <c>/api</c> path, so it cannot turn the answer into a 404 (#229).
+    /// </summary>
+    [SqlServerTheory]
+    [InlineData("DELETE", "/api/products/browse")]
+    [InlineData("GET", "/api/auth/login")]
+    public async Task CallApi_WhenTheMethodIsWrong_StillAnswers405(string method, string path)
+    {
+        var response = await Client.SendAsync(new HttpRequestMessage(new HttpMethod(method), path));
+
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, response.StatusCode);
+    }
+
+    /// <summary>A page route takes only <c>GET</c> and <c>HEAD</c>: a form posted to it is a 405, never the page.</summary>
+    [SqlServerFact]
+    public async Task PostPage_WhenTheWebRootHoldsTheApp_Answers405()
+    {
+        var response = await Client.PostAsync("/marketplace", null);
 
         Assert.Equal(HttpStatusCode.MethodNotAllowed, response.StatusCode);
     }

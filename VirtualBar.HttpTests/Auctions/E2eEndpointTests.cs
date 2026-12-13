@@ -61,9 +61,7 @@ public sealed class E2eEndpointTests(ApiHosts hosts)
 
         var response = await seller.Client.PostAsync(EndRoute(auctionId), null);
 
-        // No route: a POST to any unknown /api route answers 405 today (#229), so the request is refused either way and
-        // the auction runs on.
-        Assert.Contains(response.StatusCode, new[] { HttpStatusCode.NotFound, HttpStatusCode.MethodNotAllowed });
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         var auction = await (await seller.Client.GetAsync($"/api/auctions/{auctionId}")).JsonAsync();
         Assert.Equal("Active", auction.GetProperty("status").GetString());
     }

@@ -49,8 +49,13 @@ what each needs are in `PRODUCTION.md`.
   - the uploads and the files of `VirtualBar.Web/public` keep the default.
 - `MapWebApp` is a fallback after the controllers. It answers every page route with `index.html`, never cached, so a
   deep link or a reload of `/product/:id` loads the app, and its router shows the page.
-  - A page route is a path outside `/api` that is not a file: `{*path:regex(^(?!api(/|$))):nonfile}`.
-  - An unknown `/api` route keeps its 404, and a wrong method its 405.
+  - A page route is a path outside `/api` that is not a file: `{page:regex(^(?!api$)):nonfile}/{*rest:nonfile}`.
+  - It takes only `GET` and `HEAD`, so a `POST` to a page is a 405.
+  - `/api` is left out through the first segment, a parameter of its own (#229). Routing checks its regex against the
+    controllers' literal `api` when it builds its tree, so the page route is no candidate for an `/api` path.
+  - So an unknown `/api` route answers 404 whatever the method, and a known one with the wrong method 405, a `GET` too.
+  - A catch-all over the whole path, as before #229, was a candidate there too. Routing chooses by method before it
+    checks a regex, so a `POST` to an unknown route got the page route's 405, and a `GET` to a `POST` route a 404.
   - A missing file under `/uploads` or `/assets` stays a 404.
 - Without a build in the web root, `index.html` is missing, so a page route answers 404 as before. That is the case
   for `dotnet run`, the HTTP tests' other hosts, and the E2E suite on the Vite dev server.

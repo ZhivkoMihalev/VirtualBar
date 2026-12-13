@@ -89,7 +89,8 @@ internal static class AuctionTestSupport
         SpiritCategory category = SpiritCategory.Whisky,
         int? vintageYear = null,
         BottleCondition condition = BottleCondition.Sealed,
-        bool isDeleted = false)
+        bool isDeleted = false,
+        bool withPhoto = false)
     {
         var bottle = new Bottle
         {
@@ -109,6 +110,9 @@ internal static class AuctionTestSupport
             IsDeleted = isDeleted,
             DeletedAt = isDeleted ? Start.UtcDateTime : null,
         };
+        // A lot needs a photo of every bottle (#237).
+        if (withPhoto)
+            bottle.Images.Add(new BottleImage { Url = $"/uploads/bottles/{name}.jpg", IsPrimary = true });
         db.Bottles.Add(bottle);
         db.SaveChanges();
         return bottle;
@@ -127,9 +131,13 @@ internal static class AuctionTestSupport
         return product;
     }
 
-    public static void SeedImage(AppDbContext db, Guid bottleId, string url, bool isPrimary = true, bool isDeleted = false)
+    public static void SeedImage(
+        AppDbContext db, Guid bottleId, string url, bool isPrimary = true, bool isDeleted = false, int sortOrder = 0)
     {
-        db.BottleImages.Add(new BottleImage { BottleId = bottleId, Url = url, IsPrimary = isPrimary, IsDeleted = isDeleted });
+        db.BottleImages.Add(new BottleImage
+        {
+            BottleId = bottleId, Url = url, IsPrimary = isPrimary, IsDeleted = isDeleted, SortOrder = sortOrder,
+        });
         db.SaveChanges();
     }
 

@@ -57,6 +57,22 @@ public sealed class BottleImageService(
         image!.IsDeleted = true;
         image.DeletedAt = DateTime.UtcNow;
 
+        if (image.IsPrimary)
+        {
+            image.IsPrimary = false;
+
+            // A bottle with images always has a cover: the next one in the gallery takes over (#236). The feed and the
+            // auctions read only the cover.
+            var next = await db.BottleImages
+                .Where(i => i.BottleId == bottleId && i.Id != imageId && !i.IsDeleted)
+                .OrderBy(i => i.SortOrder)
+                .ThenBy(i => i.CreatedAt)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            if (next is not null)
+                next.IsPrimary = true;
+        }
+
         // The file goes only when it is an upload inside the bottle folder and nothing else shows it: a bottle linked
         // from the catalog, or the product itself, can show the very same upload (#134).
         var filePath = BottleUploads.FilePathOf(env, image.Url);

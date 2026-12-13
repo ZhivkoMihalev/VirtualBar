@@ -200,10 +200,20 @@ internal static class AuctionQueries
                 VintageYear = i.Bottle.VintageYear,
                 VolumeMl = i.Bottle.VolumeMl,
                 Condition = i.Bottle.Condition,
-                CoverImageUrl = i.Bottle.Images.Where(img => img.IsPrimary && !img.IsDeleted).Select(img => img.Url).FirstOrDefault(),
+                ImageUrls = i.Bottle.Images
+                    .Where(img => !img.IsDeleted)
+                    .OrderByDescending(img => img.IsPrimary)
+                    .ThenBy(img => img.SortOrder)
+                    .ThenBy(img => img.CreatedAt)
+                    .Select(img => img.Url)
+                    .ToList(),
                 Quantity = i.Quantity,
             })
             .ToListAsync(cancellationToken);
+
+        // The cover is the primary photo, else the first one, as the bar and the marketplace choose it (#237).
+        foreach (var item in items)
+            item.CoverImageUrl = item.ImageUrls.FirstOrDefault();
 
         var bids = await BidsAsync(db, auctionId, cancellationToken);
         var numbers = BidderNumbers(bids);
@@ -229,7 +239,7 @@ internal static class AuctionQueries
             Id = auction.Id,
             Title = auction.Title,
             Description = auction.Description,
-            CoverImageUrl = items.Select(i => i.CoverImageUrl).FirstOrDefault(),
+            CoverImageUrl = items.Select(i => i.CoverImageUrl).FirstOrDefault(url => url is not null),
             BottlesCount = items.Sum(i => i.Quantity),
             Seller = new AuctionSellerDto
             {
@@ -414,9 +424,17 @@ internal static class AuctionQueries
             Id = a.Id,
             SellerId = a.SellerId,
             Title = a.Title,
+            // The first bottle of the lot that has a photo, its primary one, else its first one (#237).
             CoverImageUrl = a.Items
                 .OrderBy(i => i.Position)
-                .Select(i => i.Bottle.Images.Where(img => img.IsPrimary && !img.IsDeleted).Select(img => img.Url).FirstOrDefault())
+                .Select(i => i.Bottle.Images
+                    .Where(img => !img.IsDeleted)
+                    .OrderByDescending(img => img.IsPrimary)
+                    .ThenBy(img => img.SortOrder)
+                    .ThenBy(img => img.CreatedAt)
+                    .Select(img => img.Url)
+                    .FirstOrDefault())
+                .Where(url => url != null)
                 .FirstOrDefault(),
             BottlesCount = a.Items.Sum(i => i.Quantity),
             Currency = a.Currency,

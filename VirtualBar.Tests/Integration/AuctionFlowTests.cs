@@ -116,8 +116,8 @@ public sealed class AuctionFlowTests
         var follower = SeedUser(db, "Follower");
         SeedFollow(db, follower.Id, winner.Id);
         var product = SeedProduct(db);
-        var lagavulin = SeedBottle(db, seller.Id, productId: product.Id);
-        var ardbeg = SeedBottle(db, seller.Id, name: "Ardbeg 10", quantity: 2);
+        var lagavulin = SeedBottle(db, seller.Id, productId: product.Id, withPhoto: true);
+        var ardbeg = SeedBottle(db, seller.Id, name: "Ardbeg 10", quantity: 2, withPhoto: true);
         db.WishListItems.Add(new WishListItem { UserId = wisher.Id, ProductId = product.Id });
         db.SaveChanges();
         var badgeLoggers = new List<Mock<ILogger<BadgeService>>>();

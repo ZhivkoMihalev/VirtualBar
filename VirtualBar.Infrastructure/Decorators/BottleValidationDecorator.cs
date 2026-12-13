@@ -14,6 +14,9 @@ public sealed class BottleValidationDecorator(
 {
     private const string InvalidBarcode = "Barcode must be 8 to 14 digits.";
 
+    /// <summary>The refusal of a listing without a photo (#237).</summary>
+    public const string PhotoRequiredMessage = "Add a photo of the bottle before you list it for sale.";
+
     public async Task<Result<List<BottleDto>>> GetBottlesByUserAsync(Guid userId, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -173,6 +176,10 @@ public sealed class BottleValidationDecorator(
         var freeQuantity = bottle.Quantity - bottle.ReservedQuantity;
         if (freeQuantity < 1)
             return Result<bool>.Conflict("Every bottle of this entry is reserved for a buyer.");
+
+        // A sale shows the bottle (#237): a bottle without a photo cannot go on the marketplace.
+        if (!await db.BottleImages.AnyAsync(i => i.BottleId == bottleId && !i.IsDeleted, cancellationToken))
+            return Result<bool>.Conflict(PhotoRequiredMessage, BottleErrorReasons.PhotoRequired);
 
         if (request.Quantity < 1 || request.Quantity > freeQuantity)
             return Result<bool>.Fail($"For sale quantity must be between 1 and {freeQuantity}.");

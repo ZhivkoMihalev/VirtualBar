@@ -48,9 +48,17 @@ internal static class CollectorApi
             barcode,
         }));
 
-    public static async Task ListForSaleAsync(this Collector collector, Guid bottleId) =>
+    /// <summary>Uploads a photo of the bottle, as the bottle panel does; a sale needs one (#237).</summary>
+    public static async Task<Guid> UploadPhotoAsync(this Collector collector, Guid bottleId) =>
+        await IdAsync(await collector.Client.PostAsync($"/api/bottles/{bottleId}/images", ImageForm(Png)));
+
+    /// <summary>Lists the bottle for sale with a photo, as a collector must (#237).</summary>
+    public static async Task ListForSaleAsync(this Collector collector, Guid bottleId)
+    {
+        await collector.UploadPhotoAsync(bottleId);
         await AssertSucceededAsync(await collector.Client.PostAsJsonAsync(
             $"/api/bottles/{bottleId}/list-for-sale", new { askingPrice = 120m, currency = "EUR" }));
+    }
 
     /// <summary>Gives the bottle the image of <paramref name="productId"/>, as the add form does for a catalog pick (#131).</summary>
     public static async Task<Guid> LinkImageAsync(this Collector collector, Guid bottleId, Guid productId) =>

@@ -82,7 +82,8 @@ public sealed class BottleServiceTests
         SpiritCategory category = SpiritCategory.Whisky,
         Guid? productId = null,
         int quantity = 1,
-        int? forSaleQuantity = null)
+        int? forSaleQuantity = null,
+        bool withPhoto = false)
     {
         var bottle = new Bottle
         {
@@ -105,6 +106,9 @@ public sealed class BottleServiceTests
         };
         if (createdAt is not null)
             bottle.CreatedAt = createdAt.Value;
+        // A sale needs a photo of the bottle (#237).
+        if (withPhoto)
+            bottle.Images.Add(new BottleImage { Url = "/uploads/bottles/photo.jpg", IsPrimary = true });
         db.Bottles.Add(bottle);
         db.SaveChanges();
         return bottle;
@@ -791,7 +795,7 @@ public sealed class BottleServiceTests
     {
         var db = CreateDbContext();
         var owner = SeedUser(db);
-        var bottle = SeedBottle(db, owner.Id);
+        var bottle = SeedBottle(db, owner.Id, withPhoto: true);
         var service = CreateBottleService(db, Guid.NewGuid());
         var request = new ListForSaleRequest { AskingPrice = 100m, Currency = "USD" };
 
@@ -806,7 +810,7 @@ public sealed class BottleServiceTests
     {
         var db = CreateDbContext();
         var user = SeedUser(db);
-        var bottle = SeedBottle(db, user.Id);
+        var bottle = SeedBottle(db, user.Id, withPhoto: true);
         var service = CreateBottleService(db, user.Id);
         var request = new ListForSaleRequest { AskingPrice = 250m, Currency = "EUR" };
 
@@ -824,7 +828,7 @@ public sealed class BottleServiceTests
     {
         var db = CreateDbContext();
         var user = SeedUser(db);
-        var bottle = SeedBottle(db, user.Id, isForSale: true, askingPrice: 100m, currency: "USD");
+        var bottle = SeedBottle(db, user.Id, isForSale: true, askingPrice: 100m, currency: "USD", withPhoto: true);
         var notificationMock = new Mock<INotificationService>();
         var service = CreateBottleService(db, user.Id, notificationMock.Object);
         var request = new ListForSaleRequest { AskingPrice = 250m, Currency = "EUR" };
@@ -838,6 +842,39 @@ public sealed class BottleServiceTests
         // No re-stamp and, crucially, no fan-out re-notification.
         var dbBottle = await db.Bottles.FindAsync(bottle.Id);
         Assert.Equal(100m, dbBottle!.AskingPrice);
+        notificationMock.Verify(n => n.CreateBulkAsync(
+            It.IsAny<IEnumerable<Guid>>(), It.IsAny<NotificationType>(), It.IsAny<Guid?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    /// <summary>A sale shows the bottle (#237): a bottle without a live photo is not listed, and nobody is told.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ListForSaleAsync_WhenTheBottleHasNoPhoto_ReturnsConflictPhotoRequired(bool withDeletedPhoto)
+    {
+        var db = CreateDbContext();
+        var user = SeedUser(db);
+        var bottle = SeedBottle(db, user.Id);
+        if (withDeletedPhoto)
+        {
+            db.BottleImages.Add(new BottleImage
+            {
+                BottleId = bottle.Id, Url = "/uploads/bottles/gone.jpg", IsPrimary = true,
+                IsDeleted = true, DeletedAt = DateTime.UtcNow,
+            });
+            db.SaveChanges();
+        }
+        var notificationMock = new Mock<INotificationService>();
+        var service = CreateBottleService(db, user.Id, notificationMock.Object);
+        var request = new ListForSaleRequest { AskingPrice = 250m, Currency = "EUR" };
+
+        var result = await service.ListForSaleAsync(bottle.Id, request, CancellationToken.None);
+
+        Assert.False(result.Success);
+        Assert.Equal(ErrorCode.Conflict, result.ErrorCode);
+        Assert.Equal(BottleErrorReasons.PhotoRequired, result.Reason);
+        Assert.Equal(BottleValidationDecorator.PhotoRequiredMessage, result.Error);
+        Assert.False((await db.Bottles.FindAsync(bottle.Id))!.IsForSale);
         notificationMock.Verify(n => n.CreateBulkAsync(
             It.IsAny<IEnumerable<Guid>>(), It.IsAny<NotificationType>(), It.IsAny<Guid?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -963,7 +1000,7 @@ public sealed class BottleServiceTests
         var user = SeedUser(db);
         var follower = SeedUser(db, "Follower");
         db.UserFollows.Add(new UserFollow { FollowerId = follower.Id, FollowedId = user.Id, FollowedAt = DateTime.UtcNow });
-        var bottle = SeedBottle(db, user.Id, "Glenfarclas 25");
+        var bottle = SeedBottle(db, user.Id, "Glenfarclas 25", withPhoto: true);
 
         var notificationMock = new Mock<INotificationService>();
         var service = CreateBottleService(db, user.Id, notificationMock.Object);
@@ -1090,7 +1127,7 @@ public sealed class BottleServiceTests
         var seller = SeedUser(db, "Seller");
         var wisher = SeedUser(db, "Wisher");
         var product = seedProduct(db);
-        var bottle = SeedBottle(db, seller.Id, bottleName, category: product.Category, productId: product.Id);
+        var bottle = SeedBottle(db, seller.Id, bottleName, category: product.Category, productId: product.Id, withPhoto: true);
         db.UserFollows.Add(new UserFollow { FollowerId = wisher.Id, FollowedId = seller.Id, FollowedAt = DateTime.UtcNow });
         db.WishListItems.Add(new WishListItem { UserId = wisher.Id, ProductId = product.Id });
         db.SaveChanges();
@@ -1133,7 +1170,7 @@ public sealed class BottleServiceTests
         var seller = SeedUser(db, "Seller");
         var wisher = SeedUser(db, "Wisher");
         var lagavulin = SeedDistillery(db, "Lagavulin");
-        var bottle = SeedBottle(db, seller.Id, "Lagavulin 16", distilleryId: lagavulin.Id);
+        var bottle = SeedBottle(db, seller.Id, "Lagavulin 16", distilleryId: lagavulin.Id, withPhoto: true);
         db.WishListItems.Add(new WishListItem
         {
             UserId = wisher.Id,
@@ -1163,7 +1200,7 @@ public sealed class BottleServiceTests
         var wisher = SeedUser(db, "Wisher");
         var lagavulin = SeedDistillery(db, "Lagavulin");
         var macallan = SeedDistillery(db, "Macallan");
-        var bottle = SeedBottle(db, seller.Id, "Lagavulin 16", distilleryId: lagavulin.Id);
+        var bottle = SeedBottle(db, seller.Id, "Lagavulin 16", distilleryId: lagavulin.Id, withPhoto: true);
         db.WishListItems.Add(new WishListItem
         {
             UserId = wisher.Id,
@@ -1191,7 +1228,7 @@ public sealed class BottleServiceTests
         var db = CreateDbContext();
         var seller = SeedUser(db, "Seller");
         var wisher = SeedUser(db, "Wisher");
-        var bottle = SeedBottle(db, seller.Id, "Lagavulin 16", distilleryId: null);
+        var bottle = SeedBottle(db, seller.Id, "Lagavulin 16", distilleryId: null, withPhoto: true);
         db.WishListItems.Add(new WishListItem
         {
             UserId = wisher.Id,
@@ -1220,7 +1257,7 @@ public sealed class BottleServiceTests
         var seller = SeedUser(db, "Seller");
         var wisher = SeedUser(db, "Wisher");
         var lagavulin = SeedDistillery(db, "Lagavulin");
-        var bottle = SeedBottle(db, seller.Id, "Lagavulin 16", distilleryId: lagavulin.Id);
+        var bottle = SeedBottle(db, seller.Id, "Lagavulin 16", distilleryId: lagavulin.Id, withPhoto: true);
         db.WishListItems.Add(new WishListItem
         {
             UserId = wisher.Id,
@@ -1249,7 +1286,7 @@ public sealed class BottleServiceTests
         var seller = SeedUser(db, "Seller");
         var wisher = SeedUser(db, "Wisher");
         var lagavulin = SeedDistillery(db, "Lagavulin");
-        var bottle = SeedBottle(db, seller.Id, "Lagavulin 16", distilleryId: null);
+        var bottle = SeedBottle(db, seller.Id, "Lagavulin 16", distilleryId: null, withPhoto: true);
         db.WishListItems.Add(new WishListItem
         {
             UserId = wisher.Id,
@@ -1277,7 +1314,7 @@ public sealed class BottleServiceTests
         var db = CreateDbContext();
         var seller = SeedUser(db, "Seller");
         var lagavulin = SeedDistillery(db, "Lagavulin");
-        var bottle = SeedBottle(db, seller.Id, "Lagavulin 16", distilleryId: lagavulin.Id);
+        var bottle = SeedBottle(db, seller.Id, "Lagavulin 16", distilleryId: lagavulin.Id, withPhoto: true);
         db.WishListItems.Add(new WishListItem
         {
             UserId = seller.Id,
@@ -1306,7 +1343,7 @@ public sealed class BottleServiceTests
         var seller = SeedUser(db, "Seller");
         var wisher = SeedUser(db, "Wisher");
         var lagavulin = SeedDistillery(db, "Lagavulin");
-        var bottle = SeedBottle(db, seller.Id, "Lagavulin 16", distilleryId: lagavulin.Id);
+        var bottle = SeedBottle(db, seller.Id, "Lagavulin 16", distilleryId: lagavulin.Id, withPhoto: true);
         db.WishListItems.AddRange(
             new WishListItem
             {
@@ -1342,7 +1379,7 @@ public sealed class BottleServiceTests
         var seller = SeedUser(db, "Seller");
         var wisher = SeedUser(db, "Wisher");
         var lagavulin16 = SeedProduct(db, "Lagavulin 16", producerName: "Lagavulin", age: 16);
-        var bottle = SeedBottle(db, seller.Id, "Lagavulin 16", productId: lagavulin16.Id);
+        var bottle = SeedBottle(db, seller.Id, "Lagavulin 16", productId: lagavulin16.Id, withPhoto: true);
         db.WishListItems.Add(new WishListItem { UserId = wisher.Id, ProductId = lagavulin16.Id });
         db.SaveChanges();
 
@@ -1368,7 +1405,7 @@ public sealed class BottleServiceTests
         var lagavulin = SeedDistillery(db, "Lagavulin");
         var lagavulin8 = SeedProduct(db, "Lagavulin 8", producerName: "Lagavulin", age: 8);
         var lagavulin16 = SeedProduct(db, "Lagavulin 16", producerName: "Lagavulin", age: 16);
-        var bottle = SeedBottle(db, seller.Id, "Lagavulin 8", distilleryId: lagavulin.Id, productId: lagavulin8.Id);
+        var bottle = SeedBottle(db, seller.Id, "Lagavulin 8", distilleryId: lagavulin.Id, productId: lagavulin8.Id, withPhoto: true);
         db.WishListItems.Add(new WishListItem
         {
             UserId = wisher.Id,
@@ -1398,7 +1435,7 @@ public sealed class BottleServiceTests
         var seller = SeedUser(db, "Seller");
         var wisher = SeedUser(db, "Wisher");
         var lagavulin16 = SeedProduct(db, "Lagavulin 16", producerName: "Lagavulin", age: 16);
-        var bottle = SeedBottle(db, seller.Id, "Lagavulin 16", productId: null);
+        var bottle = SeedBottle(db, seller.Id, "Lagavulin 16", productId: null, withPhoto: true);
         db.WishListItems.Add(new WishListItem { UserId = wisher.Id, ProductId = lagavulin16.Id });
         db.SaveChanges();
 
@@ -1423,7 +1460,7 @@ public sealed class BottleServiceTests
         var wisher = SeedUser(db, "Wisher");
         var lagavulin = SeedDistillery(db, "Lagavulin");
         var lagavulin16 = SeedProduct(db, "Lagavulin 16", producerName: "Lagavulin", age: 16);
-        var bottle = SeedBottle(db, seller.Id, "Lagavulin 16", distilleryId: lagavulin.Id, productId: lagavulin16.Id);
+        var bottle = SeedBottle(db, seller.Id, "Lagavulin 16", distilleryId: lagavulin.Id, productId: lagavulin16.Id, withPhoto: true);
         db.WishListItems.Add(new WishListItem { UserId = wisher.Id, DistilleryId = lagavulin.Id });
         db.SaveChanges();
 
@@ -1792,7 +1829,7 @@ public sealed class BottleServiceTests
     {
         var db = CreateDbContext();
         var user = SeedUser(db);
-        var bottle = SeedBottle(db, user.Id);
+        var bottle = SeedBottle(db, user.Id, withPhoto: true);
         var badgeMock = new Mock<IBadgeService>();
         var service = CreateBottleService(db, user.Id, badgeService: badgeMock.Object);
 
@@ -2330,7 +2367,7 @@ public sealed class BottleServiceTests
     {
         var db = CreateDbContext();
         var user = SeedUser(db);
-        var bottle = SeedBottle(db, user.Id);
+        var bottle = SeedBottle(db, user.Id, withPhoto: true);
         var service = CreateBottleService(db, user.Id);
         var request = new ListForSaleRequest { AskingPrice = 100m, Currency = currency };
 
@@ -2350,7 +2387,7 @@ public sealed class BottleServiceTests
     {
         var db = CreateDbContext();
         var user = SeedUser(db);
-        var bottle = SeedBottle(db, user.Id);
+        var bottle = SeedBottle(db, user.Id, withPhoto: true);
         var service = CreateBottleService(db, user.Id);
         var request = new ListForSaleRequest { AskingPrice = 100m, Currency = currency };
 
@@ -2372,7 +2409,7 @@ public sealed class BottleServiceTests
     {
         var db = CreateDbContext();
         var user = SeedUser(db);
-        var bottle = SeedBottle(db, user.Id, quantity: 3);
+        var bottle = SeedBottle(db, user.Id, quantity: 3, withPhoto: true);
         var service = CreateBottleService(db, user.Id);
         var request = new ListForSaleRequest { AskingPrice = 100m, Currency = "USD", Quantity = quantity };
 
@@ -2392,7 +2429,7 @@ public sealed class BottleServiceTests
     {
         var db = CreateDbContext();
         var user = SeedUser(db);
-        var bottle = SeedBottle(db, user.Id, quantity: 3);
+        var bottle = SeedBottle(db, user.Id, quantity: 3, withPhoto: true);
         var service = CreateBottleService(db, user.Id);
         var request = new ListForSaleRequest { AskingPrice = 100m, Currency = "USD", Quantity = quantity };
 
@@ -2410,7 +2447,7 @@ public sealed class BottleServiceTests
     {
         var db = CreateDbContext();
         var user = SeedUser(db);
-        var bottle = SeedBottle(db, user.Id, quantity: 5);
+        var bottle = SeedBottle(db, user.Id, quantity: 5, withPhoto: true);
         var service = CreateBottleService(db, user.Id);
 
         var result = await service.ListForSaleAsync(
@@ -2577,7 +2614,7 @@ public sealed class BottleServiceTests
     {
         var db = CreateDbContext();
         var user = SeedUser(db);
-        var bottle = Reserve(db, SeedBottle(db, user.Id, quantity: 2), 2);
+        var bottle = Reserve(db, SeedBottle(db, user.Id, quantity: 2, withPhoto: true), 2);
         var service = CreateBottleService(db, user.Id);
         var request = new ListForSaleRequest { AskingPrice = 100m, Currency = "EUR", Quantity = 1 };
 
@@ -2593,7 +2630,7 @@ public sealed class BottleServiceTests
     {
         var db = CreateDbContext();
         var user = SeedUser(db);
-        var bottle = Reserve(db, SeedBottle(db, user.Id, quantity: 3), 1);
+        var bottle = Reserve(db, SeedBottle(db, user.Id, quantity: 3, withPhoto: true), 1);
         var service = CreateBottleService(db, user.Id);
         var request = new ListForSaleRequest { AskingPrice = 100m, Currency = "EUR", Quantity = 3 };
 

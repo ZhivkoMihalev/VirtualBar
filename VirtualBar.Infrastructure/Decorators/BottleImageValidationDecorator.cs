@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using VirtualBar.Application.Common;
 using VirtualBar.Application.DTOs.Bottles;
 using VirtualBar.Application.Interfaces;
+using VirtualBar.Domain.Enums;
 using VirtualBar.Infrastructure.Persistence;
 using VirtualBar.Infrastructure.Services;
 using VirtualBar.Infrastructure.Storage;
@@ -14,6 +15,9 @@ public sealed class BottleImageValidationDecorator(
     AppDbContext db,
     ICurrentUser currentUser) : IBottleImageService
 {
+    /// <summary>The refusal to remove the last photo of a bottle that is being sold (#237).</summary>
+    public const string PhotoRequiredMessage = "A bottle for sale or on auction keeps at least one photo.";
+
     public async Task<Result<BottleImageDto>> AddImageAsync(Guid bottleId, IFormFile file, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -55,6 +59,13 @@ public sealed class BottleImageValidationDecorator(
         if (bottle.UserId != currentUser.UserId)
             return Result<bool>.Forbidden("Forbidden.");
 
+        // A sale shows the bottle (#237): the last photo of a bottle for sale or in a running auction's lot stays.
+        var isLastPhoto = !await db.BottleImages.AnyAsync(
+            i => i.BottleId == bottleId && i.Id != imageId && !i.IsDeleted, cancellationToken);
+
+        if (isLastPhoto && (bottle.IsForSale || await IsOnAuctionAsync(bottleId, cancellationToken)))
+            return Result<bool>.Conflict(PhotoRequiredMessage, BottleErrorReasons.PhotoRequired);
+
         return await inner.DeleteImageAsync(bottleId, imageId, cancellationToken);
     }
 
@@ -86,4 +97,10 @@ public sealed class BottleImageValidationDecorator(
 
         return await inner.LinkImageAsync(bottleId, request, cancellationToken);
     }
+
+    /// <summary>Whether a bottle of the entry is in the lot of a running auction.</summary>
+    private Task<bool> IsOnAuctionAsync(Guid bottleId, CancellationToken cancellationToken) =>
+        db.AuctionItems.AnyAsync(
+            i => i.BottleId == bottleId && i.Auction.Status == AuctionStatus.Active && !i.Auction.IsDeleted,
+            cancellationToken);
 }

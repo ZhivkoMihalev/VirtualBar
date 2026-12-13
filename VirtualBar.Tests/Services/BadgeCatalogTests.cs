@@ -17,9 +17,9 @@ public sealed class BadgeCatalogTests
     }
 
     [Fact]
-    public void All_HasTwentyTwoDefinitions()
+    public void All_HasTwentyFourDefinitions()
     {
-        Assert.Equal(22, BadgeCatalog.All.Count);
+        Assert.Equal(24, BadgeCatalog.All.Count);
     }
 
     [Fact]
@@ -114,6 +114,18 @@ public sealed class BadgeCatalogTests
         Assert.Contains(defs, d => d.Type == BadgeType.Reviewer50 && d.Threshold == 50);
     }
 
+    /// <summary>The auction badges of #215: 1 and 5 auctions sold, counted by the same kind.</summary>
+    [Fact]
+    public void ForTrigger_AuctionSold_ReturnsTheTwoAuctionBadges()
+    {
+        var defs = BadgeCatalog.ForTrigger(BadgeTrigger.AuctionSold);
+
+        Assert.Equal(2, defs.Count);
+        Assert.All(defs, d => Assert.Equal(BadgeCountKind.AuctionsSold, d.CountKind));
+        Assert.Contains(defs, d => d.Type == BadgeType.FirstAuctionSold && d.Threshold == 1);
+        Assert.Contains(defs, d => d.Type == BadgeType.Auctioneer5 && d.Threshold == 5);
+    }
+
     [Fact]
     public void ForTrigger_EveryTrigger_ReturnsNonEmpty()
     {
@@ -122,14 +134,14 @@ public sealed class BadgeCatalogTests
     }
 
     [Fact]
-    public void ForTrigger_UnionOfAllTriggers_CoversAllTwentyTwoDefinitionsExactlyOnce()
+    public void ForTrigger_UnionOfAllTriggers_CoversAllTwentyFourDefinitionsExactlyOnce()
     {
         var union = Enum.GetValues<BadgeTrigger>()
             .SelectMany(BadgeCatalog.ForTrigger)
             .ToList();
 
-        Assert.Equal(22, union.Count);
-        Assert.Equal(22, union.Select(d => d.Type).Distinct().Count());
+        Assert.Equal(24, union.Count);
+        Assert.Equal(24, union.Select(d => d.Type).Distinct().Count());
         Assert.Equal(
             BadgeCatalog.All.Select(d => d.Type).OrderBy(t => t),
             union.Select(d => d.Type).OrderBy(t => t));

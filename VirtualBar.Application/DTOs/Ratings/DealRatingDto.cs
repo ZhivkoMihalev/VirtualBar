@@ -7,7 +7,20 @@ public sealed class DealRatingDto
 {
     public Guid Id { get; set; }
 
-    public Guid OfferId { get; set; }
+    /// <summary>What the deal was (#215): an offer or an auction's lot.</summary>
+    public DealKind Kind { get; set; }
+
+    /// <summary>The offer of the deal; null for an auction deal.</summary>
+    public Guid? OfferId { get; set; }
+
+    /// <summary>The auction deal (#215); null for an offer.</summary>
+    public Guid? AuctionDealId { get; set; }
+
+    /// <summary>The auction of an auction deal, which its page is about; null for an offer.</summary>
+    public Guid? AuctionId { get; set; }
+
+    /// <summary>What was sold: the bottle's name for an offer, the auction's title for a lot.</summary>
+    public string DealTitle { get; set; } = string.Empty;
 
     public Guid RaterId { get; set; }
 
@@ -24,7 +37,7 @@ public sealed class DealRatingDto
 
     public string? Comment { get; set; }
 
-    /// <summary>True when the buyer confirmed receiving the bottle, false when one side cancelled the deal.</summary>
+    /// <summary>True when the buyer confirmed receiving the bottle or the lot, false when one side cancelled the deal.</summary>
     public bool DealCompleted { get; set; }
 
     /// <summary>

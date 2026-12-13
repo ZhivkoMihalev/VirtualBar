@@ -10,9 +10,10 @@ using VirtualBar.Infrastructure.Persistence;
 namespace VirtualBar.Infrastructure.Services.Pricing;
 
 /// <summary>
-/// The community price signal: value derived from VirtualBar's own data — listings (<c>AskingPrice</c>)
-/// and accepted <c>Offers</c> — for bottles whose canonical <see cref="ProductKey"/> matches the input.
-/// 100% legal (it is our data), free, and grows with the marketplace. Confidence is sample-count driven.
+/// The community price signal: value derived from VirtualBar's own data — listings (<c>AskingPrice</c>), accepted
+/// <c>Offers</c> and completed auction deals of a single bottle (#215) — for bottles whose canonical
+/// <see cref="ProductKey"/> matches the input. 100% legal (it is our data), free, and grows with the marketplace.
+/// Confidence is sample-count driven.
 /// </summary>
 public sealed class InternalMarketPriceProvider(
     AppDbContext db,
@@ -73,6 +74,30 @@ public sealed class InternalMarketPriceProvider(
             .ToListAsync(cancellationToken);
 
         AddMatching(acceptedOffers, input, points);
+
+        // Completed auction deals of a single bottle (#215): the lot's price is that bottle's. The sold entry may be
+        // gone from the seller's bar, but it still says what was sold. A larger lot has no price of one bottle.
+        var soldSingleBottles = await db.AuctionItems
+            .AsNoTracking()
+            .Where(i => i.Quantity == 1
+                && i.Bottle.Category == input.Category
+                && !i.Auction.IsDeleted
+                && i.Auction.Items.Count == 1)
+            .SelectMany(
+                i => i.Auction.Deals.Where(d => !d.IsDeleted && d.Status == AuctionDealStatus.Completed),
+                (i, d) => new PriceCandidate(
+                    d.Price,
+                    i.Auction.Currency,
+                    i.Bottle.Name,
+                    i.Bottle.Distillery != null ? i.Bottle.Distillery.Name : null,
+                    i.Bottle.Category,
+                    i.Bottle.Age,
+                    i.Bottle.VintageYear,
+                    i.Bottle.VolumeMl,
+                    i.Bottle.Product != null && !i.Bottle.Product.IsDeleted ? i.Bottle.Product.CanonicalKey : null))
+            .ToListAsync(cancellationToken);
+
+        AddMatching(soldSingleBottles, input, points);
 
         if (points.Count == 0)
             return null;

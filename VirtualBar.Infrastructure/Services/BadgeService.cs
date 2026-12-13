@@ -139,10 +139,15 @@ public sealed class BadgeService(
             BadgeCountKind.ActiveListings =>
                 db.Bottles.Where(b => b.UserId == userId && !b.IsDeleted && b.IsForSale)
                     .SumAsync(b => b.ForSaleQuantity, cancellationToken),
-            BadgeCountKind.SalesAccepted =>
-                db.Offers.CountAsync(o => o.SellerId == userId && o.Status == OfferStatus.Accepted && !o.IsDeleted, cancellationToken),
-            BadgeCountKind.PurchasesAccepted =>
-                db.Offers.CountAsync(o => o.BuyerId == userId && o.Status == OfferStatus.Accepted && !o.IsDeleted, cancellationToken),
+            // A completed deal is an offer the buyer confirmed or an auction's lot (#215), each once whatever its bottles.
+            BadgeCountKind.SalesAccepted => SumAsync(
+                () => db.Offers.CountAsync(o => o.SellerId == userId && o.Status == OfferStatus.Accepted && !o.IsDeleted, cancellationToken),
+                () => AuctionsSoldAsync(userId, cancellationToken)),
+            BadgeCountKind.PurchasesAccepted => SumAsync(
+                () => db.Offers.CountAsync(o => o.BuyerId == userId && o.Status == OfferStatus.Accepted && !o.IsDeleted, cancellationToken),
+                () => db.AuctionDeals.CountAsync(
+                    d => d.BuyerId == userId && d.Status == AuctionDealStatus.Completed && !d.IsDeleted, cancellationToken)),
+            BadgeCountKind.AuctionsSold => AuctionsSoldAsync(userId, cancellationToken),
             BadgeCountKind.ApprovedProductRequests =>
                 db.ProductRequests.CountAsync(
                     r => r.UserId == userId && r.Status == ProductRequestStatus.Approved && !r.IsDeleted, cancellationToken),
@@ -151,4 +156,13 @@ public sealed class BadgeService(
                 db.BottleReviews.CountAsync(r => r.UserId == userId && !r.IsDeleted && !r.Bottle.IsDeleted, cancellationToken),
             _ => Task.FromResult(0),
         };
+
+    /// <summary>The seller's completed auction deals (#215).</summary>
+    private Task<int> AuctionsSoldAsync(Guid userId, CancellationToken cancellationToken) =>
+        db.AuctionDeals.CountAsync(
+            d => d.Auction.SellerId == userId && d.Status == AuctionDealStatus.Completed && !d.IsDeleted, cancellationToken);
+
+    /// <summary>Two counts one after the other: a context runs one query at a time.</summary>
+    private static async Task<int> SumAsync(Func<Task<int>> first, Func<Task<int>> second) =>
+        await first() + await second();
 }

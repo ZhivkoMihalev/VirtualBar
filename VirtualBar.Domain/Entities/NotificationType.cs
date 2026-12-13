@@ -20,4 +20,22 @@ public enum NotificationType
     DealCancelled,
     DealRated,
     AddToBarOffered,
+
+    // Auctions (#215): every type of its own, so the bell routes by the type alone; ResourceId is the auction.
+    AuctionStarted,
+    AuctionFirstBid,
+    AuctionOutbid,
+    AuctionEndingSoon,
+    AuctionWon,
+    AuctionLost,
+    AuctionEnded,
+    AuctionCancelled,
+    AuctionBuyerBackedOut,
+    AuctionLotOffered,
+    AuctionLotOfferAnswered,
+    AuctionWishListMatch,
+    AuctionSaleCompleted,
+    AuctionDealCancelled,
+    AuctionDealRated,
+    AuctionAddToBarOffered,
 }

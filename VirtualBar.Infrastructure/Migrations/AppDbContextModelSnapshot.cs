@@ -262,6 +262,244 @@ namespace VirtualBar.Infrastructure.Migrations
                     b.ToTable("AspNetUsers", (string)null);
                 });
 
+            modelBuilder.Entity("VirtualBar.Domain.Entities.Auction", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("BidsCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("CancelledByAdmin")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Currency")
+                        .IsRequired()
+                        .HasMaxLength(3)
+                        .HasColumnType("nvarchar(3)");
+
+                    b.Property<decimal?>("CurrentPrice")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
+
+                    b.Property<DateTime?>("EndedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("EndingSoonSentAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("EndsAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid?>("LeadingBidderId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("MinIncrement")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<decimal?>("ReservePrice")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid>("SellerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("StartingPrice")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime>("StartsAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("TermsAcceptedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LeadingBidderId");
+
+                    b.HasIndex("SellerId", "Status");
+
+                    b.HasIndex("Status", "EndsAt");
+
+                    b.ToTable("Auctions");
+                });
+
+            modelBuilder.Entity("VirtualBar.Domain.Entities.AuctionBid", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<Guid>("AuctionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("BidderId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime>("PlacedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AuctionId", "Amount");
+
+                    b.HasIndex("BidderId", "AuctionId");
+
+                    b.ToTable("AuctionBids");
+                });
+
+            modelBuilder.Entity("VirtualBar.Domain.Entities.AuctionDeal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("AcceptedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("AnswerDueAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("AuctionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("BarChoice")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("BuyerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("CancelledByBuyer")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTime?>("OfferedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<decimal>("Price")
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<DateTime?>("SellerDecidedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("SellerDecisionDueAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AuctionId")
+                        .IsUnique()
+                        .HasFilter("[Status] IN (0, 1) AND [IsDeleted] = 0");
+
+                    b.HasIndex("AuctionId", "BuyerId")
+                        .IsUnique()
+                        .HasFilter("[IsDeleted] = 0");
+
+                    b.HasIndex("BuyerId", "Status");
+
+                    b.ToTable("AuctionDeals");
+                });
+
+            modelBuilder.Entity("VirtualBar.Domain.Entities.AuctionItem", b =>
+                {
+                    b.Property<Guid>("AuctionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("BottleId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("int");
+
+                    b.HasKey("AuctionId", "BottleId");
+
+                    b.HasIndex("BottleId");
+
+                    b.ToTable("AuctionItems");
+                });
+
+            modelBuilder.Entity("VirtualBar.Domain.Entities.AuctionWatch", b =>
+                {
+                    b.Property<Guid>("AuctionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("AuctionId", "UserId");
+
+                    b.HasIndex("UserId");
+
+                    b.ToTable("AuctionWatches");
+                });
+
             modelBuilder.Entity("VirtualBar.Domain.Entities.Bottle", b =>
                 {
                     b.Property<Guid>("Id")
@@ -270,6 +508,9 @@ namespace VirtualBar.Infrastructure.Migrations
 
                     b.Property<double?>("AbvPercent")
                         .HasColumnType("float");
+
+                    b.Property<Guid?>("AcquiredFromAuctionDealId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid?>("AcquiredFromOfferId")
                         .HasColumnType("uniqueidentifier");
@@ -357,6 +598,8 @@ namespace VirtualBar.Infrastructure.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("AcquiredFromAuctionDealId");
 
                     b.HasIndex("AcquiredFromOfferId");
 
@@ -535,6 +778,9 @@ namespace VirtualBar.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("AuctionDealId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Comment")
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
@@ -548,7 +794,7 @@ namespace VirtualBar.Infrastructure.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("bit");
 
-                    b.Property<Guid>("OfferId")
+                    b.Property<Guid?>("OfferId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<int>("RatedAs")
@@ -570,13 +816,20 @@ namespace VirtualBar.Infrastructure.Migrations
 
                     b.HasIndex("RaterId");
 
+                    b.HasIndex("AuctionDealId", "RaterId")
+                        .IsUnique()
+                        .HasFilter("[AuctionDealId] IS NOT NULL AND [IsDeleted] = 0");
+
                     b.HasIndex("OfferId", "RaterId")
                         .IsUnique()
-                        .HasFilter("[IsDeleted] = 0");
+                        .HasFilter("[OfferId] IS NOT NULL AND [IsDeleted] = 0");
 
                     b.HasIndex("RatedUserId", "IsDeleted");
 
-                    b.ToTable("DealRatings");
+                    b.ToTable("DealRatings", t =>
+                        {
+                            t.HasCheckConstraint("CK_DealRatings_OneDeal", "([OfferId] IS NOT NULL AND [AuctionDealId] IS NULL) OR ([OfferId] IS NULL AND [AuctionDealId] IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("VirtualBar.Domain.Entities.Distillery", b =>
@@ -1382,8 +1635,107 @@ namespace VirtualBar.Infrastructure.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("VirtualBar.Domain.Entities.Auction", b =>
+                {
+                    b.HasOne("VirtualBar.Domain.Entities.AppUser", "LeadingBidder")
+                        .WithMany()
+                        .HasForeignKey("LeadingBidderId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("VirtualBar.Domain.Entities.AppUser", "Seller")
+                        .WithMany()
+                        .HasForeignKey("SellerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("LeadingBidder");
+
+                    b.Navigation("Seller");
+                });
+
+            modelBuilder.Entity("VirtualBar.Domain.Entities.AuctionBid", b =>
+                {
+                    b.HasOne("VirtualBar.Domain.Entities.Auction", "Auction")
+                        .WithMany("Bids")
+                        .HasForeignKey("AuctionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("VirtualBar.Domain.Entities.AppUser", "Bidder")
+                        .WithMany()
+                        .HasForeignKey("BidderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Auction");
+
+                    b.Navigation("Bidder");
+                });
+
+            modelBuilder.Entity("VirtualBar.Domain.Entities.AuctionDeal", b =>
+                {
+                    b.HasOne("VirtualBar.Domain.Entities.Auction", "Auction")
+                        .WithMany("Deals")
+                        .HasForeignKey("AuctionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("VirtualBar.Domain.Entities.AppUser", "Buyer")
+                        .WithMany()
+                        .HasForeignKey("BuyerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Auction");
+
+                    b.Navigation("Buyer");
+                });
+
+            modelBuilder.Entity("VirtualBar.Domain.Entities.AuctionItem", b =>
+                {
+                    b.HasOne("VirtualBar.Domain.Entities.Auction", "Auction")
+                        .WithMany("Items")
+                        .HasForeignKey("AuctionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("VirtualBar.Domain.Entities.Bottle", "Bottle")
+                        .WithMany()
+                        .HasForeignKey("BottleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Auction");
+
+                    b.Navigation("Bottle");
+                });
+
+            modelBuilder.Entity("VirtualBar.Domain.Entities.AuctionWatch", b =>
+                {
+                    b.HasOne("VirtualBar.Domain.Entities.Auction", "Auction")
+                        .WithMany()
+                        .HasForeignKey("AuctionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("VirtualBar.Domain.Entities.AppUser", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Auction");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("VirtualBar.Domain.Entities.Bottle", b =>
                 {
+                    b.HasOne("VirtualBar.Domain.Entities.AuctionDeal", "AcquiredFromAuctionDeal")
+                        .WithMany()
+                        .HasForeignKey("AcquiredFromAuctionDealId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("VirtualBar.Domain.Entities.Offer", "AcquiredFromOffer")
                         .WithMany()
                         .HasForeignKey("AcquiredFromOfferId")
@@ -1404,6 +1756,8 @@ namespace VirtualBar.Infrastructure.Migrations
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("AcquiredFromAuctionDeal");
 
                     b.Navigation("AcquiredFromOffer");
 
@@ -1495,11 +1849,15 @@ namespace VirtualBar.Infrastructure.Migrations
 
             modelBuilder.Entity("VirtualBar.Domain.Entities.DealRating", b =>
                 {
+                    b.HasOne("VirtualBar.Domain.Entities.AuctionDeal", "AuctionDeal")
+                        .WithMany()
+                        .HasForeignKey("AuctionDealId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("VirtualBar.Domain.Entities.Offer", "Offer")
                         .WithMany()
                         .HasForeignKey("OfferId")
-                        .OnDelete(DeleteBehavior.Restrict)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Restrict);
 
                     b.HasOne("VirtualBar.Domain.Entities.AppUser", "RatedUser")
                         .WithMany()
@@ -1512,6 +1870,8 @@ namespace VirtualBar.Infrastructure.Migrations
                         .HasForeignKey("RaterId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("AuctionDeal");
 
                     b.Navigation("Offer");
 
@@ -1801,6 +2161,15 @@ namespace VirtualBar.Infrastructure.Migrations
                     b.Navigation("ReceivedMessages");
 
                     b.Navigation("SentMessages");
+                });
+
+            modelBuilder.Entity("VirtualBar.Domain.Entities.Auction", b =>
+                {
+                    b.Navigation("Bids");
+
+                    b.Navigation("Deals");
+
+                    b.Navigation("Items");
                 });
 
             modelBuilder.Entity("VirtualBar.Domain.Entities.Bottle", b =>

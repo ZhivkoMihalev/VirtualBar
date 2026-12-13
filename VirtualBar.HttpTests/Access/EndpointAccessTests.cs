@@ -53,6 +53,10 @@ public sealed partial class EndpointAccessTests(ApiHosts hosts)
         "GET api/Products/{id:guid}/reviews",
         "GET api/distilleries",
         "GET api/distilleries/{id:guid}",
+
+        // Auctions are public (#215): the list and an auction's page.
+        "GET api/auctions",
+        "GET api/auctions/{id:guid}",
     ];
 
     // Route parameters get a value that matches their constraint and names nothing in the database.

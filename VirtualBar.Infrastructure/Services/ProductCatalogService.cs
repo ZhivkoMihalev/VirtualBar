@@ -14,8 +14,13 @@ namespace VirtualBar.Infrastructure.Services;
 public sealed class ProductCatalogService(
     AppDbContext db,
     ICurrentUser currentUser,
-    IOptions<DealRatingOptions> dealRatingOptions) : IProductCatalogService
+    IOptions<DealRatingOptions> dealRatingOptions,
+    IOptions<AuctionOptions> auctionOptions,
+    TimeProvider timeProvider) : IProductCatalogService
 {
+    /// <summary>The most running auctions a product page shows (#215).</summary>
+    public const int ProductAuctionsLimit = 10;
+
     public async Task<Result<List<ProductDto>>> SearchAsync(string search, SpiritCategory? category, int limit, CancellationToken cancellationToken)
     {
         var q = db.Products
@@ -198,6 +203,9 @@ public sealed class ProductCatalogService(
             .ToListAsync(cancellationToken);
 
         detail.LatestReviews = latest.Select(ReviewMapping.ToDto).ToList();
+
+        var viewer = AuctionQueries.Viewer.Of(currentUser, auctionOptions.Value, dealRatingOptions.Value, timeProvider.GetUtcNow().UtcDateTime);
+        detail.Auctions = await AuctionQueries.ForProductAsync(db, productId, ProductAuctionsLimit, viewer, cancellationToken);
 
         return Result<ProductDetailDto>.Ok(detail);
     }

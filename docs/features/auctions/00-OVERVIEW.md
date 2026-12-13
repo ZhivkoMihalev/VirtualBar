@@ -1,7 +1,7 @@
 # Auctions (Аукциони) — OVERVIEW & SHARED CONTEXT
 
-> **Status:** spec, written before the code. Tracking issue: **#215**. Once the feature is built, the code is described
-> in `.claude/rules/domain/auctions.md`; where the two differ, that file is right.
+> **Status:** in progress (#215). The backend (PR 1, slices 1–6) is built; the code as it is now is described in
+> `.claude/rules/domain/auctions.md`; where the two differ, that file is right. The frontend (PR 2) is not built yet.
 
 > **Read this first, before any slice.** Single source of truth for the decisions, the data model, the conventions and
 > the risks. Each `NN-*.md` slice assumes you read this. Format mirrors `docs/features/product-page/`.

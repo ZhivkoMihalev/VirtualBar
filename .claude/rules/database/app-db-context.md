@@ -58,7 +58,12 @@ paths:
 | `DistilleryPhotos` | Photos of a distillery an admin uploaded; the primary one is its page's header (#142) |
 | `WishListItems` | A collector's desired bottle criteria — matched against listings |
 | `Offers` | Purchase offers from one user to another on a specific bottle |
-| `DealRatings` | One side's rating of the other after a deal ended, hidden until both have rated or its window closes (#128) |
+| `DealRatings` | One side's rating of the other after a deal ended (an offer or an auction deal), hidden until both have rated or its window closes (#128, #215) |
+| `Auctions` | A collector's auction of a lot of their bottles: prices, end, status (#215) |
+| `AuctionItems` | Junction: auction → a bottle entry of its lot, with a quantity (composite PK; #215) |
+| `AuctionBids` | Every accepted bid of an auction; never edited or deleted (#215) |
+| `AuctionWatches` | Junction: collector → an auction they watch (composite PK; #215) |
+| `AuctionDeals` | The sale of a lot to its winner, or its offer to a next bidder (#215) |
 | `PriceSnapshots` | Read-through cache of indicative per-product price estimates (5-day TTL) — powers Collection Value |
 | `BottleReviews` | One structured review per user per bottle: score 0–100 + tasting notes + flavors |
 | `BottleReviewFlavors` | Junction: review → flavor tag (composite PK; up to 5 per review) |
@@ -71,11 +76,11 @@ paths:
 
 ## BaseEntity and soft delete
 - All entities extend `BaseEntity` which adds `Id (Guid)`, `CreatedAt`, `UpdatedAt`, `IsDeleted`, `DeletedAt`.
-- `BottleLike`, `UserFollow`, `DistilleryCategory`, `BottleReviewFlavor`, `UserBadge` and `NewsPostDistillery` are
-  junction tables with composite PKs — no `BaseEntity`. So are the translation tables `NewsPostTranslation` and
+- `BottleLike`, `UserFollow`, `DistilleryCategory`, `BottleReviewFlavor`, `UserBadge`, `NewsPostDistillery`,
+  `AuctionItem` and `AuctionWatch` are junction tables with composite PKs — no `BaseEntity`. So are the translation tables `NewsPostTranslation` and
   `DistilleryTranslation`.
 - **Soft delete:** an entity that extends `BaseEntity` is deleted by setting `IsDeleted = true` and `DeletedAt`, and
   every query filters `!IsDeleted`.
-- Only rows without `BaseEntity` are removed physically: unlike and unfollow delete their row, a review update replaces
-  its flavor rows, a news update replaces its distillery tags, and a distillery profile update removes a language it
-  leaves out (#142).
+- Only rows without `BaseEntity` are removed physically: unlike, unfollow and unwatching an auction (#215) delete their
+  row, a review update replaces its flavor rows, a news update replaces its distillery tags, and a distillery profile
+  update removes a language it leaves out (#142).

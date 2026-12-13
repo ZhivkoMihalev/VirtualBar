@@ -821,6 +821,456 @@ public sealed class DealRatingServiceTests
 
     #endregion
 
+    #region Auction deals (#215)
+
+    private const string AuctionTitle = "Islay pair";
+
+    private sealed record AuctionSale(AppUser Buyer, AppUser Seller, Auction Auction, AuctionDeal Deal);
+
+    /// <summary>
+    /// An auction deal between a new buyer and seller that ended <paramref name="endedDaysAgo"/> days ago: the buyer
+    /// confirmed receipt (<see cref="AuctionDealStatus.Completed"/>) or one side cancelled
+    /// (<see cref="AuctionDealStatus.Cancelled"/>). Any other status has not ended.
+    /// </summary>
+    private static AuctionSale SeedAuctionDeal(
+        AppDbContext db,
+        AuctionDealStatus status = AuctionDealStatus.Completed,
+        double endedDaysAgo = 1,
+        bool isDeleted = false,
+        AppUser? buyer = null,
+        AppUser? seller = null)
+    {
+        buyer ??= SeedUser(db, $"Buyer {Guid.NewGuid():N}");
+        seller ??= SeedUser(db, $"Seller {Guid.NewGuid():N}");
+
+        var auction = new Auction
+        {
+            SellerId = seller.Id,
+            Title = AuctionTitle,
+            Currency = "EUR",
+            StartingPrice = 100m,
+            StartsAt = DateTime.UtcNow.AddDays(-endedDaysAgo - 8),
+            EndsAt = DateTime.UtcNow.AddDays(-endedDaysAgo - 1),
+            Status = AuctionStatus.Sold,
+            TermsAcceptedAt = DateTime.UtcNow.AddDays(-endedDaysAgo - 8),
+        };
+        db.Auctions.Add(auction);
+
+        var endedAt = DateTime.UtcNow.AddDays(-endedDaysAgo);
+        var deal = new AuctionDeal
+        {
+            AuctionId = auction.Id,
+            BuyerId = buyer.Id,
+            Price = 180m,
+            Status = status,
+            CompletedAt = status == AuctionDealStatus.Completed ? endedAt : null,
+            CancelledAt = status == AuctionDealStatus.Cancelled ? endedAt : null,
+            IsDeleted = isDeleted,
+        };
+        db.AuctionDeals.Add(deal);
+        db.SaveChanges();
+
+        return new AuctionSale(buyer, seller, auction, deal);
+    }
+
+    private static DealRating SeedAuctionRating(AppDbContext db, AuctionSale sale, Guid raterId, int stars = 5)
+    {
+        var raterIsBuyer = raterId == sale.Buyer.Id;
+        var rating = new DealRating
+        {
+            AuctionDealId = sale.Deal.Id,
+            RaterId = raterId,
+            RatedUserId = raterIsBuyer ? sale.Seller.Id : sale.Buyer.Id,
+            RatedAs = raterIsBuyer ? DealRole.Seller : DealRole.Buyer,
+            Stars = stars,
+        };
+        db.DealRatings.Add(rating);
+        db.SaveChanges();
+        return rating;
+    }
+
+    [Fact]
+    public async Task RateAuctionDealAsync_WhenTheBuyerRatesACompletedDeal_RatesTheSellerAndNotifiesAboutTheAuction()
+    {
+        var db = CreateDbContext();
+        var sale = SeedAuctionDeal(db);
+        var notifications = new Mock<INotificationService>();
+        var service = CreateService(db, sale.Buyer.Id, notifications.Object);
+
+        var result = await service.RateAuctionDealAsync(sale.Deal.Id, Rate(4, "  Well packed.  "), CancellationToken.None);
+
+        Assert.True(result.Success);
+        var rating = result.Data!;
+        Assert.Equal(DealKind.Auction, rating.Kind);
+        Assert.Null(rating.OfferId);
+        Assert.Equal(sale.Deal.Id, rating.AuctionDealId);
+        Assert.Equal(sale.Auction.Id, rating.AuctionId);
+        Assert.Equal(AuctionTitle, rating.DealTitle);
+        Assert.Equal(sale.Seller.Id, rating.RatedUserId);
+        Assert.Equal(DealRole.Seller, rating.RatedAs);
+        Assert.Equal("Well packed.", rating.Comment);
+        Assert.True(rating.DealCompleted);
+        Assert.False(rating.IsShown);
+        notifications.Verify(n => n.CreateAsync(
+            sale.Seller.Id, NotificationType.AuctionDealRated, sale.Auction.Id, AuctionTitle, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task RateAuctionDealAsync_WhenTheSellerRatesACancelledDeal_RatesTheBuyerAsBuyer()
+    {
+        var db = CreateDbContext();
+        var sale = SeedAuctionDeal(db, AuctionDealStatus.Cancelled, endedDaysAgo: 13);
+        var service = CreateService(db, sale.Seller.Id);
+
+        var result = await service.RateAuctionDealAsync(sale.Deal.Id, Rate(2), CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.Equal(sale.Buyer.Id, result.Data!.RatedUserId);
+        Assert.Equal(DealRole.Buyer, result.Data.RatedAs);
+        Assert.False(result.Data.DealCompleted);
+    }
+
+    [Fact]
+    public async Task RateAuctionDealAsync_WhenTheOtherSideHasRatedAlready_ShowsBothRatings()
+    {
+        var db = CreateDbContext();
+        var sale = SeedAuctionDeal(db);
+        SeedAuctionRating(db, sale, sale.Seller.Id);
+        var service = CreateService(db, sale.Buyer.Id);
+
+        var result = await service.RateAuctionDealAsync(sale.Deal.Id, Rate(5), CancellationToken.None);
+
+        Assert.True(result.Data!.IsShown);
+    }
+
+    [Fact]
+    public async Task RateAuctionDealAsync_WhenTheStarsAreOutOfRange_ReturnsFail()
+    {
+        var db = CreateDbContext();
+        var sale = SeedAuctionDeal(db);
+        var service = CreateService(db, sale.Buyer.Id);
+
+        var result = await service.RateAuctionDealAsync(sale.Deal.Id, Rate(6), CancellationToken.None);
+
+        Assert.Equal(ErrorCode.Validation, result.ErrorCode);
+        Assert.Equal(0, await db.DealRatings.CountAsync());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RateAuctionDealAsync_WhenTheDealIsUnknownOrDeleted_ReturnsNotFound(bool seedDeleted)
+    {
+        var db = CreateDbContext();
+        var sale = SeedAuctionDeal(db, isDeleted: true);
+        var service = CreateService(db, sale.Buyer.Id);
+
+        var result = await service.RateAuctionDealAsync(seedDeleted ? sale.Deal.Id : Guid.NewGuid(), Rate(), CancellationToken.None);
+
+        Assert.Equal(ErrorCode.NotFound, result.ErrorCode);
+        Assert.Equal(DealRatingValidationDecorator.DealNotFoundMessage, result.Error);
+    }
+
+    [Fact]
+    public async Task RateAuctionDealAsync_WhenTheCallerIsNeitherBuyerNorSeller_ReturnsForbidden()
+    {
+        var db = CreateDbContext();
+        var sale = SeedAuctionDeal(db);
+        var stranger = SeedUser(db, "Stranger");
+        var service = CreateService(db, stranger.Id);
+
+        var result = await service.RateAuctionDealAsync(sale.Deal.Id, Rate(), CancellationToken.None);
+
+        Assert.Equal(ErrorCode.Forbidden, result.ErrorCode);
+    }
+
+    [Theory]
+    [InlineData(AuctionDealStatus.AwaitingReceipt)]
+    [InlineData(AuctionDealStatus.Offered)]
+    [InlineData(AuctionDealStatus.Declined)]
+    [InlineData(AuctionDealStatus.Expired)]
+    public async Task RateAuctionDealAsync_WhenTheDealHasNotEnded_ReturnsFail(AuctionDealStatus status)
+    {
+        var db = CreateDbContext();
+        var sale = SeedAuctionDeal(db, status);
+        var service = CreateService(db, sale.Buyer.Id);
+
+        var result = await service.RateAuctionDealAsync(sale.Deal.Id, Rate(), CancellationToken.None);
+
+        Assert.False(result.Success);
+        Assert.Equal("Only a completed or cancelled deal can be rated.", result.Error);
+    }
+
+    [Theory]
+    [InlineData(AuctionDealStatus.Completed)]
+    [InlineData(AuctionDealStatus.Cancelled)]
+    public async Task RateAuctionDealAsync_WhenTheWindowHasClosed_ReturnsFail(AuctionDealStatus status)
+    {
+        var db = CreateDbContext();
+        var sale = SeedAuctionDeal(db, status, endedDaysAgo: 15);
+        var service = CreateService(db, sale.Buyer.Id);
+
+        var result = await service.RateAuctionDealAsync(sale.Deal.Id, Rate(), CancellationToken.None);
+
+        Assert.Equal("The time to rate this deal has passed.", result.Error);
+    }
+
+    [Fact]
+    public async Task RateAuctionDealAsync_WhenTheCallerHasRatedTheDealAlready_ReturnsConflict()
+    {
+        var db = CreateDbContext();
+        var sale = SeedAuctionDeal(db);
+        SeedAuctionRating(db, sale, sale.Buyer.Id);
+        var service = CreateService(db, sale.Buyer.Id);
+
+        var result = await service.RateAuctionDealAsync(sale.Deal.Id, Rate(), CancellationToken.None);
+
+        Assert.Equal(ErrorCode.Conflict, result.ErrorCode);
+        Assert.Equal(DealRatingService.AlreadyRatedMessage, result.Error);
+    }
+
+    [Fact]
+    public async Task RateAuctionDealAsync_WhenTheCallerRatedAnOfferOfTheSamePair_StillTakesTheRating()
+    {
+        var db = CreateDbContext();
+        var sale = SeedAuctionDeal(db);
+        var offer = SeedDeal(db, buyer: sale.Buyer, seller: sale.Seller);
+        SeedRating(db, offer.Offer, sale.Buyer.Id);
+        var service = CreateService(db, sale.Buyer.Id);
+
+        var result = await service.RateAuctionDealAsync(sale.Deal.Id, Rate(), CancellationToken.None);
+
+        Assert.True(result.Success);
+    }
+
+    [Fact]
+    public async Task RateAuctionDealAsync_WhenADuplicateSlipsPastTheCheck_ReturnsConflictAndNotifiesNobody()
+    {
+        var db = CreateSqliteDbContext();
+        var sale = SeedAuctionDeal(db);
+        SeedAuctionRating(db, sale, sale.Buyer.Id, stars: 3);
+        var notifications = new Mock<INotificationService>();
+        var inner = CreateInnerService(db, sale.Buyer.Id, notifications.Object);
+
+        var result = await inner.RateAuctionDealAsync(sale.Deal.Id, Rate(5), CancellationToken.None);
+
+        Assert.Equal(ErrorCode.Conflict, result.ErrorCode);
+        db.ChangeTracker.Clear();
+        Assert.Equal(1, await db.DealRatings.CountAsync());
+        notifications.Verify(n => n.CreateAsync(
+            It.IsAny<Guid>(), It.IsAny<NotificationType>(), It.IsAny<Guid?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task RateAuctionDealAsync_WithACancelledToken_Throws()
+    {
+        var db = CreateDbContext();
+        var service = CreateService(db, Guid.NewGuid());
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(
+            () => service.RateAuctionDealAsync(Guid.NewGuid(), Rate(), cancellation.Token));
+    }
+
+    [Fact]
+    public async Task UpdateAuctionDealRatingAsync_WhenTheRatingIsHidden_ChangesIt()
+    {
+        var db = CreateDbContext();
+        var sale = SeedAuctionDeal(db);
+        SeedAuctionRating(db, sale, sale.Buyer.Id, stars: 2);
+        var service = CreateService(db, sale.Buyer.Id);
+
+        var result = await service.UpdateAuctionDealRatingAsync(sale.Deal.Id, Rate(4, "Arrived after all."), CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.Equal(4, result.Data!.Stars);
+        Assert.Equal(DealKind.Auction, result.Data.Kind);
+        Assert.Equal("Arrived after all.", (await db.DealRatings.SingleAsync()).Comment);
+    }
+
+    [Fact]
+    public async Task UpdateAuctionDealRatingAsync_WhenTheStarsAreOutOfRange_ReturnsFail()
+    {
+        var db = CreateDbContext();
+        var sale = SeedAuctionDeal(db);
+        SeedAuctionRating(db, sale, sale.Buyer.Id, stars: 2);
+        var service = CreateService(db, sale.Buyer.Id);
+
+        var result = await service.UpdateAuctionDealRatingAsync(sale.Deal.Id, Rate(0), CancellationToken.None);
+
+        Assert.False(result.Success);
+        Assert.Equal(2, (await db.DealRatings.SingleAsync()).Stars);
+    }
+
+    [Fact]
+    public async Task UpdateAuctionDealRatingAsync_WhenTheDealDoesNotExist_ReturnsNotFound()
+    {
+        var db = CreateDbContext();
+        var service = CreateService(db, Guid.NewGuid());
+
+        var result = await service.UpdateAuctionDealRatingAsync(Guid.NewGuid(), Rate(), CancellationToken.None);
+
+        Assert.Equal(DealRatingValidationDecorator.DealNotFoundMessage, result.Error);
+    }
+
+    [Fact]
+    public async Task UpdateAuctionDealRatingAsync_WhenTheCallerIsNeitherBuyerNorSeller_ReturnsForbidden()
+    {
+        var db = CreateDbContext();
+        var sale = SeedAuctionDeal(db);
+        SeedAuctionRating(db, sale, sale.Buyer.Id);
+        var service = CreateService(db, SeedUser(db, "Stranger").Id);
+
+        var result = await service.UpdateAuctionDealRatingAsync(sale.Deal.Id, Rate(), CancellationToken.None);
+
+        Assert.Equal(ErrorCode.Forbidden, result.ErrorCode);
+    }
+
+    [Fact]
+    public async Task UpdateAuctionDealRatingAsync_WhenTheCallerHasNotRatedTheDeal_ReturnsNotFound()
+    {
+        var db = CreateDbContext();
+        var sale = SeedAuctionDeal(db);
+        SeedAuctionRating(db, sale, sale.Seller.Id);
+        var service = CreateService(db, sale.Buyer.Id);
+
+        var result = await service.UpdateAuctionDealRatingAsync(sale.Deal.Id, Rate(), CancellationToken.None);
+
+        Assert.Equal(ErrorCode.NotFound, result.ErrorCode);
+        Assert.Equal("You have not rated this deal.", result.Error);
+    }
+
+    [Fact]
+    public async Task UpdateAuctionDealRatingAsync_WhenTheOtherSideHasRated_ReturnsConflict()
+    {
+        var db = CreateDbContext();
+        var sale = SeedAuctionDeal(db);
+        SeedAuctionRating(db, sale, sale.Buyer.Id, stars: 2);
+        SeedAuctionRating(db, sale, sale.Seller.Id);
+        var service = CreateService(db, sale.Buyer.Id);
+
+        var result = await service.UpdateAuctionDealRatingAsync(sale.Deal.Id, Rate(5), CancellationToken.None);
+
+        Assert.Equal(ErrorCode.Conflict, result.ErrorCode);
+    }
+
+    [Fact]
+    public async Task UpdateAuctionDealRatingAsync_WhenTheWindowHasClosed_ReturnsConflict()
+    {
+        var db = CreateDbContext();
+        var sale = SeedAuctionDeal(db, endedDaysAgo: 20);
+        SeedAuctionRating(db, sale, sale.Buyer.Id, stars: 2);
+        var service = CreateService(db, sale.Buyer.Id);
+
+        var result = await service.UpdateAuctionDealRatingAsync(sale.Deal.Id, Rate(5), CancellationToken.None);
+
+        Assert.Equal(ErrorCode.Conflict, result.ErrorCode);
+        Assert.Equal("A rating that already shows cannot be changed.", result.Error);
+    }
+
+    [Fact]
+    public async Task UpdateAuctionDealRatingAsync_WithACancelledToken_Throws()
+    {
+        var db = CreateDbContext();
+        var service = CreateService(db, Guid.NewGuid());
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        await Assert.ThrowsAsync<OperationCanceledException>(
+            () => service.UpdateAuctionDealRatingAsync(Guid.NewGuid(), Rate(), cancellation.Token));
+    }
+
+    [Fact]
+    public async Task GetUserRatingsAsync_CountsBothKindsAndSaysWhatEachDealWas()
+    {
+        var db = CreateDbContext();
+        var collector = SeedUser(db, "Collector");
+        var offer = SeedDeal(db, endedDaysAgo: 20, seller: collector);
+        SeedRating(db, offer.Offer, offer.Buyer.Id, stars: 5, createdAt: DateTime.UtcNow.AddDays(-19));
+        var completed = SeedAuctionDeal(db, endedDaysAgo: 20, seller: collector);
+        SeedAuctionRating(db, completed, completed.Buyer.Id, stars: 4);
+        var cancelled = SeedAuctionDeal(db, AuctionDealStatus.Cancelled, endedDaysAgo: 20, buyer: collector);
+        SeedAuctionRating(db, cancelled, cancelled.Seller.Id, stars: 3);
+        var service = CreateService(db, Guid.NewGuid());
+
+        var ratings = (await service.GetUserRatingsAsync(collector.Id, 1, 10, CancellationToken.None)).Data!;
+
+        Assert.Equal(3, ratings.Count);
+        Assert.Equal(4, ratings.Average);
+        Assert.Equal(2, ratings.AsSellerCount);
+        Assert.Equal(1, ratings.AsBuyerCount);
+        var ofOffer = ratings.Items.Single(r => r.Kind == DealKind.Offer);
+        Assert.Equal(offer.Offer.Id, ofOffer.OfferId);
+        Assert.Null(ofOffer.AuctionDealId);
+        Assert.Null(ofOffer.AuctionId);
+        Assert.Equal(BottleName, ofOffer.DealTitle);
+        var ofLots = ratings.Items.Where(r => r.Kind == DealKind.Auction).ToList();
+        Assert.All(ofLots, r => Assert.Equal(AuctionTitle, r.DealTitle));
+        Assert.All(ofLots, r => Assert.Null(r.OfferId));
+        Assert.Contains(ofLots, r => r.AuctionId == completed.Auction.Id && r.DealCompleted);
+        Assert.Contains(ofLots, r => r.AuctionId == cancelled.Auction.Id && !r.DealCompleted);
+    }
+
+    /// <summary>
+    /// A rating of one deal never counts as the other side's rating of another deal between the same two collectors,
+    /// whose id of the other kind is null too.
+    /// </summary>
+    [Fact]
+    public async Task GetUserRatingsAsync_WhenEachSideRatedADifferentDeal_ShowsNeither()
+    {
+        var db = CreateDbContext();
+        var buyer = SeedUser(db, "Buyer");
+        var seller = SeedUser(db, "Seller");
+        var firstLot = SeedAuctionDeal(db, buyer: buyer, seller: seller);
+        var secondLot = SeedAuctionDeal(db, buyer: buyer, seller: seller);
+        SeedAuctionRating(db, firstLot, buyer.Id);
+        SeedAuctionRating(db, secondLot, seller.Id);
+        var firstOffer = SeedDeal(db, buyer: buyer, seller: seller);
+        var secondOffer = SeedDeal(db, buyer: buyer, seller: seller);
+        SeedRating(db, firstOffer.Offer, buyer.Id);
+        SeedRating(db, secondOffer.Offer, seller.Id);
+        var service = CreateService(db, Guid.NewGuid());
+
+        Assert.Equal(0, (await service.GetUserRatingsAsync(seller.Id, 1, 10, CancellationToken.None)).Data!.Count);
+        Assert.Equal(0, (await service.GetUserRatingsAsync(buyer.Id, 1, 10, CancellationToken.None)).Data!.Count);
+    }
+
+    [Fact]
+    public async Task SummariesAsync_CountsAuctionDealsWithOffers()
+    {
+        var db = CreateDbContext();
+        var seller = SeedUser(db, "Seller");
+        var offer = SeedDeal(db, endedDaysAgo: 20, seller: seller);
+        SeedRating(db, offer.Offer, offer.Buyer.Id, stars: 5);
+        var lot = SeedAuctionDeal(db, endedDaysAgo: 20, seller: seller);
+        SeedAuctionRating(db, lot, lot.Buyer.Id, stars: 2);
+
+        var summaries = await DealRatingQueries.SummariesAsync(db, [seller.Id], TimeSpan.FromDays(14), CancellationToken.None);
+
+        Assert.Equal(2, summaries[seller.Id].Count);
+        Assert.Equal(3.5, summaries[seller.Id].Average);
+    }
+
+    [Fact]
+    public async Task OwnRatingsAsync_LeavesOutTheRatersAuctionRatings()
+    {
+        var db = CreateDbContext();
+        var buyer = SeedUser(db, "Buyer");
+        var offer = SeedDeal(db, buyer: buyer);
+        SeedRating(db, offer.Offer, buyer.Id, stars: 5);
+        var lot = SeedAuctionDeal(db, buyer: buyer);
+        SeedAuctionRating(db, lot, buyer.Id, stars: 2);
+
+        var byOffer = await DealRatingQueries.OwnRatingsAsync(db, buyer.Id, [offer.Offer.Id], TimeSpan.FromDays(14), CancellationToken.None);
+        var byDeal = await DealRatingQueries.OwnAuctionRatingsAsync(db, buyer.Id, [lot.Deal.Id], TimeSpan.FromDays(14), CancellationToken.None);
+
+        Assert.Equal(5, Assert.Single(byOffer).Value.Stars);
+        Assert.Equal(2, Assert.Single(byDeal).Value.Stars);
+    }
+
+    #endregion
+
     #region DealRatingQueries
 
     [Fact]

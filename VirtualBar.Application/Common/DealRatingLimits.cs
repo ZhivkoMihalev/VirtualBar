@@ -31,4 +31,17 @@ public static class DealRatingLimits
             OfferStatus.Cancelled => cancelledAt + window,
             _ => null,
         };
+
+    /// <summary>
+    /// When the rating window of an auction deal closes (#215): <paramref name="window"/> after the buyer confirmed receipt
+    /// (<see cref="AuctionDealStatus.Completed"/>) or one side cancelled (<see cref="AuctionDealStatus.Cancelled"/>). Null
+    /// for a deal that has not ended, and for a lot offered to a next bidder who declined it or let it pass, which is no deal.
+    /// </summary>
+    public static DateTime? RatingClosesAt(AuctionDealStatus status, DateTime? completedAt, DateTime? cancelledAt, TimeSpan window) =>
+        status switch
+        {
+            AuctionDealStatus.Completed => completedAt + window,
+            AuctionDealStatus.Cancelled => cancelledAt + window,
+            _ => null,
+        };
 }

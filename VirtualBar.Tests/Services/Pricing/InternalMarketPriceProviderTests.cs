@@ -245,6 +245,119 @@ public sealed class InternalMarketPriceProviderTests
         Assert.Equal(2, dto!.SampleSize); // one listing + one accepted offer
     }
 
+    /// <summary>An auction of <paramref name="items"/> (bottle, quantity) with one deal at <paramref name="price"/> (#215).</summary>
+    private static void SeedAuctionDeal(
+        AppDbContext db,
+        IEnumerable<(Guid BottleId, int Quantity)> items,
+        decimal price,
+        string currency = "EUR",
+        AuctionDealStatus status = AuctionDealStatus.Completed,
+        bool dealDeleted = false,
+        bool auctionDeleted = false)
+    {
+        var auction = new Auction
+        {
+            SellerId = Guid.NewGuid(),
+            Title = "Lot",
+            Currency = currency,
+            StartingPrice = 50m,
+            StartsAt = DateTime.UtcNow.AddDays(-8),
+            EndsAt = DateTime.UtcNow.AddDays(-1),
+            Status = AuctionStatus.Sold,
+            TermsAcceptedAt = DateTime.UtcNow.AddDays(-8),
+            IsDeleted = auctionDeleted,
+            Items = items.Select((item, position) => new AuctionItem
+            {
+                BottleId = item.BottleId,
+                Quantity = item.Quantity,
+                Position = position,
+            }).ToList(),
+        };
+        db.Auctions.Add(auction);
+        db.AuctionDeals.Add(new AuctionDeal
+        {
+            AuctionId = auction.Id,
+            BuyerId = Guid.NewGuid(),
+            Price = price,
+            Status = status,
+            IsDeleted = dealDeleted,
+        });
+        db.SaveChanges();
+    }
+
+    [Fact]
+    public async Task TryEstimateAsync_WhenAuctionOfOneBottleCompleted_CountsTheDealPriceInTheAuctionCurrency()
+    {
+        await using var db = CreateDbContext();
+        var bottle = SeedBottle(db);
+        SeedAuctionDeal(db, [(bottle.Id, 1)], 200m, currency: "USD");
+        var provider = Create(db);
+
+        var dto = await provider.TryEstimateAsync(MatchingInput(), CancellationToken.None);
+
+        Assert.NotNull(dto);
+        Assert.Equal(1, dto!.SampleSize);
+        Assert.Equal(184m, dto.EstimatedPrice);
+    }
+
+    [Fact]
+    public async Task TryEstimateAsync_WhenSoldBottleLeftTheSellersBar_StillCountsTheAuctionDeal()
+    {
+        await using var db = CreateDbContext();
+        var bottle = SeedBottle(db, isDeleted: true);
+        SeedAuctionDeal(db, [(bottle.Id, 1)], 200m);
+        var provider = Create(db);
+
+        var dto = await provider.TryEstimateAsync(MatchingInput(), CancellationToken.None);
+
+        Assert.Equal(1, dto!.SampleSize);
+    }
+
+    [Fact]
+    public async Task TryEstimateAsync_WhenAuctionLotIsLarger_LeavesItOut()
+    {
+        await using var db = CreateDbContext();
+        var pair = SeedBottle(db);
+        SeedAuctionDeal(db, [(pair.Id, 2)], 400m);
+        var first = SeedBottle(db);
+        var second = SeedBottle(db, name: "Glenfiddich 12", age: 12);
+        SeedAuctionDeal(db, [(first.Id, 1), (second.Id, 1)], 300m);
+        var provider = Create(db);
+
+        Assert.Null(await provider.TryEstimateAsync(MatchingInput(), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task TryEstimateAsync_WhenAuctionDealNotCompletedOrDeleted_LeavesItOut()
+    {
+        await using var db = CreateDbContext();
+        var bottle = SeedBottle(db);
+        SeedAuctionDeal(db, [(bottle.Id, 1)], 999m, status: AuctionDealStatus.AwaitingReceipt);
+        SeedAuctionDeal(db, [(bottle.Id, 1)], 999m, status: AuctionDealStatus.Cancelled);
+        SeedAuctionDeal(db, [(bottle.Id, 1)], 999m, dealDeleted: true);
+        SeedAuctionDeal(db, [(bottle.Id, 1)], 999m, auctionDeleted: true);
+        SeedAuctionDeal(db, [(SeedBottle(db, category: SpiritCategory.Rum).Id, 1)], 999m);
+        var provider = Create(db);
+
+        Assert.Null(await provider.TryEstimateAsync(MatchingInput(), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task TryEstimateAsync_WhenAuctionedBottleIsLinked_MatchesTheProductKeyUnlessTheProductIsDeleted()
+    {
+        await using var db = CreateDbContext();
+        var product = SeedProduct(db);
+        var linked = SeedLinkedBottle(db, product.Id, "Mac 18 1998", vintageYear: 1998);
+        SeedAuctionDeal(db, [(linked.Id, 1)], 300m);
+        var deletedProduct = SeedProduct(db, isDeleted: true);
+        var orphan = SeedLinkedBottle(db, deletedProduct.Id, "Macallan 18", vintageYear: null);
+        SeedAuctionDeal(db, [(orphan.Id, 1)], 100m);
+        var provider = Create(db);
+
+        Assert.Equal(300m, (await provider.TryEstimateAsync(ProductInput(), CancellationToken.None))!.EstimatedPrice);
+        Assert.Equal(100m, (await provider.TryEstimateAsync(MatchingInput(), CancellationToken.None))!.EstimatedPrice);
+    }
+
     [Fact]
     public async Task TryEstimateAsync_ExcludesSoftDeletedListings()
     {

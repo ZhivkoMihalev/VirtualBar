@@ -28,6 +28,8 @@ public static class BadgeCatalog
         new(BadgeType.FirstReview, BadgeTrigger.ReviewWritten, BadgeCountKind.ReviewsWritten, 1),
         new(BadgeType.Reviewer10, BadgeTrigger.ReviewWritten, BadgeCountKind.ReviewsWritten, 10),
         new(BadgeType.Reviewer50, BadgeTrigger.ReviewWritten, BadgeCountKind.ReviewsWritten, 50),
+        new(BadgeType.FirstAuctionSold, BadgeTrigger.AuctionSold, BadgeCountKind.AuctionsSold, 1),
+        new(BadgeType.Auctioneer5, BadgeTrigger.AuctionSold, BadgeCountKind.AuctionsSold, 5),
     ];
 
     public static IReadOnlyList<BadgeDefinition> ForTrigger(BadgeTrigger trigger) =>

@@ -24,4 +24,6 @@ public enum BadgeType
     FirstReview,
     Reviewer10,
     Reviewer50,
+    FirstAuctionSold,
+    Auctioneer5,
 }

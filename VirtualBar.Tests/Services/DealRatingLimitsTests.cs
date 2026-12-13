@@ -41,4 +41,21 @@ public sealed class DealRatingLimitsTests
     [InlineData(OfferStatus.AwaitingReceipt)]
     public void RatingClosesAt_WhenTheDealHasNotEnded_IsNull(OfferStatus status) =>
         Assert.Null(DealRatingLimits.RatingClosesAt(status, CompletedAt, CancelledAt, Window));
+
+    [Fact]
+    public void RatingClosesAt_WhenAnAuctionDealCompleted_IsTheWindowAfterTheReceipt() =>
+        Assert.Equal(CompletedAt.AddDays(14), DealRatingLimits.RatingClosesAt(AuctionDealStatus.Completed, CompletedAt, null, Window));
+
+    [Fact]
+    public void RatingClosesAt_WhenAnAuctionDealWasCancelled_IsTheWindowAfterTheCancel() =>
+        Assert.Equal(CancelledAt.AddDays(14), DealRatingLimits.RatingClosesAt(AuctionDealStatus.Cancelled, null, CancelledAt, Window));
+
+    [Theory]
+    [InlineData(AuctionDealStatus.Offered)]
+    [InlineData(AuctionDealStatus.AwaitingReceipt)]
+    [InlineData(AuctionDealStatus.Declined)]
+    [InlineData(AuctionDealStatus.Expired)]
+    public void RatingClosesAt_WhenAnAuctionDealHasNotEnded_IsNull(AuctionDealStatus status) =>
+        Assert.Null(DealRatingLimits.RatingClosesAt(status, CompletedAt, CancelledAt, Window));
 }
+

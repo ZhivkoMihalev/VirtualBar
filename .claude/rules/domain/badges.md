@@ -16,15 +16,15 @@ profile/public-bar reads.
 
 ## Design (badges / achievements)
 - The catalog lives in **code**, not the DB (the `FlavorTag` pattern):
-  - `BadgeType` enum (**22 members, append-only — never rename/reorder**; stored int values and i18n keys depend on the
+  - `BadgeType` enum (**24 members, append-only — never rename/reorder**; stored int values and i18n keys depend on the
     names);
-  - `BadgeTrigger` (7) + `BadgeCountKind` (10) enums;
+  - `BadgeTrigger` (8) + `BadgeCountKind` (11) enums;
   - static `BadgeCatalog` in `VirtualBar.Domain/Common/` (`BadgeDefinition(Type, Trigger, CountKind, Threshold)`
     records, `All`, `ForTrigger`).
 - Names/descriptions are frontend-translated.
 - Awards are **permanent** — never revoked when counts later drop (unlike/unfollow/delete/unlist).
 
-## The 22 badges
+## The 24 badges
 Every bottle count below sums `Bottle.Quantity`, so one ×5 entry counts as five bottles.
 - `FirstBottle` + `Collector5/10/25/50/100` (bottles ≥ 1/5/10/25/50/100)
 - `Explorer3/5` (distinct categories)
@@ -33,7 +33,10 @@ Every bottle count below sums `Bottle.Quantity`, so one ×5 entry counts as five
 - `FirstFollower`/`Popular10`/`Influencer50` (followers 1/10/50)
 - `FirstListing` (bottles currently on offer ≥ 1 — sums `ForSaleQuantity`, so a partly-listed stack counts only what is
   actually for sale)
-- `FirstSale`/`FirstPurchase` (completed deals as seller/buyer: offers `Accepted` once the buyer confirmed receipt, #130)
+- `FirstSale`/`FirstPurchase` (completed deals as seller/buyer: offers `Accepted` once the buyer confirmed receipt, #130,
+  and auction deals `Completed`, #215; each deal once, whatever its bottles)
+- `FirstAuctionSold`/`Auctioneer5` (auctions sold 1/5, #215 — `AuctionsSold` counts the seller's `Completed` auction
+  deals)
 - `FirstCatalogProduct` (own product requests approved by an admin ≥ 1 — counts `Status = Approved`, so linking to an
   existing catalog product counts exactly like creating a new one)
 - `FirstReview`/`Reviewer10`/`Reviewer50` (reviews written 1/10/50, #125 — `ReviewsWritten` counts the user's live
@@ -54,6 +57,8 @@ Every bottle count below sums `Bottle.Quantity`, so one ×5 entry counts as five
     the buyer confirms receiving the bottle, not when the seller accepts (#130, `.claude/rules/domain/offers.md`);
   - `OfferService.AddToBarAsync` (`BottleAdded` → the **buyer**, #218): the bought bottle counts only once the buyer
     adds it to their bar, never on the confirm, which leaves it hidden; the `Conflict` paths return before it;
+  - `AuctionDealService.ConfirmReceiptAsync` (`OfferAccepted` ×2 — seller and buyer — and `AuctionSold` → the seller,
+    #215) and `AuctionDealService.AddToBarAsync` (`BottleAdded` → the buyer), as for offers;
   - `ProductRequestService.ApproveAsync` (`ProductRequestApproved` → the **requester**, never the admin; the
     `Conflict` race path returns before it);
   - `BottleReviewService.AddReviewAsync` (`ReviewWritten` → the **reviewer**, #125). Only a new review: an update or a
@@ -68,13 +73,13 @@ Every bottle count below sums `Bottle.Quantity`, so one ×5 entry counts as five
 ## API endpoints (`/api/badges`)
 - `GET /api/badges/user/{userId}` — `[AllowAnonymous]` (public bars are public); earned badges only, newest first;
   `404` unknown user
-- `GET /api/badges/progress` — `[Authorize]`; all 22 catalog entries with `current`/`threshold`/`earned`/`awardedAt`
+- `GET /api/badges/progress` — `[Authorize]`; all 24 catalog entries with `current`/`threshold`/`earned`/`awardedAt`
   for the **current** user (own-only — never exposed for other users)
 
 ## Related rules
 - The hook sites live in the features' services: `.claude/rules/domain/bottles.md` (add, list, like),
   `.claude/rules/domain/follows.md`, `.claude/rules/domain/offers.md`, `.claude/rules/domain/catalog.md` (approve),
-  `.claude/rules/domain/reviews.md` (a new review).
+  `.claude/rules/domain/reviews.md` (a new review), `.claude/rules/domain/auctions.md` (a sold lot).
 - Earning a badge sends `BadgeEarned` through `CreateSystemAsync` (`.claude/rules/domain/notifications.md`).
 - In the frontend: `BadgeChip` on the profile and the public bar (`.claude/rules/frontend/shared-components.md`).
 

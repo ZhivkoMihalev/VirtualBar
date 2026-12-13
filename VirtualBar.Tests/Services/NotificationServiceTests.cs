@@ -418,4 +418,86 @@ public sealed class NotificationServiceTests
     }
 
     #endregion
+
+    #region CreateBulkAsActorAsync
+
+    [Fact]
+    public async Task CreateBulkAsActorAsync_WhenValid_RecordsTheGivenActorNotTheCurrentUser()
+    {
+        var db = CreateDbContext();
+        var current = SeedUser(db, "Current");
+        var seller = SeedUser(db, "Seller");
+        var r1 = SeedUser(db, "Recipient1");
+        var r2 = SeedUser(db, "Recipient2");
+        var service = CreateService(db, current.Id);
+        var auctionId = Guid.NewGuid();
+
+        await service.CreateBulkAsActorAsync(seller.Id, [r1.Id, r2.Id], NotificationType.AuctionLost, auctionId, "Lot", CancellationToken.None);
+
+        var notifications = await db.Notifications.ToListAsync();
+        Assert.Equal(2, notifications.Count);
+        Assert.All(notifications, n =>
+        {
+            Assert.Equal(NotificationType.AuctionLost, n.Type);
+            Assert.Equal(seller.Id, n.ActorId);
+            Assert.Equal("Seller", n.ActorDisplayName);
+            Assert.Equal(auctionId, n.ResourceId);
+            Assert.Equal("Lot", n.ResourceName);
+            Assert.False(n.IsRead);
+        });
+        Assert.Contains(notifications, n => n.UserId == r1.Id);
+        Assert.Contains(notifications, n => n.UserId == r2.Id);
+    }
+
+    [Fact]
+    public async Task CreateBulkAsActorAsync_WhenListIncludesTheActorOrRepeats_SkipsTheActorAndNotifiesEachOnce()
+    {
+        var db = CreateDbContext();
+        var seller = SeedUser(db, "Seller");
+        var other = SeedUser(db, "Other");
+        var service = CreateService(db, other.Id);
+
+        await service.CreateBulkAsActorAsync(seller.Id, [seller.Id, other.Id, other.Id], NotificationType.AuctionEndingSoon, null, null, CancellationToken.None);
+
+        var notifications = await db.Notifications.ToListAsync();
+        Assert.Single(notifications);
+        Assert.Equal(other.Id, notifications[0].UserId);
+    }
+
+    [Fact]
+    public async Task CreateBulkAsActorAsync_WhenOnlyTheActorIsListed_CreatesNoNotifications()
+    {
+        var db = CreateDbContext();
+        var seller = SeedUser(db, "Seller");
+        var service = CreateService(db, seller.Id);
+
+        await service.CreateBulkAsActorAsync(seller.Id, [seller.Id], NotificationType.AuctionLost, null, null, CancellationToken.None);
+
+        Assert.Equal(0, await db.Notifications.CountAsync());
+    }
+
+    [Fact]
+    public async Task CreateBulkAsActorAsync_WhenActorMissing_CreatesNoNotifications()
+    {
+        var db = CreateDbContext();
+        var recipient = SeedUser(db, "Recipient");
+        var service = CreateService(db, recipient.Id);
+
+        await service.CreateBulkAsActorAsync(Guid.NewGuid(), [recipient.Id], NotificationType.AuctionLost, null, null, CancellationToken.None);
+
+        Assert.Equal(0, await db.Notifications.CountAsync());
+    }
+
+    [Fact]
+    public async Task CreateBulkAsActorAsync_WithCancelledToken_Throws()
+    {
+        var db = CreateDbContext();
+        var seller = SeedUser(db, "Seller");
+        var service = CreateService(db, seller.Id);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+            service.CreateBulkAsActorAsync(seller.Id, [Guid.NewGuid()], NotificationType.AuctionLost, null, null, new CancellationToken(true)));
+    }
+
+    #endregion
 }

@@ -189,6 +189,9 @@ Canonical catalog entry for a spirits product. Not user-owned.
     - the 5 `LatestReviews`;
     - `VintageYear`, `ReleaseYear` and `OtherYears`: the other products of a dated product's line (see Years), oldest
       first, each as a `ProductYearDto` with its year, average score and listings count; empty for an undated product.
+    - `Auctions`: the running auctions with a bottle of the product in their lot, the soonest to end first, at most
+      `ProductCatalogService.ProductAuctionsLimit` (10), as `AuctionCardDto`, for everyone: auctions are public (#215,
+      `AuctionQueries.ForProductAsync`).
   - `404` unknown/deleted product.
 - `GET /api/products/{id}/reviews?page=&pageSize=` — `[AllowAnonymous]`; the rest of the product's reviews, newest
   first → `PagedResult<BottleReviewDto>`; `pageSize` clamped 1–50 (default 10); `404` unknown/deleted product.
@@ -373,6 +376,7 @@ A user's request to add a missing product to the catalog.
   the product page has a "Want it" button that adds one (`.claude/rules/domain/wish-list.md`).
 - The distillery page lists a distillery's products through the browse's `distilleryId`, and the product page links
   its distillery there (`.claude/rules/domain/distilleries.md`).
+- The product page lists the running auctions of the product (`.claude/rules/domain/auctions.md`).
 
 Design records (the specs, written before the code): `docs/features/product-catalog/`; for the public catalog and
 the product page, `docs/features/product-page/`; for barcodes, `docs/features/barcode-scanning/`.

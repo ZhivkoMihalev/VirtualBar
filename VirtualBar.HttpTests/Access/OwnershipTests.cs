@@ -306,6 +306,118 @@ public sealed class OwnershipTests(ApiHosts hosts)
         await CollectorApi.AssertRefusedAsync(response, HttpStatusCode.Forbidden);
     }
 
+    // --- Auctions (#215): the seller's lot and decisions, the buyer's steps of a deal, and the deal's two parties ---
+
+    [SqlServerFact]
+    public async Task StartAuction_WhenABottleBelongsToAnotherCollector_Returns403()
+    {
+        var (owner, other) = await TwoCollectorsAsync();
+        var bottleId = await owner.AddBottleAsync();
+
+        var response = await other.Client.PostAsJsonAsync("/api/auctions", AuctionApi.StartRequest(null, bottleId));
+
+        await CollectorApi.AssertRefusedAsync(response, HttpStatusCode.Forbidden);
+    }
+
+    [SqlServerFact]
+    public async Task EditAuction_WhenTheAuctionBelongsToAnotherCollector_Returns403()
+    {
+        var (owner, other) = await TwoCollectorsAsync();
+        var auctionId = await owner.StartAuctionAsync(await owner.AddBottleAsync());
+
+        var response = await other.Client.PutAsJsonAsync(
+            $"/api/auctions/{auctionId}", new { title = CollectorApi.UniqueName("auction"), startingPrice = 1m });
+
+        await CollectorApi.AssertRefusedAsync(response, HttpStatusCode.Forbidden);
+    }
+
+    [SqlServerFact]
+    public async Task CancelAuction_WhenTheAuctionBelongsToAnotherCollector_Returns403()
+    {
+        var (owner, other) = await TwoCollectorsAsync();
+        var auctionId = await owner.StartAuctionAsync(await owner.AddBottleAsync());
+
+        var response = await other.Client.PostAsync($"/api/auctions/{auctionId}/cancel", content: null);
+
+        await CollectorApi.AssertRefusedAsync(response, HttpStatusCode.Forbidden);
+    }
+
+    [SqlServerFact]
+    public async Task OfferAuctionToNextBidder_WhenTheAuctionBelongsToAnotherCollector_Returns403()
+    {
+        var (owner, other) = await TwoCollectorsAsync();
+        var auctionId = await owner.StartAuctionAsync(await owner.AddBottleAsync());
+
+        var response = await other.Client.PostAsync($"/api/auctions/{auctionId}/offer-next", content: null);
+
+        await CollectorApi.AssertRefusedAsync(response, HttpStatusCode.Forbidden);
+    }
+
+    [SqlServerFact]
+    public async Task ReleaseAuction_WhenTheAuctionBelongsToAnotherCollector_Returns403()
+    {
+        var (owner, other) = await TwoCollectorsAsync();
+        var auctionId = await owner.StartAuctionAsync(await owner.AddBottleAsync());
+
+        var response = await other.Client.PostAsync($"/api/auctions/{auctionId}/release", content: null);
+
+        await CollectorApi.AssertRefusedAsync(response, HttpStatusCode.Forbidden);
+    }
+
+    [SqlServerTheory]
+    [InlineData("confirm-receipt")]
+    [InlineData("add-to-bar")]
+    [InlineData("skip-add-to-bar")]
+    [InlineData("accept")]
+    [InlineData("decline")]
+    public async Task AuctionDealBuyersStep_WhenTheCallerIsTheSeller_Returns403(string step)
+    {
+        var (seller, buyer) = await TwoCollectorsAsync();
+        var (_, dealId) = await AuctionApi.SoldAuctionAsync(Api, seller, buyer);
+
+        var response = await seller.Client.PostAsync($"/api/auctions/deals/{dealId}/{step}", content: null);
+
+        await CollectorApi.AssertRefusedAsync(response, HttpStatusCode.Forbidden);
+    }
+
+    [SqlServerFact]
+    public async Task CancelAuctionDeal_WhenTheCallerIsNeitherBuyerNorSeller_Returns403()
+    {
+        var (seller, buyer) = await TwoCollectorsAsync();
+        var outsider = await Collector.RegisterAsync(Api, "outsider");
+        var (_, dealId) = await AuctionApi.SoldAuctionAsync(Api, seller, buyer);
+
+        var response = await outsider.Client.PostAsync($"/api/auctions/deals/{dealId}/cancel", content: null);
+
+        await CollectorApi.AssertRefusedAsync(response, HttpStatusCode.Forbidden);
+    }
+
+    [SqlServerFact]
+    public async Task RateAuctionDeal_WhenTheCallerIsNeitherBuyerNorSeller_Returns403()
+    {
+        var (seller, buyer) = await TwoCollectorsAsync();
+        var outsider = await Collector.RegisterAsync(Api, "outsider");
+        var dealId = await CompletedAuctionDealAsync(seller, buyer);
+
+        var response = await outsider.Client.PostAsJsonAsync($"/api/auctions/deals/{dealId}/rating", new { stars = 1 });
+
+        await CollectorApi.AssertRefusedAsync(response, HttpStatusCode.Forbidden);
+    }
+
+    [SqlServerFact]
+    public async Task UpdateAuctionDealRating_WhenTheCallerIsNeitherBuyerNorSeller_Returns403()
+    {
+        var (seller, buyer) = await TwoCollectorsAsync();
+        var outsider = await Collector.RegisterAsync(Api, "outsider");
+        var dealId = await CompletedAuctionDealAsync(seller, buyer);
+        await CollectorApi.AssertSucceededAsync(
+            await buyer.Client.PostAsJsonAsync($"/api/auctions/deals/{dealId}/rating", new { stars = 5 }));
+
+        var response = await outsider.Client.PutAsJsonAsync($"/api/auctions/deals/{dealId}/rating", new { stars = 1 });
+
+        await CollectorApi.AssertRefusedAsync(response, HttpStatusCode.Forbidden);
+    }
+
     private async Task<(Collector Owner, Collector Other)> TwoCollectorsAsync() =>
         (await Collector.RegisterAsync(Api, "owner"), await Collector.RegisterAsync(Api, "other"));
 
@@ -316,5 +428,14 @@ public sealed class OwnershipTests(ApiHosts hosts)
         await CollectorApi.AssertSucceededAsync(await seller.Client.PatchAsync($"/api/offers/{offerId}/accept", content: null));
         await CollectorApi.AssertSucceededAsync(await buyer.Client.PatchAsync($"/api/offers/{offerId}/confirm-receipt", content: null));
         return offerId;
+    }
+
+    /// <summary>An auction the buyer won and confirmed receiving, which both of them may rate (#215).</summary>
+    private async Task<Guid> CompletedAuctionDealAsync(Collector seller, Collector buyer)
+    {
+        var (_, dealId) = await AuctionApi.SoldAuctionAsync(Api, seller, buyer);
+        await CollectorApi.AssertSucceededAsync(
+            await buyer.Client.PostAsync($"/api/auctions/deals/{dealId}/confirm-receipt", content: null));
+        return dealId;
     }
 }

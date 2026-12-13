@@ -51,6 +51,10 @@ fabricated number.
 - `InternalMarketPriceProvider` (`PriceSource.Internal`) — our own listings + accepted offers (completed deals, #130) matched by
   `ProductKey`;
   confidence by sample count.
+  - Also the completed auction deals of a lot of exactly one bottle (#215), at the deal's price in the auction's
+    currency; a larger lot has no price of one bottle. The sold entry may be gone from the seller's bar and still counts.
+  - Known gap: #227. A completed offer whose seller's entry was sold out is left out (`!o.Bottle.IsDeleted`), although
+    `BottleTransfer` soft-deletes the entry with its last bottle.
 - `PriceEstimationService` (orchestrator) — read-through `PriceSnapshot` cache (5-day TTL).
   - On a miss/stale snapshot it tries **Claude first, then Internal** as fallback, and caches the chosen estimate.
   - Collection value sums **Sealed** bottles only, each scaled by the bottle's `Quantity`.
@@ -113,7 +117,8 @@ committed:
 ## Related rules
 - Collection value counts Sealed bottles, each scaled by `Bottle.Quantity` (`.claude/rules/domain/bottles.md`).
 - A linked bottle's key is `Product.CanonicalKey` (`.claude/rules/domain/catalog.md`).
-- The internal provider reads listings and accepted offers (`.claude/rules/domain/bottles.md`, `.claude/rules/domain/offers.md`).
+- The internal provider reads listings and accepted offers (`.claude/rules/domain/bottles.md`, `.claude/rules/domain/offers.md`),
+  and sold single-bottle auction lots (`.claude/rules/domain/auctions.md`).
 - Every currency the app accepts must be convertible through `FxToBase` (`.claude/rules/domain/currencies.md`).
 
 Full slice-by-slice specs live in `docs/features/collection-value/`.

@@ -32,7 +32,7 @@ public sealed class ProductCatalogServiceTests
         currentUser.Setup(u => u.IsAuthenticated).Returns(isAuthenticated);
         currentUser.Setup(u => u.UserId).Returns(isAuthenticated ? Guid.NewGuid() : Guid.Empty);
         return new ProductCatalogValidationDecorator(
-            new ProductCatalogService(db, currentUser.Object, Options.Create(new DealRatingOptions())), db);
+            new ProductCatalogService(db, currentUser.Object, Options.Create(new DealRatingOptions()), Options.Create(new AuctionOptions()), TimeProvider.System), db);
     }
 
     private static Distillery SeedDistillery(AppDbContext db, string name = "Macallan", bool isDeleted = false)
@@ -1287,6 +1287,7 @@ public sealed class ProductCatalogServiceTests
         Assert.Equal(0, dto.ListingsCount);
         Assert.Empty(dto.Listings);
         Assert.Empty(dto.LatestReviews);
+        Assert.Empty(dto.Auctions);
     }
 
     [Fact]
@@ -1491,6 +1492,64 @@ public sealed class ProductCatalogServiceTests
         Assert.Equal(2, result.Data!.ListingsCount);
         Assert.Empty(result.Data.Listings);
         Assert.Equal(1, result.Data.OwnersCount);
+    }
+
+    /// <summary>A running auction of one bottle of <paramref name="bottleId"/>, ending <paramref name="endsInHours"/> from now.</summary>
+    private static Auction SeedAuction(
+        AppDbContext db, Guid sellerId, Guid bottleId, string title, double endsInHours = 48, AuctionStatus status = AuctionStatus.Active)
+    {
+        var auction = new Auction
+        {
+            SellerId = sellerId,
+            Title = title,
+            Currency = "EUR",
+            StartingPrice = 100m,
+            StartsAt = DateTime.UtcNow.AddDays(-1),
+            EndsAt = DateTime.UtcNow.AddHours(endsInHours),
+            Status = status,
+            TermsAcceptedAt = DateTime.UtcNow.AddDays(-1),
+            Items = [new AuctionItem { BottleId = bottleId, Quantity = 1 }],
+        };
+        db.Auctions.Add(auction);
+        db.SaveChanges();
+        return auction;
+    }
+
+    /// <summary>Auctions are public (#215): a visitor sees the running ones too, the soonest to end first.</summary>
+    [Fact]
+    public async Task GetProductAsync_WhenNotLoggedIn_ReturnsTheRunningAuctionsOfTheProduct()
+    {
+        var db = CreateDbContext();
+        var product = SeedProduct(db);
+        var seller = SeedUser(db, "Seller");
+        var bottle = SeedLinkedBottle(db, product.Id, seller.Id, quantity: 4);
+        var other = SeedLinkedBottle(db, null, seller.Id);
+        SeedAuction(db, seller.Id, bottle.Id, "Later", endsInHours: 72);
+        SeedAuction(db, seller.Id, bottle.Id, "Sooner", endsInHours: 24);
+        SeedAuction(db, seller.Id, bottle.Id, "Sold", status: AuctionStatus.Sold);
+        SeedAuction(db, seller.Id, other.Id, "Another bottle");
+        var service = CreateService(db, isAuthenticated: false);
+
+        var result = await service.GetProductAsync(product.Id, CancellationToken.None);
+
+        Assert.Equal(["Sooner", "Later"], result.Data!.Auctions.Select(a => a.Title));
+    }
+
+    [Fact]
+    public async Task GetProductAsync_Auctions_CapsAtTheLimit()
+    {
+        var db = CreateDbContext();
+        var product = SeedProduct(db);
+        var seller = SeedUser(db, "Seller");
+        var bottle = SeedLinkedBottle(db, product.Id, seller.Id, quantity: ProductCatalogService.ProductAuctionsLimit + 1);
+        for (var i = 0; i <= ProductCatalogService.ProductAuctionsLimit; i++)
+            SeedAuction(db, seller.Id, bottle.Id, $"Lot {i}", endsInHours: 24 + i);
+        var service = CreateService(db);
+
+        var result = await service.GetProductAsync(product.Id, CancellationToken.None);
+
+        Assert.Equal(ProductCatalogService.ProductAuctionsLimit, result.Data!.Auctions.Count);
+        Assert.DoesNotContain(result.Data.Auctions, a => a.Title == $"Lot {ProductCatalogService.ProductAuctionsLimit}");
     }
 
     [Fact]

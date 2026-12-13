@@ -53,3 +53,16 @@ paths:
   the deal badges are awarded, #130; the bottle waits hidden until the buyer adds it, which notifies their followers
   and awards `FirstBottle`, #218; a bottle the buyer already has joins that entry, #220), and `ReviewBadgeFlowTests`
   (review → `FirstReview` awarded + `BadgeEarned`, own bottles included, never twice, #125).
+  - `AuctionFlowTests` (#215, SQLite): start → bid → close → confirm receipt → add to bar → rate, with the real
+    notification and badge services. Each step runs in a scope of its own with a fresh `AppDbContext` on the same
+    connection, as a request would: the conditional updates bypass the change tracker, so a shared context would read
+    stale entities.
+
+## Auction tests (#215)
+- `AuctionTestSupport` holds what the auction test classes share: a SQLite context (`CreateSqliteDbContext`), a second
+  context on the same connection (`OtherContext`), the seed helpers and a clock that starts at a fixed moment.
+- The services use `ExecuteUpdateAsync` throughout, so their tests run on SQLite; time comes from a `TimeProvider`
+  (`MutableTimeProvider`), never `DateTime.UtcNow`, so a test moves the clock past an end or a deadline.
+- One class per service, decorator and helper: `AuctionServiceTests`, `AuctionValidationDecoratorTests`,
+  `AuctionDealServiceTests`, `AuctionDealValidationDecoratorTests`, `AuctionCloserTests`, `AuctionCloseJobTests`,
+  `AuctionPricingTests`, `AuctionOptionsTests` (the bounds and the configuration binding).

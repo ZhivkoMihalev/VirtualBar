@@ -612,6 +612,146 @@ public sealed class BadgeServiceTests
         VerifyAwarded(notificationMock, buyer.Id, BadgeType.FirstPurchase, Times.Once());
     }
 
+    /// <summary>An auction of the seller's with one deal of <paramref name="status"/> to the buyer (#215).</summary>
+    private static AuctionDeal SeedAuctionDeal(
+        AppDbContext db, Guid sellerId, Guid buyerId, AuctionDealStatus status = AuctionDealStatus.Completed, bool isDeleted = false)
+    {
+        var auction = new Auction
+        {
+            SellerId = sellerId,
+            Title = "Islay pair",
+            Currency = "EUR",
+            StartingPrice = 100m,
+            StartsAt = DateTime.UtcNow.AddDays(-8),
+            EndsAt = DateTime.UtcNow.AddDays(-1),
+            Status = AuctionStatus.Sold,
+            TermsAcceptedAt = DateTime.UtcNow.AddDays(-8),
+        };
+        var deal = new AuctionDeal
+        {
+            AuctionId = auction.Id,
+            BuyerId = buyerId,
+            Price = 180m,
+            Status = status,
+            IsDeleted = isDeleted,
+            DeletedAt = isDeleted ? DateTime.UtcNow : null,
+        };
+        db.Auctions.Add(auction);
+        db.AuctionDeals.Add(deal);
+        db.SaveChanges();
+        return deal;
+    }
+
+    [Fact]
+    public async Task EvaluateAsync_WhenCompletedAuctionDealAsSeller_AwardsFirstSaleNotFirstPurchase()
+    {
+        var db = CreateDbContext();
+        var seller = SeedUser(db, "Seller");
+        var buyer = SeedUser(db, "Buyer");
+        SeedAuctionDeal(db, seller.Id, buyer.Id);
+        var notificationMock = new Mock<INotificationService>();
+        var service = CreateBadgeService(db, seller.Id, notificationMock.Object);
+
+        await service.EvaluateAsync(seller.Id, BadgeTrigger.OfferAccepted, CancellationToken.None);
+
+        var badges = await db.UserBadges.Where(b => b.UserId == seller.Id).Select(b => b.Badge).ToListAsync();
+        Assert.Equal([BadgeType.FirstSale], badges);
+        VerifyAwarded(notificationMock, seller.Id, BadgeType.FirstSale, Times.Once());
+    }
+
+    [Fact]
+    public async Task EvaluateAsync_WhenCompletedAuctionDealAsBuyer_AwardsFirstPurchaseNotFirstSale()
+    {
+        var db = CreateDbContext();
+        var seller = SeedUser(db, "Seller");
+        var buyer = SeedUser(db, "Buyer");
+        SeedAuctionDeal(db, seller.Id, buyer.Id);
+        var notificationMock = new Mock<INotificationService>();
+        var service = CreateBadgeService(db, buyer.Id, notificationMock.Object);
+
+        await service.EvaluateAsync(buyer.Id, BadgeTrigger.OfferAccepted, CancellationToken.None);
+
+        var badges = await db.UserBadges.Where(b => b.UserId == buyer.Id).Select(b => b.Badge).ToListAsync();
+        Assert.Equal([BadgeType.FirstPurchase], badges);
+        VerifyAwarded(notificationMock, buyer.Id, BadgeType.FirstPurchase, Times.Once());
+    }
+
+    [Fact]
+    public async Task EvaluateAsync_WhenAuctionDealsNotCompletedOrDeleted_AwardsNoDealBadge()
+    {
+        var db = CreateDbContext();
+        var seller = SeedUser(db, "Seller");
+        var buyer = SeedUser(db, "Buyer");
+        SeedAuctionDeal(db, seller.Id, buyer.Id, isDeleted: true);
+        SeedAuctionDeal(db, seller.Id, buyer.Id, AuctionDealStatus.AwaitingReceipt);
+        SeedAuctionDeal(db, seller.Id, buyer.Id, AuctionDealStatus.Cancelled);
+        SeedAuctionDeal(db, seller.Id, buyer.Id, AuctionDealStatus.Declined);
+        var service = CreateBadgeService(db, seller.Id);
+
+        await service.EvaluateAsync(seller.Id, BadgeTrigger.OfferAccepted, CancellationToken.None);
+        await service.EvaluateAsync(buyer.Id, BadgeTrigger.OfferAccepted, CancellationToken.None);
+        await service.EvaluateAsync(seller.Id, BadgeTrigger.AuctionSold, CancellationToken.None);
+
+        Assert.Equal(0, await db.UserBadges.CountAsync());
+    }
+
+    [Fact]
+    public async Task EvaluateAsync_WhenFiveCompletedAuctionDeals_AwardsFirstAuctionSoldAndAuctioneer5()
+    {
+        var db = CreateDbContext();
+        var seller = SeedUser(db, "Seller");
+        var buyer = SeedUser(db, "Buyer");
+        for (var i = 0; i < 5; i++)
+            SeedAuctionDeal(db, seller.Id, buyer.Id);
+        var notificationMock = new Mock<INotificationService>();
+        var service = CreateBadgeService(db, seller.Id, notificationMock.Object);
+
+        await service.EvaluateAsync(seller.Id, BadgeTrigger.AuctionSold, CancellationToken.None);
+
+        var badges = await db.UserBadges.Where(b => b.UserId == seller.Id).Select(b => b.Badge).OrderBy(b => b).ToListAsync();
+        Assert.Equal([BadgeType.FirstAuctionSold, BadgeType.Auctioneer5], badges);
+        VerifyAwarded(notificationMock, seller.Id, BadgeType.Auctioneer5, Times.Once());
+    }
+
+    [Fact]
+    public async Task EvaluateAsync_WhenFourAuctionDealsSoldAndOneBought_AwardsFirstAuctionSoldOnly()
+    {
+        var db = CreateDbContext();
+        var seller = SeedUser(db, "Seller");
+        var other = SeedUser(db, "Other");
+        for (var i = 0; i < 4; i++)
+            SeedAuctionDeal(db, seller.Id, other.Id);
+        SeedAuctionDeal(db, other.Id, seller.Id);
+        var service = CreateBadgeService(db, seller.Id);
+
+        await service.EvaluateAsync(seller.Id, BadgeTrigger.AuctionSold, CancellationToken.None);
+
+        var badges = await db.UserBadges.Where(b => b.UserId == seller.Id).Select(b => b.Badge).ToListAsync();
+        Assert.Equal([BadgeType.FirstAuctionSold], badges);
+    }
+
+    [Fact]
+    public async Task GetMyProgressAsync_WhenOffersAndAuctionDealsCompleted_CountsBothKinds()
+    {
+        var db = CreateDbContext();
+        var user = SeedUser(db, "Collector");
+        var other = SeedUser(db, "Other");
+        var bottle = SeedBottle(db, user.Id);
+        SeedOffer(db, bottle.Id, other.Id, user.Id);
+        SeedAuctionDeal(db, user.Id, other.Id);
+        SeedAuctionDeal(db, user.Id, other.Id);
+        var otherBottle = SeedBottle(db, other.Id);
+        SeedOffer(db, otherBottle.Id, user.Id, other.Id);
+        SeedAuctionDeal(db, other.Id, user.Id);
+        var service = CreateBadgeService(db, user.Id);
+
+        var progress = (await service.GetMyProgressAsync(CancellationToken.None)).Data!;
+
+        Assert.Equal(3, progress.Single(p => p.Badge == BadgeType.FirstSale).Current);
+        Assert.Equal(2, progress.Single(p => p.Badge == BadgeType.FirstPurchase).Current);
+        Assert.Equal(2, progress.Single(p => p.Badge == BadgeType.FirstAuctionSold).Current);
+    }
+
     [Fact]
     public async Task EvaluateAsync_WhenProductRequestApproved_AwardsFirstCatalogProduct()
     {
@@ -897,7 +1037,7 @@ public sealed class BadgeServiceTests
     #region GetMyProgressAsync
 
     [Fact]
-    public async Task GetMyProgressAsync_ReturnsAllTwentyTwoRowsInCatalogOrder()
+    public async Task GetMyProgressAsync_ReturnsAllTwentyFourRowsInCatalogOrder()
     {
         var db = CreateDbContext();
         var user = SeedUser(db);
@@ -906,7 +1046,7 @@ public sealed class BadgeServiceTests
         var result = await service.GetMyProgressAsync(CancellationToken.None);
 
         Assert.True(result.Success);
-        Assert.Equal(22, result.Data!.Count);
+        Assert.Equal(24, result.Data!.Count);
         Assert.Equal(BadgeCatalog.All.Select(d => d.Type), result.Data.Select(p => p.Badge));
         Assert.Equal(BadgeCatalog.All.Select(d => d.Threshold), result.Data.Select(p => p.Threshold));
     }
@@ -977,7 +1117,7 @@ public sealed class BadgeServiceTests
         var result = await service.GetMyProgressAsync(CancellationToken.None);
 
         Assert.True(result.Success);
-        Assert.Equal(22, result.Data!.Count);
+        Assert.Equal(24, result.Data!.Count);
         Assert.All(result.Data, p =>
         {
             Assert.False(p.Earned);

@@ -25,7 +25,9 @@ paths:
     `ProductMapping` does; null when `ProductName` is. The catalog's names often leave the brand out ("16 Year Old").
 
 ## Matching
-- Runs in `BottleService.ListForSaleAsync` and uses the AND of all non-null criteria:
+- One rule, `WishListMatching.CollectorsWishingForAsync`, for a listing (`BottleService.ListForSaleAsync`,
+  `WishListMatch`) and an auction start (`AuctionService.StartAsync`, `AuctionWishListMatch` once per collector for the
+  whole lot, #215). It uses the AND of all non-null criteria:
   `(w.Category == null || w.Category == bottle.Category)`, the same for `DistilleryId`, and
   `(w.ProductId == null || w.ProductId == bottle.ProductId)`.
 - Never the seller's own wishes; each matching user is notified once (`Distinct`), however many wishes match.
@@ -72,7 +74,7 @@ paths:
 
 ## Related rules
 - The matching runs in `BottleService.ListForSaleAsync` (`.claude/rules/domain/bottles.md`) and sends `WishListMatch`
-  (`.claude/rules/domain/notifications.md`).
+  (`.claude/rules/domain/notifications.md`); an auction start sends `AuctionWishListMatch` (`.claude/rules/domain/auctions.md`).
 - `DistilleryId` refers to the seeded distilleries, whose page offers a distillery wish
   (`.claude/rules/domain/distilleries.md`).
 - `ProductId` refers to the catalog; a bottle's own `ProductId` is set when it is added

@@ -592,4 +592,36 @@ public sealed class AdminTests(ApiHosts hosts)
         var lookup = await (await collector.Client.GetAsync($"/api/products/barcode/{barcode}")).JsonAsync();
         Assert.Equal(targetId, lookup.GetProperty("product").GetProperty("id").GetGuid());
     }
+
+    [SqlServerFact]
+    public async Task AdminCancelAuction_WhenTheCallerIsNotAnAdmin_Returns403()
+    {
+        var seller = await Collector.RegisterAsync(Api, "seller");
+        var auctionId = await seller.StartAuctionAsync(await seller.AddBottleAsync());
+        var collector = await Collector.RegisterAsync(Api, "collector");
+
+        var response = await collector.Client.PostAsync($"/api/auctions/{auctionId}/admin-cancel", content: null);
+
+        await CollectorApi.AssertRefusedAsync(response, HttpStatusCode.Forbidden);
+    }
+
+    /// <summary>An admin takes down a running auction even with bids (#215): it ends, and the seller and the bidder are told.</summary>
+    [SqlServerFact]
+    public async Task AdminCancelAuction_WhenTheCallerIsAnAdmin_CancelsTheAuctionAndTellsSellerAndBidders()
+    {
+        var seller = await Collector.RegisterAsync(Api, "seller");
+        var bidder = await Collector.RegisterAsync(Api, "bidder");
+        var auctionId = await seller.StartAuctionAsync(await seller.AddBottleAsync());
+        await bidder.BidAsync(auctionId, 100m);
+        var admin = await Collector.RegisterAdminAsync(Api, "admin");
+
+        var response = await admin.Client.PostAsync($"/api/auctions/{auctionId}/admin-cancel", content: null);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var auction = await response.JsonAsync();
+        Assert.Equal("Cancelled", auction.GetProperty("status").GetString());
+        Assert.True(auction.GetProperty("cancelledByAdmin").GetBoolean());
+        Assert.Single(await seller.NotificationsAsync("AuctionCancelled"));
+        Assert.Single(await bidder.NotificationsAsync("AuctionCancelled"));
+    }
 }

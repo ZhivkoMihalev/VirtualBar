@@ -22,4 +22,11 @@ public interface INotificationService
     /// actor recorded on the notification is the recipient themselves.
     /// </summary>
     Task CreateSystemAsync(Guid recipientId, NotificationType type, Guid? resourceId, string? resourceName, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Fans a notification out with an explicit actor, for work that runs without a current user (the auction job,
+    /// #215). Like <c>CreateBulkAsync</c>, it skips a recipient who is the actor and creates nothing for an unknown
+    /// actor.
+    /// </summary>
+    Task CreateBulkAsActorAsync(Guid actorId, IEnumerable<Guid> recipientIds, NotificationType type, Guid? resourceId, string? resourceName, CancellationToken cancellationToken);
 }

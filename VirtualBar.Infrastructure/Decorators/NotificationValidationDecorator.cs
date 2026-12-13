@@ -64,4 +64,15 @@ public sealed class NotificationValidationDecorator(
 
         await inner.CreateSystemAsync(recipientId, type, resourceId, resourceName, cancellationToken);
     }
+
+    public async Task CreateBulkAsActorAsync(Guid actorId, IEnumerable<Guid> recipientIds, NotificationType type, Guid? resourceId, string? resourceName, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        var filtered = recipientIds.Where(id => id != actorId).Distinct().ToList();
+        if (filtered.Count == 0)
+            return;
+
+        await inner.CreateBulkAsActorAsync(actorId, filtered, type, resourceId, resourceName, cancellationToken);
+    }
 }

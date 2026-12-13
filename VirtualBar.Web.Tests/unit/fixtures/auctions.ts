@@ -57,6 +57,7 @@ export function auctionItem(overrides: Partial<AuctionItem> = {}): AuctionItem {
     volumeMl: 700,
     condition: 'Sealed',
     coverImageUrl: null,
+    imageUrls: [],
     quantity: 1,
     ...overrides,
   }

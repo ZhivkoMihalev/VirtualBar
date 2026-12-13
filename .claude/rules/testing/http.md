@@ -41,6 +41,8 @@ codes, JWT validation and the startup guards. They are not a place for branch co
   and returns their id, email and an `HttpClient` that sends their token. `CollectorApi` sets data up the way the
   frontend does (`AddBottleAsync`, `MakeOfferAsync`, `RequestProductAsync`, …): each call asserts it succeeded and
   returns the new id, so a test states only what it is about.
+  - A sale needs a photo (#237), so `CollectorApi.ListForSaleAsync` and `AuctionApi.StartAuctionAsync` upload one first
+    (`UploadPhotoAsync`); a test that lists or starts through its own request uploads it itself.
 - **Admins:** `Collector.RegisterAdminAsync` sets `IsAdmin` through the app's own `AppDbContext` (`factory.Services`)
   and logs in again, because the `isAdmin` claim is written into the token at login. `AdminEmail` cannot be used: it is
   read only at startup, before the test user exists.
@@ -101,6 +103,9 @@ codes, JWT validation and the startup guards. They are not a place for branch co
 - `Bottles/`: bottle routes: an image is deleted only through its own bottle's route (#72); linking takes a catalog
   product and gives the bottle its image, while an address sent as `{ url }` answers 400 and stores nothing (#131); a
   visitor gets a public bar's bottles without `askingPrice`/`currency`, a collector with them (#103)
+  - `SalePhotoTests` (#237): listing a bottle without a photo answers `409` `{ error, reason: "PhotoRequired" }`, and so
+    does removing the last photo of a bottle for sale, which stays; removing the cover of one with two photos makes the
+    other the cover (#236).
   - `BottleImageCleanupTests` runs the SQL of the #131 data fix (`HideBottleImagesWithArbitraryUrls.CleanupSql`)
     against image rows it writes to the database, and reads the bottles back over HTTP.
 - `Feed/`: the home feed on SQL Server: a followed collector's review (its query and JSON shape), the largest `skip`
@@ -124,8 +129,9 @@ codes, JWT validation and the startup guards. They are not a place for branch co
   root exists before its host (`WebRootTests`, #68)
 - `Flows/`: cross-user flows end to end (offer → accept → confirm receipt or cancel → notifications + badges; deal
   ratings; deals racing each other; an auction from the first bid to the rating, and parallel bids)
-- `Auctions/`: the auction endpoints (#215, `AuctionApiTests`): a start answers `201` with its page, and `400` without
-  the legal notice; a bid answers the new price, `400` `BidTooLow` below the minimum, `403` for the seller, and `409`
+- `Auctions/`: the auction endpoints (#215, `AuctionApiTests`): a start answers `201` with its page (each item's
+  `imageUrls` and `coverImageUrl`, and the auction's `coverImageUrl`, #237), `400` without the legal notice and `409`
+  `PhotoRequired` with a bottle without a photo; a bid answers the new price, `400` `BidTooLow` below the minimum, `403` for the seller, and `409`
   `{ error, reason: "AuctionEnded", auction }` once ended; a visitor sees no reserve and no bidder names; the list by
   category; `auctionId` on the public bar and `auctions` on the product page for a visitor; watching is idempotent.
   The seller's and the buyer's steps by anyone else are in `Access/OwnershipTests.cs`, the admin cancel in

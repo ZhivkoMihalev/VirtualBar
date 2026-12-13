@@ -46,6 +46,12 @@ export interface DistilleryDetail {
 }
 
 /** A photo of a distillery (#142); the primary one is the page's header. */
+/** A photo the shared `PhotoLightbox` shows at full size, with its alternative text (#237). */
+export interface LightboxPhoto {
+  url: string
+  alt: string
+}
+
 export interface DistilleryPhoto {
   id: string
   url: string
@@ -856,7 +862,7 @@ export type AuctionStatus = 'Active' | 'Cancelled' | 'Unsold' | 'Sold'
 export type AuctionDealStatus = 'Offered' | 'AwaitingReceipt' | 'Completed' | 'Cancelled' | 'Declined' | 'Expired'
 
 /** The `reason` of an auction refusal (`AuctionErrorReasons`), API contract. */
-export type AuctionErrorReason = 'NoBottleLeft' | 'BidTooLow' | 'AuctionEnded' | 'TooManyRunning' | 'HasBids'
+export type AuctionErrorReason = 'NoBottleLeft' | 'BidTooLow' | 'AuctionEnded' | 'TooManyRunning' | 'HasBids' | 'PhotoRequired'
 
 /** An auction on a card: the list, the product page, and the caller's Selling and Bidding lists. */
 export interface AuctionCard {
@@ -909,7 +915,10 @@ export interface AuctionItem {
   vintageYear: number | null
   volumeMl: number | null
   condition: BottleCondition
+  /** The bottle's cover: its primary photo, else its first one. */
   coverImageUrl: string | null
+  /** Every photo of the bottle, the cover first (#237). */
+  imageUrls: string[]
   quantity: number
 }
 

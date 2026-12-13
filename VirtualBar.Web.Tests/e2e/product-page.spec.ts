@@ -12,6 +12,7 @@ import {
   test,
   uniqueName,
   untouchedProduct,
+  uploadPhoto,
 } from './support'
 
 /**
@@ -46,6 +47,7 @@ test.describe('Product page', () => {
       summary: `${marker} A`,
       flavors: ['Smoky', 'Peaty', 'Vanilla'],
     })
+    await uploadPhoto(stacker, stacked.id)
     await api(stacker, 'POST', `/bottles/${stacked.id}/list-for-sale`, { askingPrice: 150, currency: 'EUR', quantity: 1 })
     const other = await createBottle(single, {
       name: `${product.name} ${marker}`,

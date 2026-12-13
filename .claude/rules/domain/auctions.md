@@ -98,8 +98,9 @@ No `BaseEntity`: composite PK `(AuctionId, UserId)`, index on `UserId`. Unwatchi
 - The decorator checks, in order: the legal notice (`AcceptLegalNotice`), the currency, the prices, the duration, the
   items (at least one, each quantity ≥ 1, no entry twice, at most `Auctions:MaxBottlesPerLot` bottles), the title and
   the description. Then the bottles: unknown or deleted → `404`, another collector's → `403`, fewer free bottles
-  (`Quantity - ReservedQuantity`) than asked → `409` `NoBottleLeft`. Then `Auctions:MaxRunningPerSeller` running
-  auctions → `409` `TooManyRunning`.
+  (`Quantity - ReservedQuantity`) than asked → `409` `NoBottleLeft`; a bottle without a live image → `409`
+  `PhotoRequired` (#237, `.claude/rules/domain/bottles.md`). Then `Auctions:MaxRunningPerSeller` running auctions →
+  `409` `TooManyRunning`.
 - One transaction reserves every item through `BottleReservations.ReserveAsync`, in `BottleId` order so two starts
   sharing bottles never deadlock, then saves the auction; a reservation that loses a race rolls the start back (`409`
   `NoBottleLeft`).
@@ -190,6 +191,10 @@ anyone else, or of the seller's by anyone else, `403`; the wrong state `409`. Ev
 
 ## What each viewer sees
 `AuctionQueries` reads every page and list, so they show an auction the same way.
+- **Photos (#237):** each item of the lot carries every live image of its bottle (`AuctionItemDto.ImageUrls`), the
+  cover first, then by `SortOrder` and `CreatedAt`, and its first as `CoverImageUrl`. The auction's own
+  `CoverImageUrl`, on the page and the card, is the cover of the first bottle of the lot that has a photo; null when
+  none has (a lot started before #237), and the card then shows a gavel.
 - Everyone: the lot, the prices, the bids (amount, time, "Наддаващ N" by the order of each bidder's first bid,
   `IsMine`), whether the reserve is met (`ReserveMet`, null without one), `ServerNow` for the countdown.
 - Only the seller: `ReservePrice`, the bidders' names, every deal (`Deals`) and the decision waiting
@@ -200,7 +205,8 @@ anyone else, or of the seller's by anyone else, `403`; the wrong state `409`. Ev
 
 ## API endpoints (`/api/auctions`)
 `AuctionsController` is `[Authorize]`, except the two public reads. A refusal is `{ error }` or `{ error, reason }` with
-an `AuctionErrorReasons` value: `NoBottleLeft`, `BidTooLow`, `AuctionEnded`, `TooManyRunning`, `HasBids`.
+an `AuctionErrorReasons` value: `NoBottleLeft`, `BidTooLow`, `AuctionEnded`, `TooManyRunning`, `HasBids`,
+`PhotoRequired` (the value of `BottleErrorReasons.PhotoRequired`, #237).
 - `GET /api/auctions?category=&page=&pageSize=` — `[AllowAnonymous]`; the running auctions, the soonest to end first →
   `PagedResult<AuctionCardDto>` (`HasMore` from `pageSize + 1`). `category` keeps lots with a bottle of it; `page`
   beyond 1000 → `400`; `pageSize` clamped 1–48 (default 24).
@@ -237,10 +243,11 @@ an `AuctionErrorReasons` value: `NoBottleLeft`, `BidTooLow`, `AuctionEnded`, `To
   бара си", …).
   The tab and the category are kept in the URL (`?tab=&category=`); a visitor always gets "Текущи".
 - **Starting** (`StartAuctionDialog`, from the owner's bottle panel, "Пусни на аукцион", shown while a bottle of the
-  entry is free): the lot starts with that bottle; "+ Добави бутилка" adds the owner's other free entries, each with
-  its quantity. Title, description, currency, starting price, increment (empty: the automatic 5 %), hidden reserve,
-  duration, and the legal notice (`auctions.legalNotice`), which must be ticked. The form checks the API's bounds
-  before sending (`startAuctionProblem`) and opens the new auction's page.
+  entry is free and enabled once it has a photo, #237): the lot starts with that bottle; "+ Добави бутилка" adds the
+  owner's other free entries that have a photo, each with its quantity. Title, description, currency, starting price,
+  increment (empty: the automatic 5 %), hidden reserve, duration, and the legal notice (`auctions.legalNotice`), which
+  must be ticked. The form checks the API's bounds before sending (`startAuctionProblem`) and opens the new auction's
+  page.
   - The legal notice is a draft the owner approved for PR 2 of #215: it is not legal advice, and a lawyer should read
     it before the platform goes public.
 - **`/auction/:id`** (`AuctionPage`, public, lazy-loaded; `['auctions', 'detail', id]`, `auctionQueryKey`):
@@ -260,6 +267,8 @@ an `AuctionErrorReasons` value: `NoBottleLeft`, `BidTooLow`, `AuctionEnded`, `To
     watches the auction.
   - A visitor gets "Влез, за да наддаваш", a link to `/login` that comes back to the auction after the login
     (`.claude/rules/frontend/routing.md`).
+  - The lot's photos (`LotPhotos`, #237): every photo of every bottle, in the lot's order, one large with thumbnails
+    that bring another up; the large one opens full size (`PhotoLightbox`). A lot without photos has no gallery.
   - The lot (each bottle linked to its product and distillery) and the bid history, the highest first: "Наддаващ N",
     the bidder's name for the seller, "(ти)" on one's own bids, "води" on the top bid while it runs.
   - It reads the auction again every 15 s while it runs, every 2 s in its last two minutes, and not once it has ended

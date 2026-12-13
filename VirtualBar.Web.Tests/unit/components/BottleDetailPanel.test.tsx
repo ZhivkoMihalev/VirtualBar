@@ -1,7 +1,14 @@
-import { screen } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { getBottleComments, getBottlesByUser, updateBottle } from '@/api/bottlesApi'
+import {
+  deleteBottleImage,
+  getBottleComments,
+  getBottlesByUser,
+  listBottleForSale,
+  updateBottle,
+  uploadBottleImage,
+} from '@/api/bottlesApi'
 import { getNotifications } from '@/api/notificationsApi'
 import { getBottleEstimate } from '@/api/pricesApi'
 import { getReviews } from '@/api/reviewsApi'
@@ -11,8 +18,8 @@ import i18n from '@/i18n'
 import bg from '@/i18n/bg.json'
 import type { Bottle } from '@/types'
 import { cameraReads, setCameraSupported } from '../fakeCamera'
-import { bottle, noReviews } from '../fixtures/bottles'
-import { renderWithProviders, signedInUser, signIn } from '../testUtils'
+import { bottle, bottlePhoto, noReviews } from '../fixtures/bottles'
+import { apiError, fill, renderWithProviders, signedInUser, signIn } from '../testUtils'
 
 vi.mock('@/api/bottlesApi')
 vi.mock('@/api/notificationsApi')
@@ -239,7 +246,10 @@ describe('BottleDetailPanel', () => {
 
     it('offers only the free bottles of a stack for sale', async () => {
       signInCollector()
-      renderPanel(bottle({ userId: signedInUser.id, quantity: 3, reservedQuantity: 1 }), signedInUser.id)
+      renderPanel(
+        bottle({ userId: signedInUser.id, quantity: 3, reservedQuantity: 1, images: [bottlePhoto({ isPrimary: true })] }),
+        signedInUser.id,
+      )
 
       const increase = await screen.findByRole('button', { name: bg.bottle.forSaleIncrease })
       await userEvent.click(increase)
@@ -254,7 +264,7 @@ describe('BottleDetailPanel', () => {
     it('lets the owner put a free bottle up for auction', async () => {
       signInCollector()
       vi.mocked(getBottlesByUser).mockResolvedValue([])
-      renderPanel(bottle({ userId: signedInUser.id }), signedInUser.id)
+      renderPanel(bottle({ userId: signedInUser.id, images: [bottlePhoto({ isPrimary: true })] }), signedInUser.id)
 
       await userEvent.click(await screen.findByRole('button', { name: bg.bottle.startAuction }))
 
@@ -281,6 +291,138 @@ describe('BottleDetailPanel', () => {
 
       expect(await screen.findByRole('heading', { name: 'Lagavulin 16' })).toBeInTheDocument()
       expect(screen.queryByRole('button', { name: bg.bottle.startAuction })).not.toBeInTheDocument()
+    })
+  })
+
+  describe('photos (#237)', () => {
+    const owned = (overrides: Partial<Bottle> = {}) => bottle({ userId: signedInUser.id, ...overrides })
+    const lightbox = () => screen.findByRole('dialog', { description: /\d/ })
+
+    it('asks the owner for a photo before the bottle can be listed or auctioned', async () => {
+      signInCollector()
+      renderPanel(owned(), signedInUser.id)
+
+      expect(await screen.findByText(bg.bottle.photoRequiredToSell)).toBeInTheDocument()
+      expect(screen.getByText(bg.bottle.noPhotos)).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: bg.bottle.listForSale })).not.toBeInTheDocument()
+      const auction = screen.getByRole('button', { name: bg.bottle.startAuction })
+      expect(auction).toBeDisabled()
+      expect(auction).toHaveAccessibleDescription(bg.bottle.photoRequiredToAuction)
+    })
+
+    it('says a sale needs a photo when the API refuses the listing for it', async () => {
+      signInCollector()
+      vi.mocked(listBottleForSale).mockRejectedValue(apiError(409, { error: 'English text', reason: 'PhotoRequired' }))
+      renderPanel(owned({ images: [bottlePhoto({ isPrimary: true })] }), signedInUser.id)
+
+      await fill(await screen.findByPlaceholderText(bg.bottle.askingPrice), '120')
+      await userEvent.click(screen.getByRole('button', { name: bg.bottle.listForSale }))
+
+      expect(await screen.findByText(bg.bottle.photoRequiredToSell)).toBeInTheDocument()
+      expect(screen.queryByText(bg.bottle.errorSale)).not.toBeInTheDocument()
+    })
+
+    it('uploads every photo the owner picks, one at a time, in the order picked', async () => {
+      signInCollector()
+      vi.mocked(uploadBottleImage).mockResolvedValue()
+      const shown = owned()
+      renderPanel(shown, signedInUser.id)
+      const first = new File(['1'], 'first.png', { type: 'image/png' })
+      const second = new File(['2'], 'second.jpg', { type: 'image/jpeg' })
+
+      await userEvent.upload(await screen.findByTestId('bottle-photo-input'), [first, second])
+
+      await waitFor(() => expect(uploadBottleImage).toHaveBeenCalledTimes(2))
+      expect(vi.mocked(uploadBottleImage).mock.calls).toEqual([
+        [shown.id, first],
+        [shown.id, second],
+      ])
+    })
+
+    it('refuses a photo the server would not take, before sending it', async () => {
+      signInCollector()
+      renderPanel(owned(), signedInUser.id)
+      const tooLarge = new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'huge.png', { type: 'image/png' })
+
+      await userEvent.upload(await screen.findByTestId('bottle-photo-input'), tooLarge)
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(bg.bottle.photoInvalid)
+      expect(uploadBottleImage).not.toHaveBeenCalled()
+    })
+
+    it('says when a photo could not be uploaded', async () => {
+      signInCollector()
+      vi.mocked(uploadBottleImage).mockRejectedValue(apiError(400))
+      renderPanel(owned(), signedInUser.id)
+
+      await userEvent.upload(
+        await screen.findByTestId('bottle-photo-input'),
+        new File(['1'], 'a.png', { type: 'image/png' }),
+      )
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(bg.bottle.photoUploadFailed)
+    })
+
+    it('removes a photo after asking', async () => {
+      signInCollector()
+      vi.mocked(deleteBottleImage).mockResolvedValue()
+      const cover = bottlePhoto({ isPrimary: true })
+      const shown = owned({ images: [bottlePhoto({ sortOrder: 1 }), cover] })
+      renderPanel(shown, signedInUser.id)
+
+      // The cover comes first, whatever order the API sent the photos in.
+      await userEvent.click(await screen.findByRole('button', { name: i18n.t('bottle.removePhoto', { number: 1 }) }))
+      const question = await screen.findByRole('alertdialog')
+      await userEvent.click(within(question).getByRole('button', { name: bg.bottle.removePhotoAction }))
+
+      await waitFor(() => expect(deleteBottleImage).toHaveBeenCalledExactlyOnceWith(shown.id, cover.id))
+    })
+
+    it.each([
+      ['for sale', { isForSale: true, forSaleQuantity: 1, askingPrice: 100, currency: 'EUR' }],
+      ['on auction', { auctionId: 'auction-1', reservedQuantity: 1 }],
+    ])('keeps the last photo of a bottle %s and says why', async (_, sale) => {
+      signInCollector()
+      renderPanel(owned({ ...sale, images: [bottlePhoto({ isPrimary: true })] }), signedInUser.id)
+
+      expect(await screen.findByText(bg.bottle.keepLastPhoto)).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: i18n.t('bottle.removePhoto', { number: 1 }) })).not.toBeInTheDocument()
+    })
+
+    it('says why when the API keeps the last photo', async () => {
+      signInCollector()
+      vi.mocked(deleteBottleImage).mockRejectedValue(apiError(409, { error: 'English text', reason: 'PhotoRequired' }))
+      renderPanel(owned({ images: [bottlePhoto({ isPrimary: true })] }), signedInUser.id)
+
+      await userEvent.click(await screen.findByRole('button', { name: i18n.t('bottle.removePhoto', { number: 1 }) }))
+      await userEvent.click(
+        within(await screen.findByRole('alertdialog')).getByRole('button', { name: bg.bottle.removePhotoAction }),
+      )
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(bg.bottle.keepLastPhoto)
+    })
+
+    it("opens a visitor every photo at full size, the cover first", async () => {
+      const cover = bottlePhoto({ isPrimary: true, sortOrder: 2 })
+      const back = bottlePhoto({ sortOrder: 1 })
+      renderPanel(bottle({ name: 'Lagavulin 16', images: [back, cover] }))
+
+      await userEvent.click(await screen.findByRole('button', { name: i18n.t('photos.open', { number: 2 }) }))
+      const open = await lightbox()
+      expect(within(open).getByRole('img', { name: 'Lagavulin 16' })).toHaveAttribute('src', back.url)
+      expect(open).toHaveTextContent(i18n.t('photos.counter', { number: 2, count: 2 }))
+
+      await userEvent.click(within(open).getByRole('button', { name: bg.photos.next }))
+      expect(within(open).getByRole('img', { name: 'Lagavulin 16' })).toHaveAttribute('src', cover.url)
+    })
+
+    it('opens the header photo at full size', async () => {
+      const cover = bottlePhoto({ isPrimary: true })
+      renderPanel(bottle({ name: 'Lagavulin 16', images: [cover] }))
+
+      await userEvent.click(await screen.findByRole('button', { name: i18n.t('photos.open', { number: 1 }) }))
+
+      expect(within(await lightbox()).getByRole('img', { name: 'Lagavulin 16' })).toHaveAttribute('src', cover.url)
     })
   })
 })

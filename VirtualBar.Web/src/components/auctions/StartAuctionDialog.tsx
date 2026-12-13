@@ -96,7 +96,10 @@ function StartAuctionForm({ bottle, onCancel }: { bottle: Bottle; onCancel: () =
     queryKey: ['bottles', bottle.userId],
     queryFn: () => getBottlesByUser(bottle.userId),
   })
-  const candidates = ownBottles.filter(b => freeOf(b) > 0 && !rows.some(row => row.bottle.id === b.id))
+  // Every bottle of a lot needs a photo (#237), so one without is not offered.
+  const candidates = ownBottles.filter(
+    b => freeOf(b) > 0 && b.images.length > 0 && !rows.some(row => row.bottle.id === b.id),
+  )
 
   const total = lotSize(rows)
   const full = total >= MAX_BOTTLES_PER_LOT

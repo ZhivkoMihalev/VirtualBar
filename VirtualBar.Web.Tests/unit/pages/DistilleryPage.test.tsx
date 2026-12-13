@@ -348,7 +348,7 @@ describe('DistilleryPage — the profile (#142)', () => {
       distilleryDetail({ name: 'Ardbeg', photos: [photo({ isPrimary: true }), photo(), photo()] }),
     )
     const alt = (number: number) => i18n.t('distillery.photoAlt', { name: 'Ardbeg', number })
-    const counter = (number: number) => i18n.t('distillery.photoCounter', { number, count: 2 })
+    const counter = (number: number) => i18n.t('photos.counter', { number, count: 2 })
 
     const gallery = (await screen.findByRole('heading', { level: 2, name: bg.distillery.photos })).closest('section')!
     expect(within(gallery).getAllByRole('img').map(img => img.getAttribute('alt'))).toEqual([alt(1), alt(2)])
@@ -358,7 +358,7 @@ describe('DistilleryPage — the profile (#142)', () => {
     expect(within(dialog).getByRole('img', { name: alt(1) })).toBeInTheDocument()
     expect(dialog).toHaveTextContent(counter(1))
 
-    await userEvent.click(within(dialog).getByRole('button', { name: bg.distillery.nextPhoto }))
+    await userEvent.click(within(dialog).getByRole('button', { name: bg.photos.next }))
     expect(within(dialog).getByRole('img', { name: alt(2) })).toBeInTheDocument()
 
     await userEvent.keyboard('{ArrowRight}')
@@ -367,7 +367,7 @@ describe('DistilleryPage — the profile (#142)', () => {
     await userEvent.keyboard('{ArrowLeft}')
     expect(within(dialog).getByRole('img', { name: alt(2) })).toBeInTheDocument()
 
-    await userEvent.click(within(dialog).getByRole('button', { name: bg.distillery.previousPhoto }))
+    await userEvent.click(within(dialog).getByRole('button', { name: bg.photos.previous }))
     expect(within(dialog).getByRole('img', { name: alt(1) })).toBeInTheDocument()
 
     await userEvent.keyboard('{Escape}')

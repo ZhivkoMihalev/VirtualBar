@@ -1,4 +1,4 @@
-import type { Bottle, BottleReviewsSummary } from '@/types'
+import type { Bottle, BottleImage, BottleReviewsSummary } from '@/types'
 
 let sequence = 0
 const nextId = () => `00000000-0000-4000-9000-${String(++sequence).padStart(12, '0')}`
@@ -29,6 +29,12 @@ export function bottle(overrides: Partial<Bottle> = {}): Bottle {
     createdAt: '2026-11-01T10:00:00Z',
     ...overrides,
   }
+}
+
+/** A photo of a bottle, an upload, not its cover unless the test says so. */
+export function bottlePhoto(overrides: Partial<BottleImage> = {}): BottleImage {
+  const id = nextId()
+  return { id, url: `/uploads/bottles/${id}.jpg`, isPrimary: false, sortOrder: 0, ...overrides }
 }
 
 /** A bottle's reviews when nobody has reviewed it. */

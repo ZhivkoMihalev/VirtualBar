@@ -53,6 +53,11 @@ export async function uploadBottleImage(bottleId: string, file: File): Promise<v
   })
 }
 
+/** Removes a photo of the bottle; the last photo of a bottle for sale or on auction stays (`409` `PhotoRequired`, #237). */
+export async function deleteBottleImage(bottleId: string, imageId: string): Promise<void> {
+  await client.delete(`/bottles/${bottleId}/images/${imageId}`)
+}
+
 /** Gives the bottle the image of a catalog product; the server takes the product's own image, never an address (#131). */
 export async function linkBottleImage(bottleId: string, productId: string): Promise<void> {
   await client.post(`/bottles/${bottleId}/images/link`, { productId })

@@ -182,6 +182,7 @@ paths:
   - `409` a quantity below `ForSaleQuantity`, or below `ForSaleQuantity` + `ReservedQuantity`.
 - `POST /api/bottles/{id}/list-for-sale` — list (`ListForSaleRequest`: price, currency, quantity).
   - `404` missing; `403` another collector's; `409` already listed, or every bottle reserved for buyers.
+  - `409` `{ error, reason: "PhotoRequired" }` for a bottle without a live image (#237, see Photos of a sale below).
   - `400` a quantity outside 1..the free bottles (`Quantity - ReservedQuantity`), or an unsupported currency
     (`.claude/rules/domain/currencies.md`).
 - `POST /api/bottles/{id}/unlist` — `404` missing; `403` another collector's; `400` not listed.
@@ -214,7 +215,11 @@ goes last in the gallery (`SortOrder`).
   - The add form calls it after saving a bottle linked to a product with an image, unless the collector uploaded a
     photo (`DashboardPage`, `linkBottleImage`).
 - `DELETE /api/bottles/{bottleId}/images/{imageId}` — soft delete; `404` an image of another bottle, even one the
-  caller owns (#72). No page calls it.
+  caller owns (#72). The bottle panel's photos call it (#237).
+  - `409` `{ error, reason: "PhotoRequired" }` for the last live image of a bottle for sale (`IsForSale`) or in a
+    running auction's lot (#237).
+  - Deleting the cover makes the bottle's next live image the cover, by `SortOrder`, then `CreatedAt` (#236): the feed
+    shows only a primary image.
   - The file goes too, but only when the `Url` names a file inside the bottle uploads folder
     (`BottleUploads.FilePathOf`) and no other live image and no catalog product, deleted or not, has the same `Url`
     (#134). A bottle linked from the catalog, or the product itself, can show the very same upload.
@@ -224,6 +229,20 @@ goes last in the gallery (`SortOrder`).
   image whose `Url` is neither a file straight under `/uploads/bottles/` nor a product's `ImageUrl`. Where it hid a
   cover, the bottle's next remaining image becomes the cover, since the feed shows only a primary image.
   `BottleImageCleanupTests` runs its SQL on SQL Server.
+
+### Photos of a sale (#237)
+- A bottle needs a photo to be sold: listing it (`BottleValidationDecorator`) and starting an auction with it
+  (`AuctionValidationDecorator`, `.claude/rules/domain/auctions.md`) answer `409` with the reason
+  `BottleErrorReasons.PhotoRequired` while it has no live image.
+- Any live image counts, the catalog product's image linked when the bottle was added included.
+- The last photo of a bottle for sale or on auction cannot be removed (the `DELETE` above). Listings and auctions
+  started before #237 keep going without one.
+- **The bottle panel** (`PhotosSection`, owner only): the photos, the cover first, each opening full size
+  (`PhotoLightbox`) and removable after a question; "Добави снимки" uploads several, one request each, and refuses a
+  file that is not JPEG, PNG or WebP of at most 10 MB before sending it (`arePhotos` in `src/lib/bottlePhotos.ts`).
+  - Without a photo the sale shows "Добави снимка…" (`bottle.photoRequiredToSell`) instead of its form, and
+    "Пусни на аукцион" is disabled with `bottle.photoRequiredToAuction` under it.
+  - On a bottle for sale or on auction with one photo left, the section says it stays (`bottle.keepLastPhoto`).
 
 ## BottleLike
 Composite PK: `(BottleId, UserId)`. No `BaseEntity`.
@@ -257,5 +276,7 @@ Bottle code also does work that other rule files describe:
   puts it in the buyer's bar when they choose to add it (`.claude/rules/domain/offers.md`); an auction does the same for
   every bottle of its lot (`.claude/rules/domain/auctions.md`).
 - `BottleImageService.LinkImageAsync` gives a bottle its catalog product's `ImageUrl` (`.claude/rules/domain/catalog.md`).
+- A bottle needs a photo to be listed or auctioned, and keeps its last one while on sale (#237, above); the auction's
+  page shows every photo of its lot (`.claude/rules/domain/auctions.md`).
 - Notification types: `.claude/rules/domain/notifications.md`. Badges: `.claude/rules/domain/badges.md`. A bottle's price estimate
   and the collection value: `.claude/rules/domain/pricing.md`.

@@ -12,7 +12,8 @@ paths:
 - The newer specs (`marketplace`, `offers`, `messages`, `catalog-browse`, `product-page`) build on `e2e/support.ts`:
   - `registerCollector` registers fresh users through the API;
   - the `openAs(who)` fixture (use the `test` exported by `support.ts`) gives each collector a browser context of its own, `null` an anonymous visitor, and closes them all after the test, failed or not. A context left open keeps polling the API every 30 s for the rest of the worker's run;
-  - `api` / `createBottle` set up data through the API;
+  - `api` / `createBottle` set up data through the API; `uploadPhoto` gives a bottle the photo it needs before it is
+    listed or auctioned, through the API or the panel (#237);
   - `untouchedProduct` picks a catalog product no bottle is linked to yet, so a product page or card shows only what the test created;
   - `card`, `openBottlePanel`, `notification`, `chatToggle`, `chatMessage` and `searchMarketplace` locate the UI, and `switchToEnglish` uses the NavBar's language switcher.
 - **The camera** (`barcode-scan.spec.ts`, Chromium only): `e2e/barcodeVideo.ts` draws a real EAN-13 into a `.y4m`

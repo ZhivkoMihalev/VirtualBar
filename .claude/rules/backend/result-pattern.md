@@ -36,6 +36,10 @@ Result<T>.Fail("Name is required.")       // → 400 (validation)
   for buyers (#130); the offers page shows `offers.errorNoBottleLeft` for it.
 - The product edit endpoint sends `ProductErrorReasons.DuplicateProduct` with the `409` for fields another live product
   already has (#126); the edit dialog then offers the merge.
+- A sale needs a photo of the bottle (#237): listing it, starting an auction with it and removing its last photo
+  while it is on sale send `BottleErrorReasons.PhotoRequired` with the `409` (`AuctionErrorReasons.PhotoRequired` is
+  the same value); the panel and the start dialog show `bottle.photoRequiredToSell`, `bottle.keepLastPhoto` and
+  `auctions.errorPhotoRequired` for it.
 - The auction endpoints send `AuctionErrorReasons` (#215, `.claude/rules/domain/auctions.md`); a refused bid's `409`
   also carries the auction as it now stands: `{ error, reason, auction }`.
 - Reason values are API contract: never rename one.

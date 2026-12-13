@@ -106,6 +106,7 @@ const REASON_KEYS: Record<AuctionErrorReason, string> = {
   AuctionEnded: 'auctions.errorEnded',
   TooManyRunning: 'auctions.errorTooManyRunning',
   HasBids: 'auctions.errorHasBids',
+  PhotoRequired: 'auctions.errorPhotoRequired',
 }
 
 /** The `reason` of a refused auction request, when the API sent one of `AuctionErrorReasons`. */

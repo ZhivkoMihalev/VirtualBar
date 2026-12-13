@@ -10,7 +10,7 @@ import i18n from '@/i18n'
 import bg from '@/i18n/bg.json'
 import MarketplacePage from '@/pages/MarketplacePage'
 import type { PublicWishListItem } from '@/types'
-import { bottle } from '../fixtures/bottles'
+import { bottle, bottlePhoto } from '../fixtures/bottles'
 import { catalogProduct, productCard } from '../fixtures/products'
 import { publicWishListItem, wishListItem } from '../fixtures/wishList'
 import { fill, renderWithProviders, setBrowserLocale, signIn } from '../testUtils'
@@ -133,6 +133,37 @@ describe('MarketplacePage', () => {
     expect(screen.getByText('Aperol')).toBeInTheDocument()
     expect(screen.queryByText('Aperol · Aperol')).not.toBeInTheDocument()
     expect(screen.getByText('Springbank 15')).toBeInTheDocument()
+  })
+
+  /** A listing showed only its cover; a buyer sees every photo of the bottle on sale (#237). */
+  it("browses every photo of a listing, the cover first (#237)", async () => {
+    signInCollector()
+    const cover = bottlePhoto({ isPrimary: true, sortOrder: 3 })
+    const label = bottlePhoto({ sortOrder: 1 })
+    const back = bottlePhoto({ sortOrder: 2 })
+    vi.mocked(getMarketplace).mockResolvedValue([
+      bottle({ name: 'Photographed', isForSale: true, askingPrice: 90, images: [back, cover, label] }),
+      bottle({ name: 'One photo', isForSale: true, askingPrice: 50, images: [bottlePhoto({ isPrimary: true })] }),
+    ])
+
+    renderWithProviders(<MarketplacePage />, { route: '/marketplace' })
+
+    const photo = await screen.findByRole('img', { name: 'Photographed' })
+    const card = photo.parentElement!
+    expect(photo).toHaveAttribute('src', cover.url)
+    expect(card).toHaveTextContent(i18n.t('photos.counter', { number: 1, count: 3 }))
+
+    await userEvent.click(within(card).getByRole('button', { name: bg.photos.next }))
+    expect(photo).toHaveAttribute('src', label.url)
+    expect(card).toHaveTextContent(i18n.t('photos.counter', { number: 2, count: 3 }))
+
+    await userEvent.click(within(card).getByRole('button', { name: bg.photos.previous }))
+    await userEvent.click(within(card).getByRole('button', { name: bg.photos.previous }))
+    expect(photo).toHaveAttribute('src', back.url)
+
+    // One photo needs no browsing.
+    const single = screen.getByRole('img', { name: 'One photo' }).parentElement!
+    expect(within(single).queryByRole('button', { name: bg.photos.next })).not.toBeInTheDocument()
   })
 })
 

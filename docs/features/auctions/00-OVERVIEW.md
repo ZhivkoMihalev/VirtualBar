@@ -1,7 +1,8 @@
 # Auctions (Аукциони) — OVERVIEW & SHARED CONTEXT
 
-> **Status:** in progress (#215). The backend (PR 1, slices 1–6) is built; the code as it is now is described in
-> `.claude/rules/domain/auctions.md`; where the two differ, that file is right. The frontend (PR 2) is not built yet.
+> **Status:** built (#215): the backend in PR 1 (slices 1–6), the pages, the E2E spec and its test endpoint in PR 2
+> (slices 7–9). The code as it is now is described in `.claude/rules/domain/auctions.md`; where the two differ, that
+> file is right.
 
 > **Read this first, before any slice.** Single source of truth for the decisions, the data model, the conventions and
 > the risks. Each `NN-*.md` slice assumes you read this. Format mirrors `docs/features/product-page/`.

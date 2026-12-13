@@ -48,6 +48,9 @@ Set as environment variables in the workflow:
 - `RateLimiting:AuthPermitLimit=10000`: `Program.cs` defaults to 10 auth requests a minute per IP, which the suite
   exceeds from one machine.
 - `Anthropic:UseProviderStats=false` and `Pricing:RefreshEnabled=false`.
+- `E2E:Enabled=true`: maps the suite's own endpoints, today `POST /api/e2e/auctions/{id}/end`, which ends an auction at
+  once so `auctions.spec.ts` can go on to the winner's steps (#215, `.claude/rules/domain/auctions.md`). The API refuses
+  the setting outside Development.
 
 Each run uploads its Playwright HTML report (traces, screenshots of failures and the screenshots the specs attach) and
 its API log as artifacts, named after the run: `playwright-report-confirmation-off`/`-on` and
@@ -59,7 +62,8 @@ API's logs and uploads are gitignored; a spec that writes anywhere else fails th
 
 ## Running it locally
 - Start the API with the same overrides: the **`api-e2e`** configuration in `.claude/launch.json` passes them as
-  command-line arguments and writes the emails to `VirtualBar.Web.Tests/.e2e-mail/` (gitignored).
+  command-line arguments (`E2E:Enabled` included) and writes the emails to `VirtualBar.Web.Tests/.e2e-mail/`
+  (gitignored).
 - It uses the database of `appsettings.Development.json`, and the suite fills that database with test collectors,
   bottles, listings, offers, wishes and messages.
 - Then run `cd VirtualBar.Web.Tests && E2E_MAIL_DIR=<absolute path of .e2e-mail> npx playwright test --project=chromium`.

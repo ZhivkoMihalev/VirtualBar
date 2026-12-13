@@ -53,6 +53,9 @@ export default function NavBar() {
           <Button asChild variant="ghost" size="sm">
             <Link to="/marketplace">{t('nav.marketplace')}</Link>
           </Button>
+          <Button asChild variant="ghost" size="sm">
+            <Link to="/auctions">{t('nav.auctions')}</Link>
+          </Button>
           {isAuthenticated && (
             <Button asChild variant="ghost" size="sm">
               <Link to="/dashboard">{t('nav.myBar')}</Link>
@@ -146,6 +149,11 @@ export default function NavBar() {
               <SheetClose asChild>
                 <Button asChild variant="ghost" className="justify-start">
                   <Link to="/marketplace">{t('nav.marketplace')}</Link>
+                </Button>
+              </SheetClose>
+              <SheetClose asChild>
+                <Button asChild variant="ghost" className="justify-start">
+                  <Link to="/auctions">{t('nav.auctions')}</Link>
                 </Button>
               </SheetClose>
               {isAuthenticated && (

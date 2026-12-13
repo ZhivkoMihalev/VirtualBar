@@ -25,8 +25,9 @@ codes, JWT validation and the startup guards. They are not a place for branch co
   `BehindProxyWithoutForwardedHeaders` (every request from the proxy's address, `ProxyConnection`, a startup filter
   passed through `ApiFactory`'s `configureServices`; an auth rate limit of `AuthPermitLimitBehindProxy` = 3; with and
   without `ForwardedHeaders:Enabled`, #186), `Container` and `OtherContainer` (confirmation on, each with a user
-  profile of its own that starts empty, `FreshUserProfile`, as two containers on one database have, #187). A new
-  configuration is a new lazy host in `ApiHosts`, not a new database.
+  profile of its own that starts empty, `FreshUserProfile`, as two containers on one database have, #187), `E2eEnabled`
+  (confirmation off and `E2E:Enabled`, as the E2E workflow runs the app, #215). A new configuration is a new lazy host
+  in `ApiHosts`, not a new database.
 - **Settings go in through `UseSetting`** (`Support/ApiFactory.cs`), never `ConfigureAppConfiguration`: Program.cs reads
   `Jwt:Key`, `Email:PickupDirectory` and `Identity:RequireConfirmedEmail` before `Build()`, and only `UseSetting` reaches
   it that early. The defaults match the E2E workflow: emails to a temporary pickup folder (`Mailbox` reads them back
@@ -129,12 +130,16 @@ codes, JWT validation and the startup guards. They are not a place for branch co
   category; `auctionId` on the public bar and `auctions` on the product page for a visitor; watching is idempotent.
   The seller's and the buyer's steps by anyone else are in `Access/OwnershipTests.cs`, the admin cancel in
   `Access/AdminTests.cs`, the settings in `Startup/StartupGuardTests.cs`.
+  - `E2eEndpointTests`: on the `E2eEnabled` host the E2E suite's `POST /api/e2e/auctions/{id}/end` sells the lot to the
+    leader (`204`), answers `404` `{ error }` once the auction has ended and `401` without a token; without the setting
+    the route does not exist and the auction runs on. Known gap: #229. A `POST` to an unknown `/api` route answers
+    `405`, not `404`, so the test accepts either.
 - `Proxy/`: behind a reverse proxy (#186): two clients through one proxy get an auth rate limit each, an
   `X-Forwarded-For` a client writes itself does not change its partition, and with the setting off the header is
   ignored
-- `Startup/`: configuration Program.cs refuses to start with (every `Auctions` setting out of bounds too, #215); how the
-  app's `AppDbContext` logs a database that does not exist yet (`NewDatabaseLoggingTests`, #194): no error for the
-  check startup makes, one for a query
+- `Startup/`: configuration Program.cs refuses to start with (every `Auctions` setting out of bounds too, and
+  `E2E:Enabled` outside Development, #215); how the app's `AppDbContext` logs a database that does not exist yet
+  (`NewDatabaseLoggingTests`, #194): no error for the check startup makes, one for a query
 - `WebApp/`: the React app served by the API (#185, `.claude/rules/deploy/docker-image.md`). Every page route, `/` and a
   deep link alike, gets `index.html` uncached, and a built file under `/assets` is cached for a year. An unknown `/api`
   route keeps its 404, a wrong method its 405, and a missing upload or asset is a 404. Without a build a page route is

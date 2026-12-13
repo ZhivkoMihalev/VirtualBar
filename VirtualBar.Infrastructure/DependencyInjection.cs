@@ -183,6 +183,9 @@ public static class DependencyInjection
         services.AddScoped<IAuctionCloser, AuctionCloser>();
         services.AddHostedService<AuctionCloseJob>();
 
+        // Ends an auction now for the E2E suite; its endpoint is mapped only with E2E:Enabled (Development only).
+        services.AddScoped<IE2eAuctionService, E2eAuctionService>();
+
         // --- Collection value (bottle price estimation) ---
         services.Configure<PricingOptions>(configuration.GetSection(PricingOptions.SectionName));
         services.Configure<AnthropicOptions>(configuration.GetSection(AnthropicOptions.SectionName));

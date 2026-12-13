@@ -97,15 +97,17 @@ All `[Authorize]`: a visitor gets `401`, so the frontend never asks for ratings 
   hidden until that day (`ratings.rateExplanation`), never a number of days, which is a setting.
   - Once rated, the deal shows the stars given, "hidden until <date>, or until … rates you too" (`ratings.hiddenUntil`)
     and "Промени оценката" while hidden, or that it shows and is final (`ratings.shown`).
-  - A refusal shows `ratings.errorSave` and reloads the offers, since the deal may have moved on.
+  - A refusal shows `ratings.errorSave` and reloads the offers and auctions, since the deal may have moved on.
+- **The auction page** (#215): the buyer and the seller of an auction deal that ended rate each other the same way, in
+  the page's deal box (`DealRatingSection` and `RateDealDialog` over a `RateableDeal`, shared with "ОФЕРТИ").
 - **The public bar:** for a logged-in collector, `UserRatingsSummary` under the stats shows "★ 4,8 (12 оценки)",
   which opens the list (role, completed or cancelled, stars, comment, rater, date; "Покажи още"), or "Още няма оценки от
   сделки". A visitor sees nothing and the page sends no ratings request.
 - **Next to a seller:** `RatingSummaryBadge` on the marketplace card, in the product page's listings, and in
   `BottleDetailPanel`'s listing section, which reads the seller's ratings through `useUserRatings` (query
   `['ratings', userId]`, shared with the bar) for a logged-in collector only.
-- **The bell:** a `DealRated` notification opens "ОФЕРТИ".
-- Rating or changing invalidates `['offers']` and `['ratings']`.
+- **The bell:** a `DealRated` notification opens "ОФЕРТИ", an `AuctionDealRated` one the auction.
+- Rating or changing invalidates `['offers']`, `['auctions']` and `['ratings']`.
 
 ## Not built (later)
 - Badges for good ratings (e.g. "Trusted seller"): a later issue, once there are ratings to count (decision 5 in #128).

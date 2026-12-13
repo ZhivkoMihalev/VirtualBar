@@ -10,8 +10,9 @@ import {
   markNotificationRead,
   markAllNotificationsRead,
 } from '../api/notificationsApi'
-import { getSentOffers } from '../api/offersApi'
-import type { NotificationItem } from '../types'
+import { addToBar, getSentOffers, skipAddToBar } from '../api/offersApi'
+import { addAuctionLotToBar, getBiddingAuctions, skipAddAuctionLotToBar } from '../api/auctionsApi'
+import type { AuctionNotificationType, NotificationItem, NotificationType, OfferBarChoice } from '../types'
 import AddToBarChoice from './AddToBarChoice'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -29,6 +30,43 @@ function relativeTime(iso: string, t: TFunction): string {
   const days = Math.floor(hours / 24)
   return t('notifications.daysAgo', { count: days })
 }
+
+/** The text of each auction notification; `resourceName` is the auction's title, `resourceId` the auction (#215). */
+const AUCTION_TEXT_KEYS: Record<AuctionNotificationType, string> = {
+  AuctionStarted: 'notifications.auctionStarted',
+  AuctionWishListMatch: 'notifications.auctionWishListMatch',
+  AuctionFirstBid: 'notifications.auctionFirstBid',
+  AuctionOutbid: 'notifications.auctionOutbid',
+  AuctionEndingSoon: 'notifications.auctionEndingSoon',
+  AuctionWon: 'notifications.auctionWon',
+  AuctionLost: 'notifications.auctionLost',
+  AuctionEnded: 'notifications.auctionEnded',
+  AuctionCancelled: 'notifications.auctionCancelled',
+  AuctionBuyerBackedOut: 'notifications.auctionBuyerBackedOut',
+  AuctionLotOffered: 'notifications.auctionLotOffered',
+  AuctionLotOfferAnswered: 'notifications.auctionLotOfferAnswered',
+  AuctionSaleCompleted: 'notifications.auctionSaleCompleted',
+  AuctionDealCancelled: 'notifications.auctionDealCancelled',
+  AuctionDealRated: 'notifications.auctionDealRated',
+  AuctionAddToBarOffered: 'notifications.auctionAddToBarOffered',
+}
+
+/**
+ * Notifications that name no one: a badge and the bottle questions are the collector's own news, the job's auction
+ * notices name the seller only because a notification needs an actor, an admin's cancel is the platform's, and a
+ * higher bidder stays "Наддаващ N" to the other bidders (#215).
+ */
+const WITHOUT_ACTOR = new Set<NotificationType>([
+  'BadgeEarned',
+  'AddToBarOffered',
+  'AuctionOutbid',
+  'AuctionEndingSoon',
+  'AuctionWon',
+  'AuctionLost',
+  'AuctionEnded',
+  'AuctionCancelled',
+  'AuctionAddToBarOffered',
+])
 
 function describe(item: NotificationItem, t: TFunction): string {
   switch (item.type) {
@@ -104,6 +142,9 @@ function describe(item: NotificationItem, t: TFunction): string {
       return item.resourceName
         ? t('notifications.addToBarOffered', { bottle: item.resourceName })
         : t('notifications.addToBarOfferedNoName')
+    default:
+      // Every auction type names the auction's title (#215).
+      return t(AUCTION_TEXT_KEYS[item.type], { title: item.resourceName ?? '' })
   }
 }
 
@@ -132,7 +173,19 @@ function targetPath(item: NotificationItem): string | null {
     case 'ProductRequestApproved':
     case 'ProductRequestRejected':
       return '/profile'
+    default:
+      // Every auction type points at the auction (#215).
+      return item.resourceId ? `/auction/${item.resourceId}` : '/auctions'
   }
+}
+
+/** What the bell needs to ask a buyer about the bottles of a completed deal. */
+interface BarChoiceQuestion {
+  barChoice: OfferBarChoice
+  add: () => Promise<unknown>
+  skip: () => Promise<unknown>
+  question: string
+  skippedHint: string
 }
 
 export default function NotificationBell() {
@@ -161,19 +214,46 @@ export default function NotificationBell() {
   const unreadCount = summary?.unreadCount ?? 0
   const notifications = (summary?.notifications ?? []).slice(0, 30)
 
-  // A question about a bought bottle (#218) offers its answers while the buyer has not added it. The sent offers say
-  // where each choice stands, so they are read only when such a question is in the list.
+  // A question about a bought bottle (#218) or a won lot (#215) offers its answers while the buyer has not added it.
+  // The sent offers, and the Bidding list whose cards carry the buyer's deal, say where each choice stands, so each is
+  // read only when such a question is in the list.
   const asksAboutABottle = notifications.some(n => n.type === 'AddToBarOffered')
+  const asksAboutALot = notifications.some(n => n.type === 'AuctionAddToBarOffered')
   const { data: sentOffers } = useQuery({
     queryKey: ['offers', 'sent'],
     queryFn: getSentOffers,
     enabled: asksAboutABottle,
   })
+  const { data: biddingAuctions } = useQuery({
+    queryKey: ['auctions', 'bidding'],
+    queryFn: getBiddingAuctions,
+    enabled: asksAboutALot,
+  })
 
-  function barChoiceOf(item: NotificationItem) {
-    if (item.type !== 'AddToBarOffered') return null
-    const offer = sentOffers?.find(o => o.id === item.resourceId)
-    return offer && offer.status === 'Accepted' && offer.barChoice !== 'Added' ? offer.barChoice : null
+  function barChoiceOf(item: NotificationItem): BarChoiceQuestion | null {
+    if (item.type === 'AddToBarOffered') {
+      const offer = sentOffers?.find(o => o.id === item.resourceId)
+      if (!offer || offer.status !== 'Accepted' || offer.barChoice === 'Added') return null
+      return {
+        barChoice: offer.barChoice,
+        add: () => addToBar(offer.id),
+        skip: () => skipAddToBar(offer.id),
+        question: t('offers.addToBarQuestion'),
+        skippedHint: t('offers.skippedHint'),
+      }
+    }
+    if (item.type === 'AuctionAddToBarOffered') {
+      const deal = biddingAuctions?.find(a => a.id === item.resourceId)?.deal
+      if (!deal || deal.status !== 'Completed' || deal.barChoice === 'Added') return null
+      return {
+        barChoice: deal.barChoice,
+        add: () => addAuctionLotToBar(deal.id),
+        skip: () => skipAddAuctionLotToBar(deal.id),
+        question: t('auctions.addLotQuestion'),
+        skippedHint: t('auctions.lotSkippedHint'),
+      }
+    }
+    return null
   }
 
   function handleItemClick(item: NotificationItem) {
@@ -238,8 +318,7 @@ export default function NotificationBell() {
                     className="block w-full px-4 py-3 text-left"
                   >
                     <div className="text-sm leading-snug text-foreground">
-                      {/* The badge and the bottle question are the collector's own news: no actor to name. */}
-                      {item.type !== 'BadgeEarned' && item.type !== 'AddToBarOffered' && (
+                      {!WITHOUT_ACTOR.has(item.type) && (
                         <>
                           <span className="font-medium text-primary">{item.actorDisplayName}</span>{' '}
                         </>
@@ -250,11 +329,10 @@ export default function NotificationBell() {
                       {relativeTime(item.createdAt, t)}
                     </div>
                   </button>
-                  {item.resourceId && barChoice && (
+                  {barChoice && (
                     <div className="px-4 pb-3">
                       <AddToBarChoice
-                        offerId={item.resourceId}
-                        barChoice={barChoice}
+                        {...barChoice}
                         onAnswered={() => {
                           if (!item.isRead) readMutation.mutate(item.id)
                         }}

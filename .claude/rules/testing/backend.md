@@ -65,4 +65,5 @@ paths:
   (`MutableTimeProvider`), never `DateTime.UtcNow`, so a test moves the clock past an end or a deadline.
 - One class per service, decorator and helper: `AuctionServiceTests`, `AuctionValidationDecoratorTests`,
   `AuctionDealServiceTests`, `AuctionDealValidationDecoratorTests`, `AuctionCloserTests`, `AuctionCloseJobTests`,
-  `AuctionPricingTests`, `AuctionOptionsTests` (the bounds and the configuration binding).
+  `AuctionPricingTests`, `AuctionOptionsTests` (the bounds and the configuration binding), `E2eAuctionServiceTests`
+  (the E2E suite's end-now, with a mocked and with the real closer).

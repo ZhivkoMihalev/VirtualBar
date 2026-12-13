@@ -1,16 +1,14 @@
-import { useState } from 'react'
 import type { ReactNode } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import type { TFunction } from 'i18next'
 import { isAxiosError } from 'axios'
-import { Check, X, Undo2, PackageCheck, Ban, Star, Pencil } from 'lucide-react'
+import { Check, X, Undo2, PackageCheck, Ban } from 'lucide-react'
 import { useAuth } from '../contexts/useAuth'
 import NavBar from '../components/NavBar'
 import AddToBarChoice from '../components/AddToBarChoice'
-import RateDealDialog from '../components/ratings/RateDealDialog'
-import { Stars } from '../components/ratings/Stars'
+import DealRatingSection from '../components/ratings/DealRatingSection'
 import {
   getReceivedOffers,
   getSentOffers,
@@ -19,6 +17,10 @@ import {
   withdrawOffer,
   confirmReceipt,
   cancelDeal,
+  addToBar,
+  skipAddToBar,
+  rateDeal,
+  updateDealRating,
 } from '../api/offersApi'
 import type { ApiErrorBody, Offer, OfferStatus } from '../types'
 import { formatDate, formatNumber } from '@/lib/localeFormat'
@@ -78,62 +80,18 @@ function ErrorBanner({ text }: { text: string }) {
   )
 }
 
-/** Whether a deal can still be rated: its rating window has not closed yet (#128). */
-function ratingOpen(offer: Offer): boolean {
-  return offer.ratingClosesAt != null && new Date(offer.ratingClosesAt).getTime() > Date.now()
-}
-
-/**
- * The rating of a deal that ended, completed or cancelled (#128): "Оцени" while its window lasts, then the stars given,
- * hidden until the other side rates too, and a way to change them until then.
- */
-function DealRatingSection({ offer, counterpartyName }: { offer: Offer; counterpartyName: string }) {
-  const { t, i18n } = useTranslation()
-  const [open, setOpen] = useState(false)
-  const rating = offer.myRating
-
-  if (!offer.ratingClosesAt) return null
-  if (!rating && !ratingOpen(offer)) return null
-
-  const closesOn = formatDate(offer.ratingClosesAt, i18n.language)
-
+/** The rating of an offer that ended (#128), through the offer rating endpoints. */
+function OfferRating({ offer, counterpartyName }: { offer: Offer; counterpartyName: string }) {
   return (
-    <div className="flex max-w-[260px] flex-col items-end gap-2">
-      {rating ? (
-        <>
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            {t('ratings.yourRating')}
-            <Stars stars={rating.stars} />
-          </div>
-          <p className="text-right text-xs text-muted-foreground">
-            {rating.isShown ? t('ratings.shown') : t('ratings.hiddenUntil', { name: counterpartyName, date: closesOn })}
-          </p>
-          {!rating.isShown && (
-            <Button size="sm" variant="outline" onClick={() => setOpen(true)}>
-              <Pencil className="size-3.5" />
-              {t('ratings.edit')}
-            </Button>
-          )}
-        </>
-      ) : (
-        <>
-          <p className="text-right text-xs text-muted-foreground">
-            {t('ratings.rateHint', { name: counterpartyName, date: closesOn })}
-          </p>
-          <Button size="sm" onClick={() => setOpen(true)}>
-            <Star className="size-3.5" />
-            {t('ratings.rate')}
-          </Button>
-        </>
-      )}
-      <RateDealDialog
-        offer={offer}
-        counterpartyName={counterpartyName}
-        closesOn={closesOn}
-        open={open}
-        onOpenChange={setOpen}
-      />
-    </div>
+    <DealRatingSection
+      deal={{
+        ratingClosesAt: offer.ratingClosesAt,
+        myRating: offer.myRating,
+        rate: payload => rateDeal(offer.id, payload),
+        update: payload => updateDealRating(offer.id, payload),
+      }}
+      counterpartyName={counterpartyName}
+    />
   )
 }
 
@@ -246,7 +204,7 @@ function ReceivedTab() {
                 </Button>
               </div>
             ) : (
-              <DealRatingSection offer={offer} counterpartyName={offer.buyerDisplayName} />
+              <OfferRating offer={offer} counterpartyName={offer.buyerDisplayName} />
             )
           }
         />
@@ -311,11 +269,17 @@ function SentTab() {
               </div>
             ) : offer.status === 'Accepted' && offer.barChoice !== 'Added' ? (
               <div className="flex max-w-[260px] flex-col items-end gap-3">
-                <AddToBarChoice offerId={offer.id} barChoice={offer.barChoice} />
-                <DealRatingSection offer={offer} counterpartyName={offer.sellerDisplayName} />
+                <AddToBarChoice
+                  barChoice={offer.barChoice}
+                  add={() => addToBar(offer.id)}
+                  skip={() => skipAddToBar(offer.id)}
+                  question={t('offers.addToBarQuestion')}
+                  skippedHint={t('offers.skippedHint')}
+                />
+                <OfferRating offer={offer} counterpartyName={offer.sellerDisplayName} />
               </div>
             ) : (
-              <DealRatingSection offer={offer} counterpartyName={offer.sellerDisplayName} />
+              <OfferRating offer={offer} counterpartyName={offer.sellerDisplayName} />
             )
           }
         />

@@ -129,7 +129,10 @@ already has joins that entry.
   to the buyer. Each step refreshes the offers, the bars, the marketplace and the collection values.
 - A completed purchase not yet in the bar shows `AddToBarChoice` to the buyer (#218): "Да добавя ли бутилката в бара
   ти?" with "Добави в бара" and "Не, благодаря"; after "No" only "Добави в бара" stays (`offers.skippedHint`). The
-  notification bell offers the same choice (`.claude/rules/frontend/shared-components.md`).
+  notification bell offers the same choice (`.claude/rules/frontend/shared-components.md`), and the auction page uses
+  the same component for a won lot (#215).
+- The deal's rating ("Оцени") is `DealRatingSection`, shared with the auction page
+  (`.claude/rules/domain/deal-ratings.md`).
 - **The receipt reminder** (`ReceiptReminder`, `.claude/rules/frontend/shared-components.md`): after login, and when the
   app opens with a saved session, a buyer with offers `AwaitingReceipt` is asked "Получи ли бутилката?".
 

@@ -107,8 +107,9 @@ Status line (see `documentation.md`) and link the spec from the rule file.
    - entity property tables match their classes, and the DbSets table matches `AppDbContext`;
    - enums: every "N members" or "(N)" count, and every line or table that names an enum and lists its members lists
      all of them;
-   - endpoints: every documented `VERB /api/…` exists, and a controller whose endpoints are listed (two or more) has
-     all of them documented; a controller with one incidental mention is only a warning;
+   - endpoints: every documented `VERB /api/…` exists (a controller action, or a minimal API `Map…` call in
+     `VirtualBar.Api`), and a controller whose endpoints are listed (two or more) has all of them documented; a
+     controller with one incidental mention is only a warning;
    - the i18n namespaces match `bg.json`, and a settings list (a bullet that starts with the backticked section name and
      a dash) names every key of that `appsettings.json` section;
    - format: no prose line over 300 characters, no two rule files with the same `paths`, every rule file in the

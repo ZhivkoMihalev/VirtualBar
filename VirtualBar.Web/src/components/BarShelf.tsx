@@ -2,6 +2,7 @@ import { useId, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
+import { Gavel } from 'lucide-react'
 import type { Bottle, SpiritCategory, BottleCondition } from '../types'
 import { CAP_COLOR, CATEGORY_COLORS, LIQUID_LEVEL } from '../lib/bottlePalette'
 
@@ -306,6 +307,17 @@ const quantityBadgeStyle: CSSProperties = {
   boxShadow: '0 0 8px rgba(201,168,76,0.35)',
 }
 
+/** The gavel over a bottle on a running auction (#215), next to the for-sale dot. */
+const auctionMarkStyle: CSSProperties = {
+  position: 'absolute',
+  top: -2,
+  left: 26,
+  display: 'flex',
+  color: '#E8C870',
+  filter: 'drop-shadow(0 0 4px rgba(201,168,76,0.8))',
+  zIndex: 5,
+}
+
 const hoverPhotoStyle: CSSProperties = {
   display: 'block',
   width: '100%',
@@ -426,6 +438,12 @@ export function BottleCard({
       )}
       {bottle.isForSale && (
         <span style={{ position: 'absolute', top: 2, left: 14, width: 7, height: 7, borderRadius: '50%', background: '#4A9A6A', boxShadow: '0 0 6px rgba(74,154,106,0.9)', zIndex: 5 }} />
+      )}
+      {/* On a running auction (#215): the bottle's panel links the auction. */}
+      {bottle.auctionId && (
+        <span role="img" aria-label={t('bottle.onAuction')} title={t('bottle.onAuction')} style={auctionMarkStyle}>
+          <Gavel aria-hidden size={11} />
+        </span>
       )}
       {bottle.quantity > 1 && (
         <span style={quantityBadgeStyle} title={t('bottle.quantityOwned', { count: bottle.quantity })}>

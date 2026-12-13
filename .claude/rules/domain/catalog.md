@@ -376,7 +376,8 @@ A user's request to add a missing product to the catalog.
   the product page has a "Want it" button that adds one (`.claude/rules/domain/wish-list.md`).
 - The distillery page lists a distillery's products through the browse's `distilleryId`, and the product page links
   its distillery there (`.claude/rules/domain/distilleries.md`).
-- The product page lists the running auctions of the product (`.claude/rules/domain/auctions.md`).
+- The product page lists the running auctions of the product, as `AuctionCardView` cards under "Аукциони"
+  (`product.auctions`), shown only when there is one (`.claude/rules/domain/auctions.md`).
 
 Design records (the specs, written before the code): `docs/features/product-catalog/`; for the public catalog and
 the product page, `docs/features/product-page/`; for barcodes, `docs/features/barcode-scanning/`.

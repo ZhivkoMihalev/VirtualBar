@@ -1,7 +1,7 @@
 import { screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { getBottleComments, updateBottle } from '@/api/bottlesApi'
+import { getBottleComments, getBottlesByUser, updateBottle } from '@/api/bottlesApi'
 import { getNotifications } from '@/api/notificationsApi'
 import { getBottleEstimate } from '@/api/pricesApi'
 import { getReviews } from '@/api/reviewsApi'
@@ -247,6 +247,40 @@ describe('BottleDetailPanel', () => {
       // Two of the three are free: the count stops there, and the stack stays in the bar while one is reserved.
       expect(increase).toBeDisabled()
       expect(screen.getByText(bg.bottle.removeReserved)).toBeInTheDocument()
+    })
+  })
+
+  describe('auctions (#215)', () => {
+    it('lets the owner put a free bottle up for auction', async () => {
+      signInCollector()
+      vi.mocked(getBottlesByUser).mockResolvedValue([])
+      renderPanel(bottle({ userId: signedInUser.id }), signedInUser.id)
+
+      await userEvent.click(await screen.findByRole('button', { name: bg.bottle.startAuction }))
+
+      expect(await screen.findByRole('dialog', { name: bg.auctions.startTitle })).toBeInTheDocument()
+    })
+
+    it('offers no auction when every bottle is reserved', async () => {
+      signInCollector()
+      renderPanel(bottle({ userId: signedInUser.id, quantity: 2, reservedQuantity: 2 }), signedInUser.id)
+
+      expect(await screen.findByText(bg.bottle.allReserved)).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: bg.bottle.startAuction })).not.toBeInTheDocument()
+    })
+
+    it('links a bottle on a running auction to it, for everyone', async () => {
+      renderPanel(bottle({ auctionId: 'auction-1', reservedQuantity: 1 }))
+
+      expect(await screen.findByRole('link', { name: bg.bottle.onAuction })).toHaveAttribute('href', '/auction/auction-1')
+    })
+
+    it("offers no auction of another collector's bottle", async () => {
+      signInCollector()
+      renderPanel(bottle())
+
+      expect(await screen.findByRole('heading', { name: 'Lagavulin 16' })).toBeInTheDocument()
+      expect(screen.queryByRole('button', { name: bg.bottle.startAuction })).not.toBeInTheDocument()
     })
   })
 })

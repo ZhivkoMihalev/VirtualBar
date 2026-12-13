@@ -19,6 +19,7 @@ import OwnerChip from '../components/OwnerChip'
 import Section from '../components/PageSection'
 import RatingSummaryBadge from '../components/ratings/RatingSummaryBadge'
 import BottleDetailPanel from '../components/BottleDetailPanel'
+import AuctionCardView from '../components/auctions/AuctionCardView'
 import ProductEditDialog from '../components/ProductEditDialog'
 import ProductMergeDialog from '../components/ProductMergeDialog'
 import PriceEstimateView from '../components/PriceEstimateView'
@@ -478,6 +479,17 @@ export default function ProductPage() {
                 </Card>
               )}
             </Section>
+
+            {/* Running auctions of the product (#215), public like the auctions themselves; none, no section. */}
+            {product.auctions.length > 0 && (
+              <Section title={t('product.auctions')}>
+                <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                  {product.auctions.map(auction => (
+                    <AuctionCardView key={auction.id} auction={auction} />
+                  ))}
+                </div>
+              </Section>
+            )}
 
             <Section title={t('product.owners')}>
               {product.owners.length === 0 ? (

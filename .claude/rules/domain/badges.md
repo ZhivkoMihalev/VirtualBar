@@ -81,6 +81,9 @@ Every bottle count below sums `Bottle.Quantity`, so one ×5 entry counts as five
   `.claude/rules/domain/follows.md`, `.claude/rules/domain/offers.md`, `.claude/rules/domain/catalog.md` (approve),
   `.claude/rules/domain/reviews.md` (a new review), `.claude/rules/domain/auctions.md` (a sold lot).
 - Earning a badge sends `BadgeEarned` through `CreateSystemAsync` (`.claude/rules/domain/notifications.md`).
-- In the frontend: `BadgeChip` on the profile and the public bar (`.claude/rules/frontend/shared-components.md`).
+- In the frontend: `BadgeChip` on the profile and the public bar (`.claude/rules/frontend/shared-components.md`);
+  `FirstAuctionSold` and `Auctioneer5` show a gavel and a hall (`Gavel`, `Landmark`).
+- `e2e/badges.spec.ts` counts the profile's chips from the `badges` translations, so a new badge does not break it
+  (#230).
 
 Design record (the spec, written before the code): `docs/features/badges/`.

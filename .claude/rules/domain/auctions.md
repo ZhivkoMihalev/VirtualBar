@@ -8,7 +8,7 @@ paths:
 
 A collector auctions a lot of free bottles of their own bar; the highest bidder at the end buys it through an
 `AuctionDeal`, which walks the steps of an accepted offer: awaiting receipt, completed or cancelled, rated (#215). The
-owner's decisions (2026-12-11) are in the spec. The backend is built (PR 1); the pages come with PR 2.
+owner's decisions (2026-12-11) are in the spec. The backend came with PR 1, the pages with PR 2.
 
 ## Auction
 `BaseEntity` (soft delete). Money is `decimal(18,2)`.
@@ -228,6 +228,60 @@ an `AuctionErrorReasons` value: `NoBottleLeft`, `BidTooLow`, `AuctionEnded`, `To
     not a number (`AuctionOptions.From` + `Validate`, `StartupGuardTests`).
   - The configuration binder appends a configured array to a property's initial one, so `AllowedDurationsDays` starts
     null and `AuctionOptions.Durations` falls back to `AuctionOptions.DefaultAllowedDurationsDays`.
+
+## Frontend
+- **`/auctions`** (`AuctionsPage`, public): "Текущи", the running auctions as `AuctionCardView` cards
+  (`['auctions', 'list', category]`, paged with "Покажи още"), with the category filter as pills. A logged-in collector
+  also gets "Продавам" and "Наддавам" (`['auctions', 'selling']`, `['auctions', 'bidding']`), each card with the step
+  its deal is at (`dealStep` in `src/lib/auctions.ts`: "Чака купувача да потвърди получаването", "Добави бутилките в
+  бара си", …).
+  The tab and the category are kept in the URL (`?tab=&category=`); a visitor always gets "Текущи".
+- **Starting** (`StartAuctionDialog`, from the owner's bottle panel, "Пусни на аукцион", shown while a bottle of the
+  entry is free): the lot starts with that bottle; "+ Добави бутилка" adds the owner's other free entries, each with
+  its quantity. Title, description, currency, starting price, increment (empty: the automatic 5 %), hidden reserve,
+  duration, and the legal notice (`auctions.legalNotice`), which must be ticked. The form checks the API's bounds
+  before sending (`startAuctionProblem`) and opens the new auction's page.
+  - The legal notice is a draft the owner approved for PR 2 of #215: it is not legal advice, and a lawyer should read
+    it before the platform goes public.
+- **`/auction/:id`** (`AuctionPage`, public, lazy-loaded; `['auctions', 'detail', id]`, `auctionQueryKey`):
+  - The header: title, status badge, the seller linked to their bar with their deal ratings in short. While `CanEdit`
+    (the seller, before any bid) "Редактирай" (`EditAuctionDialog`) and "Отмени аукциона"; an admin, while it runs,
+    "Отмени (админ)". Each cancel asks first.
+  - Once ended, a banner with the outcome; for a logged-in viewer with a deal, `AuctionDealBox`: the buyer's and the
+    seller's steps of the deal (confirm receipt, cancel, accept or decline a lot offered to them, add the lot to the
+    bar with `AddToBarChoice`, rate with `DealRatingSection`), and the seller's decision after a buyer backed out
+    (offer to the next bidder, or release the bottles).
+  - The price box comes first in the page, so a phone shows it above the lot: the price, the bids, whether the reserve
+    is met (the seller also sees their reserve), the countdown (`AuctionCountdown`, corrected by `ServerNow`), the end
+    and the increment, "Водиш" / "Някой те надмина".
+  - The bid form (a logged-in collector who is not the seller): a button for the minimum ("Наддай EUR 100" before the
+    first bid, "Наддай +10" after) and a field for an amount of one's own. A `409` carries the auction as it stands,
+    which the page takes at once; `BidTooLow` then says the new price and minimum (`auctions.outbidBy`). "Следи"
+    watches the auction.
+  - A visitor gets "Влез, за да наддаваш", a link to `/login` that comes back to the auction after the login
+    (`.claude/rules/frontend/routing.md`).
+  - The lot (each bottle linked to its product and distillery) and the bid history, the highest first: "Наддаващ N",
+    the bidder's name for the seller, "(ти)" on one's own bids, "води" on the top bid while it runs.
+  - It reads the auction again every 15 s while it runs, every 2 s in its last two minutes, and not once it has ended
+    (`auctionPollInterval`). A step answers with the auction's page, which replaces the cached one, and refreshes the
+    lists, the bars, the marketplace, the collection values, the badges and the product pages.
+- **Elsewhere:** the NavBar's "АУКЦИОНИ"; the bar's gavel mark and the bottle panel's "На аукцион" link for a bottle in a
+  running auction (`.claude/rules/domain/bottles.md`); the product page's running auctions
+  (`.claude/rules/domain/catalog.md`); the bell's texts for the 16 auction notifications and its choice to add a won lot
+  to the bar; the receipt reminder for won lots (`.claude/rules/frontend/shared-components.md`).
+- Texts: the `auctions` namespace.
+
+## The E2E endpoint
+An auction runs at least a day, so the E2E suite ends one with an endpoint of its own (#215).
+- `POST /api/e2e/auctions/{id}/end` (`E2eEndpoints.MapE2eEndpoints`, a minimal API, any logged-in user): moves a
+  running auction's `EndsAt` a second into the past and runs `IAuctionCloser.CloseEndedAsync`, as the job would:
+  `204`, or `404` `{ error }` when no running auction has that id (`IE2eAuctionService`, `E2eAuctionService`, no
+  decorator: its one check is its own conditional update). The owner approved this update of `EndsAt` for PR 2.
+- It exists only with the setting `E2E:Enabled` (default off), which the E2E workflow and the `api-e2e` launch
+  configurations set (`.claude/rules/ci/e2e.md`). `Program.cs` refuses to start with it outside Development, so
+  production never has the route.
+- Tests: `E2eAuctionServiceTests` (SQLite), `E2eEndpointTests` on the `E2eEnabled` host and `StartupGuardTests` in the
+  HTTP tests.
 
 ## Not built (later)
 - Proxy bidding, "buy now", a scheduled start, editing the bottles of a running lot; feed items for auctions.

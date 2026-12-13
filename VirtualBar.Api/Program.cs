@@ -70,6 +70,14 @@ if (!builder.Environment.IsDevelopment() && !string.IsNullOrWhiteSpace(builder.C
     throw new InvalidOperationException(
         "Email:PickupDirectory is for development only. Remove it to send emails over SMTP.");
 
+// The E2E suite's own endpoints (#215, E2eEndpoints) end an auction at once: anywhere but a development machine or the
+// E2E workflow they would let any collector close any auction.
+var e2eEnabled = builder.Configuration.GetValue<bool>(E2eEndpoints.EnabledSetting);
+
+if (!builder.Environment.IsDevelopment() && e2eEnabled)
+    throw new InvalidOperationException(
+        $"{E2eEndpoints.EnabledSetting} is for development and the E2E tests only. Remove it.");
+
 // A deal rating shows at the latest when its window closes (#128): 0 days would show every rating at once, and a
 // window of years would keep them hidden, so a mistyped value stops the app instead.
 var ratingWindowDays = builder.Configuration.GetValue<int?>($"{DealRatingOptions.SectionName}:RatingWindowDays")
@@ -239,6 +247,10 @@ app.UseAuthentication();
 app.UseAuthorization();
 
 app.MapControllers();
+
+if (e2eEnabled)
+    app.MapE2eEndpoints();
+
 app.MapWebApp();
 
 await app.RunAsync();

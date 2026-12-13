@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 import { VirtualBarScene } from '@/components/BarShelf'
 import { bottle } from '../fixtures/bottles'
+import bg from '@/i18n/bg.json'
 import { renderWithProviders } from '../testUtils'
 
 /** A bar of `count` bottles named "Bottle 1" to "Bottle <count>", in that order. */
@@ -56,5 +57,15 @@ describe('VirtualBarScene — every bottle of the bar (#155)', () => {
     fireEvent.drop(screen.getByText('Bottle 1'), dragData())
 
     expect(onReorder).toHaveBeenCalledWith([bottles[19].id, ...bottles.slice(0, 19).map(b => b.id)])
+  })
+})
+
+describe('VirtualBarScene — auctions (#215)', () => {
+  it('marks a bottle on a running auction, and only that one', () => {
+    renderWithProviders(
+      <VirtualBarScene bottles={[bottle({ name: 'On auction', auctionId: 'auction-1' }), bottle({ name: 'At home' })]} onSelect={vi.fn()} />,
+    )
+
+    expect(screen.getAllByRole('img', { name: bg.bottle.onAuction })).toHaveLength(1)
   })
 })

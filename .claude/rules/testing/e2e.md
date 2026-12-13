@@ -20,6 +20,9 @@ paths:
   Chromium of its own with `--use-file-for-fake-video-capture`, since a launch option cannot change per test. It signs
   in with `signInContext`, which `openAs` uses too.
 - **Set up through the API, assert through the UI**: a spec drives only the flow it is about, and creates everything else directly.
+- **What no user can do in a test's time** goes through the E2E API's own endpoints, mapped only with `E2E:Enabled`
+  (`.claude/rules/ci/e2e.md`): `auctions.spec.ts` ends an auction with `POST /api/e2e/auctions/{id}/end`, then drives the
+  winner's receipt, the bar choice and the rating, on a desktop and at 375 px (#215). Every auction it starts, it ends.
 - Expected text comes from the app's `bg.json` / `en.json` (exported by `support.ts` as `bg` and `en`), never copied into the spec. The older specs predate this and keep their own string constants.
 - A multi-user flow uses `FLOW_TIMEOUT` and the `expect` exported by `support.ts`, which waits up to 15 s. Each step crosses browser contexts and page loads.
 - Names come from `uniqueName`, so a run never collides with data from an earlier run, and a spec that leaves something other collectors would see removes it: a wish matches every later listing of its category.

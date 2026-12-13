@@ -112,9 +112,11 @@ export interface Bottle {
   askingPrice?: number
   currency?: string
   images: BottleImage[]
-  /** The seller of the completed deal this bottle came from (#130); null for a bottle added by hand. */
+  /** The seller of the completed deal (#130) or the won auction (#215) this bottle came from; null for one added by hand. */
   acquiredFromUserId?: string | null
   acquiredFromDisplayName?: string | null
+  /** The running auction whose lot holds bottles of this entry (#215), shown to everyone; null when none does. */
+  auctionId?: string | null
   /** The owner's shown deal ratings in short (#128), on the marketplace only; null for an owner with none. */
   ownerRating?: RatingSummary | null
   /** The brand of the bottle's catalog product (#205), on the marketplace only; null for an unlinked bottle. */
@@ -487,6 +489,8 @@ export interface ProductDetail extends Product {
   listings: ProductListing[]
   /** The newest 5; the rest come from the paged product reviews endpoint. */
   latestReviews: BottleReview[]
+  /** The running auctions with a bottle of this product, the soonest to end first, at most 10 (#215). */
+  auctions: AuctionCard[]
 }
 
 /** Where a barcode lookup found its answer (#49). */
@@ -644,6 +648,7 @@ export type BadgeType =
   | 'FirstListing' | 'FirstSale' | 'FirstPurchase'
   | 'FirstCatalogProduct'
   | 'FirstReview' | 'Reviewer10' | 'Reviewer50'
+  | 'FirstAuctionSold' | 'Auctioneer5'
 
 export interface UserBadge {
   badge: BadgeType
@@ -659,6 +664,14 @@ export interface BadgeProgress {
 }
 
 export type NotificationType = 'BottleLiked' | 'BottleCommented' | 'NewFollower' | 'NewMessage' | 'NewBottleFromFollowing' | 'BottleListedForSale' | 'WishListMatch' | 'OfferReceived' | 'OfferAccepted' | 'OfferDeclined' | 'BottleReviewed' | 'BadgeEarned' | 'ProductRequestApproved' | 'ProductRequestRejected' | 'SaleCompleted' | 'DealCancelled' | 'DealRated' | 'AddToBarOffered'
+  | AuctionNotificationType
+
+/** The auction notifications (#215): each one's `resourceId` is the auction and `resourceName` its title. */
+export type AuctionNotificationType =
+  | 'AuctionStarted' | 'AuctionFirstBid' | 'AuctionOutbid' | 'AuctionEndingSoon' | 'AuctionWon' | 'AuctionLost'
+  | 'AuctionEnded' | 'AuctionCancelled' | 'AuctionBuyerBackedOut' | 'AuctionLotOffered' | 'AuctionLotOfferAnswered'
+  | 'AuctionWishListMatch' | 'AuctionSaleCompleted' | 'AuctionDealCancelled' | 'AuctionDealRated'
+  | 'AuctionAddToBarOffered'
 
 export interface NotificationItem {
   id: string
@@ -751,13 +764,23 @@ export interface Offer {
 /** A collector's side in a deal (#128). */
 export type DealRole = 'Seller' | 'Buyer'
 
+/** What a rated deal was: an accepted offer (#128) or an auction's sale (#215). */
+export type DealKind = 'Offer' | 'Auction'
+
 /**
  * One side's rating of the other after a deal (#128). `isShown`: the other side has rated too, or the rating window has
  * closed; until then only its rater sees it, and only until then can they change it.
  */
 export interface DealRating {
   id: string
-  offerId: string
+  kind: DealKind
+  /** The offer of an `Offer` deal; null for an auction's. */
+  offerId: string | null
+  /** The auction deal and its auction of an `Auction` deal (#215); null for an offer's. */
+  auctionDealId: string | null
+  auctionId: string | null
+  /** The bottle of an offer, or the auction's title. */
+  dealTitle: string
   raterId: string
   raterDisplayName: string
   raterAvatarUrl: string | null
@@ -768,6 +791,17 @@ export interface DealRating {
   dealCompleted: boolean
   isShown: boolean
   createdAt: string
+}
+
+/**
+ * A deal its side can rate: an offer (#128) or an auction deal (#215), with the rating window, the caller's rating so
+ * far and the endpoints that save one.
+ */
+export interface RateableDeal {
+  ratingClosesAt: string | null
+  myRating: DealRating | null
+  rate: (payload: RateDealPayload) => Promise<unknown>
+  update: (payload: RateDealPayload) => Promise<unknown>
 }
 
 /** A collector's shown deal ratings in short (#128). */
@@ -810,4 +844,173 @@ export interface ChatContextValue {
   activeUserId: string | null
   openChat: (userId: string) => void
   closeChat: () => void
+}
+
+/** `Sold`: ended with a winner; what happens to the lot after that is its deals' story (#215). */
+export type AuctionStatus = 'Active' | 'Cancelled' | 'Unsold' | 'Sold'
+
+/**
+ * A lot's sale to its winner, or its offer to a next bidder (#215). `Offered`: the seller offered it to the next bidder,
+ * who answers by `answerDueAt`. `AwaitingReceipt` → `Completed` or `Cancelled`, as an accepted offer.
+ */
+export type AuctionDealStatus = 'Offered' | 'AwaitingReceipt' | 'Completed' | 'Cancelled' | 'Declined' | 'Expired'
+
+/** The `reason` of an auction refusal (`AuctionErrorReasons`), API contract. */
+export type AuctionErrorReason = 'NoBottleLeft' | 'BidTooLow' | 'AuctionEnded' | 'TooManyRunning' | 'HasBids'
+
+/** An auction on a card: the list, the product page, and the caller's Selling and Bidding lists. */
+export interface AuctionCard {
+  id: string
+  title: string
+  coverImageUrl: string | null
+  /** How many bottles the lot holds, counting each entry's quantity. */
+  bottlesCount: number
+  currency: string
+  /** The highest bid, or the starting price before the first bid. */
+  currentPrice: number
+  bidsCount: number
+  endsAt: string
+  status: AuctionStatus
+  /** In the Selling and Bidding lists only: the deal the caller sees on the auction's page; null elsewhere. */
+  deal: AuctionDeal | null
+}
+
+export interface AuctionDeal {
+  id: string
+  auctionId: string
+  buyerId: string
+  buyerDisplayName: string
+  price: number
+  currency: string
+  status: AuctionDealStatus
+  /** Whether the buyer of a completed deal added the lot to their bar (#218's choice). */
+  barChoice: OfferBarChoice
+  offeredAt: string | null
+  answerDueAt: string | null
+  acceptedAt: string | null
+  completedAt: string | null
+  cancelledAt: string | null
+  cancelledByBuyer: boolean
+  sellerDecisionDueAt: string | null
+  /** When the rating window of a deal that ended closes; null otherwise. */
+  ratingClosesAt: string | null
+  /** The caller's own rating of the deal; null when they have not rated it. */
+  myRating: DealRating | null
+}
+
+export interface AuctionItem {
+  bottleId: string
+  name: string
+  distilleryId: string | null
+  distilleryName: string | null
+  productId: string | null
+  category: SpiritCategory
+  age: number | null
+  vintageYear: number | null
+  volumeMl: number | null
+  condition: BottleCondition
+  coverImageUrl: string | null
+  quantity: number
+}
+
+export interface AuctionBid {
+  amount: number
+  placedAt: string
+  /** "Наддаващ N": the order of the bidder's first bid. */
+  bidderNumber: number
+  /** The bidder's name, for the seller only. */
+  bidderDisplayName: string | null
+  isMine: boolean
+}
+
+export interface AuctionSeller {
+  id: string
+  displayName: string
+  avatarUrl: string | null
+  /** The seller's shown deal ratings in short, for a logged-in caller; null otherwise or with none. */
+  rating: RatingSummary | null
+}
+
+/** For the seller only: what they decide after a buyer backed out or a next bidder said no. */
+export interface AuctionSellerDecision {
+  dueAt: string
+  /** The highest bidder who has had no deal yet; null when no bidder is left. */
+  nextBidderId: string | null
+  nextBidderNumber: number | null
+  nextBidderDisplayName: string | null
+  nextPrice: number | null
+}
+
+/** An auction's page, as the caller may see it (#215). */
+export interface AuctionDetail {
+  id: string
+  title: string
+  description: string | null
+  coverImageUrl: string | null
+  bottlesCount: number
+  seller: AuctionSeller
+  items: AuctionItem[]
+  currency: string
+  startingPrice: number
+  /** The highest bid, or the starting price before the first bid. */
+  currentPrice: number
+  /** The increment of the next bid: the seller's own, or the automatic one of the current price. */
+  minIncrement: number
+  incrementIsAutomatic: boolean
+  /** The lowest bid accepted now: the starting price before the first bid. */
+  nextMinimumBid: number
+  /** Whether the highest bid reached the hidden reserve; null without a reserve. */
+  reserveMet: boolean | null
+  /** The hidden reserve, for the seller only. */
+  reservePrice: number | null
+  bidsCount: number
+  /** Every bid, the highest first. */
+  bids: AuctionBid[]
+  startsAt: string
+  endsAt: string
+  status: AuctionStatus
+  endedAt: string | null
+  cancelledAt: string | null
+  cancelledByAdmin: boolean
+  isLeading: boolean
+  isWatching: boolean
+  /** The caller is the seller and the auction runs without a bid, so it can still change. */
+  canEdit: boolean
+  /** The server's clock when the page was read: the countdown runs from it, not from the viewer's clock. */
+  serverNow: string
+  /** The caller's deal: their own for a buyer, the latest for the seller; null for anyone else. */
+  deal: AuctionDeal | null
+  /** Every deal, the latest first, for the seller only. */
+  deals: AuctionDeal[]
+  pendingSellerDecision: AuctionSellerDecision | null
+}
+
+export interface AuctionItemRequest {
+  bottleId: string
+  quantity: number
+}
+
+export interface StartAuctionPayload {
+  title: string | null
+  description: string | null
+  currency: string
+  startingPrice: number
+  minIncrement: number | null
+  reservePrice: number | null
+  durationDays: number
+  items: AuctionItemRequest[]
+  acceptLegalNotice: boolean
+}
+
+export interface EditAuctionPayload {
+  title: string | null
+  description: string | null
+  startingPrice: number
+  minIncrement: number | null
+  reservePrice: number | null
+}
+
+/** A bid refused because another came first or the auction ended: `{ error, reason, auction }` with the fresh page. */
+export interface BidRefusal extends ApiErrorBody {
+  auction?: AuctionDetail
 }

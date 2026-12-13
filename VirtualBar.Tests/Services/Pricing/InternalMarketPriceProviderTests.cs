@@ -234,15 +234,36 @@ public sealed class InternalMarketPriceProviderTests
         var pendingBottle = SeedBottle(db);
         SeedAcceptedOffer(db, pendingBottle.Id, 999m, "EUR", OfferStatus.Pending); // excluded (not accepted)
 
-        var deletedBottle = SeedBottle(db, isDeleted: true);
-        SeedAcceptedOffer(db, deletedBottle.Id, 999m, "EUR");                       // excluded (bottle deleted)
+        var soldOutBottle = SeedBottle(db, isDeleted: true);
+        SeedAcceptedOffer(db, soldOutBottle.Id, 160m, "EUR");                      // accepted, entry sold out → 1 point (#227)
 
         var provider = Create(db);
 
         var dto = await provider.TryEstimateAsync(MatchingInput(), CancellationToken.None);
 
         Assert.NotNull(dto);
-        Assert.Equal(2, dto!.SampleSize); // one listing + one accepted offer
+        Assert.Equal(3, dto!.SampleSize); // one listing + two accepted offers
+    }
+
+    /// <summary>
+    /// A completed offer counts although confirming receipt sold the seller's entry out: <c>BottleTransfer</c> took
+    /// its last bottle out and soft-deleted it, but the entry still says what was sold (#227).
+    /// </summary>
+    [Fact]
+    public async Task TryEstimateAsync_WhenTheSellersEntrySoldOut_StillCountsTheCompletedOffer()
+    {
+        await using var db = CreateDbContext();
+        var soldOut = SeedBottle(db, isDeleted: true);
+        soldOut.Quantity = 0;
+        db.SaveChanges();
+        SeedAcceptedOffer(db, soldOut.Id, 300m, "EUR");
+        var provider = Create(db);
+
+        var dto = await provider.TryEstimateAsync(MatchingInput(), CancellationToken.None);
+
+        Assert.NotNull(dto);
+        Assert.Equal(1, dto!.SampleSize);
+        Assert.Equal(300m, dto.EstimatedPrice);
     }
 
     /// <summary>An auction of <paramref name="items"/> (bottle, quantity) with one deal at <paramref name="price"/> (#215).</summary>

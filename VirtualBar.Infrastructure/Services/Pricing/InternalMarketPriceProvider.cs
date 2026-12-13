@@ -54,12 +54,12 @@ public sealed class InternalMarketPriceProvider(
 
         AddMatching(listings, input, points);
 
-        // Accepted offers: a realized agreed price on a matching bottle.
+        // Accepted offers: completed deals (#130), a realized agreed price on a matching bottle. Confirming receipt
+        // soft-deletes the seller's entry with its last bottle, but the entry still says what was sold (#227).
         var acceptedOffers = await db.Offers
             .AsNoTracking()
             .Where(o => !o.IsDeleted
                 && o.Status == OfferStatus.Accepted
-                && !o.Bottle.IsDeleted
                 && o.Bottle.Category == input.Category)
             .Select(o => new PriceCandidate(
                 o.OfferedPrice,

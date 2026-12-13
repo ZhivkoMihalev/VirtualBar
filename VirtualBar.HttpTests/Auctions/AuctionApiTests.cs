@@ -20,6 +20,7 @@ public sealed class AuctionApiTests(ApiHosts hosts)
     {
         var seller = await Collector.RegisterAsync(Api, "seller");
         var bottleId = await seller.AddBottleAsync();
+        await seller.UploadPhotoAsync(bottleId);
 
         var response = await seller.Client.PostAsJsonAsync("/api/auctions", AuctionApi.StartRequest(null, bottleId));
 
@@ -38,6 +39,28 @@ public sealed class AuctionApiTests(ApiHosts hosts)
         var item = Assert.Single(auction.GetProperty("items").EnumerateArray());
         Assert.Equal(bottleId, item.GetProperty("bottleId").GetGuid());
         Assert.Equal(1, item.GetProperty("quantity").GetInt32());
+        // The bottle's photos (#237): the cover, and every photo in "imageUrls".
+        var photo = Assert.Single(item.GetProperty("imageUrls").EnumerateArray()).GetString();
+        Assert.StartsWith("/uploads/bottles/", photo);
+        Assert.Equal(photo, item.GetProperty("coverImageUrl").GetString());
+        Assert.Equal(photo, auction.GetProperty("coverImageUrl").GetString());
+    }
+
+    /// <summary>A sale shows the bottle (#237): a lot with a bottle without a photo is refused with the reason.</summary>
+    [SqlServerFact]
+    public async Task Start_WhenABottleOfTheLotHasNoPhoto_Returns409WithThePhotoRequiredReason()
+    {
+        var seller = await Collector.RegisterAsync(Api, "seller");
+        var pictured = await seller.AddBottleAsync();
+        await seller.UploadPhotoAsync(pictured);
+        var bare = await seller.AddBottleAsync();
+
+        var response = await seller.Client.PostAsJsonAsync("/api/auctions", AuctionApi.StartRequest(null, pictured, bare));
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var body = await response.JsonAsync();
+        Assert.Equal("PhotoRequired", body.GetProperty("reason").GetString());
+        Assert.False(string.IsNullOrWhiteSpace(body.GetProperty("error").GetString()));
     }
 
     [SqlServerFact]
@@ -129,13 +152,15 @@ public sealed class AuctionApiTests(ApiHosts hosts)
     {
         var seller = await Collector.RegisterAsync(Api, "seller");
         var bidder = await Collector.RegisterAsync(Api, "bidder");
+        var bottleId = await seller.AddBottleAsync();
+        await seller.UploadPhotoAsync(bottleId);
         var auctionId = await CollectorApi.IdAsync(await seller.Client.PostAsJsonAsync("/api/auctions", new
         {
             title = CollectorApi.UniqueName("auction"),
             currency = "EUR",
             startingPrice = 100m,
             reservePrice = 150m,
-            items = new[] { new { bottleId = await seller.AddBottleAsync(), quantity = 1 } },
+            items = new[] { new { bottleId, quantity = 1 } },
             acceptLegalNotice = true,
         }));
         await bidder.BidAsync(auctionId, 100m);
@@ -277,8 +302,10 @@ public sealed class AuctionApiTests(ApiHosts hosts)
     }
 
     /// <summary>A one-day auction, so it lists among the first: the list runs by the end, the soonest first.</summary>
-    private static async Task<Guid> StartOneDayAuctionAsync(Collector seller, Guid bottleId) =>
-        await CollectorApi.IdAsync(await seller.Client.PostAsJsonAsync("/api/auctions", new
+    private static async Task<Guid> StartOneDayAuctionAsync(Collector seller, Guid bottleId)
+    {
+        await seller.UploadPhotoAsync(bottleId);
+        return await CollectorApi.IdAsync(await seller.Client.PostAsJsonAsync("/api/auctions", new
         {
             title = CollectorApi.UniqueName("auction"),
             currency = "EUR",
@@ -287,4 +314,5 @@ public sealed class AuctionApiTests(ApiHosts hosts)
             items = new[] { new { bottleId, quantity = 1 } },
             acceptLegalNotice = true,
         }));
+    }
 }

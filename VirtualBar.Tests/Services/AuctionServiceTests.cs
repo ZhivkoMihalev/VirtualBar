@@ -765,8 +765,9 @@ public sealed class AuctionServiceTests
         bottle.VolumeMl = 700;
         db.SaveChanges();
         SeedImage(db, bottle.Id, "/uploads/bottles/old.jpg", isPrimary: true, isDeleted: true);
-        SeedImage(db, bottle.Id, "/uploads/bottles/back.jpg", isPrimary: false);
-        SeedImage(db, bottle.Id, "/uploads/bottles/cover.jpg");
+        SeedImage(db, bottle.Id, "/uploads/bottles/label.jpg", isPrimary: false, sortOrder: 2);
+        SeedImage(db, bottle.Id, "/uploads/bottles/back.jpg", isPrimary: false, sortOrder: 1);
+        SeedImage(db, bottle.Id, "/uploads/bottles/cover.jpg", sortOrder: 3);
         var auction = SeedAuction(db, seller.Id, [(bottle.Id, 2)], currentPrice: 130m, leadingBidderId: first.Id,
             bidsCount: 3, reservePrice: 120m, minIncrement: 10m);
         SeedBid(db, auction.Id, first.Id, 100m, Now.AddHours(-3));
@@ -784,6 +785,9 @@ public sealed class AuctionServiceTests
         Assert.Equal(2, page.BottlesCount);
         var item = Assert.Single(page.Items);
         Assert.Equal(("Lagavulin", 16, 700, 2), (item.DistilleryName, item.Age!.Value, item.VolumeMl!.Value, item.Quantity));
+        // Every live photo, the cover first, then in gallery order (#237).
+        Assert.Equal("/uploads/bottles/cover.jpg", item.CoverImageUrl);
+        Assert.Equal(["/uploads/bottles/cover.jpg", "/uploads/bottles/back.jpg", "/uploads/bottles/label.jpg"], item.ImageUrls);
         Assert.Equal([130m, 110m, 100m], page.Bids.Select(b => b.Amount));
         Assert.Equal([1, 2, 1], page.Bids.Select(b => b.BidderNumber));
         Assert.All(page.Bids, b => Assert.Null(b.BidderDisplayName));
@@ -796,6 +800,34 @@ public sealed class AuctionServiceTests
         Assert.Empty(page.Deals);
         Assert.Null(page.PendingSellerDecision);
         Assert.Equal(Now, page.ServerNow);
+    }
+
+    /// <summary>
+    /// The cover is the primary photo, else the first one, as on the bar and the marketplace (#237). The lot's cover is
+    /// that of its first bottle with a photo, so a bottle without one does not leave the auction without a cover.
+    /// </summary>
+    [Fact]
+    public async Task GetAsync_WhenNoPhotoIsPrimaryAndTheFirstBottleHasNone_TakesTheFirstPhotoOfTheNextBottle()
+    {
+        await using var db = CreateSqliteDbContext();
+        var seller = SeedUser(db, "Seller");
+        var bare = SeedBottle(db, seller.Id, name: "Bare");
+        var pictured = SeedBottle(db, seller.Id, name: "Pictured");
+        SeedImage(db, pictured.Id, "/uploads/bottles/second.jpg", isPrimary: false, sortOrder: 2);
+        SeedImage(db, pictured.Id, "/uploads/bottles/first.jpg", isPrimary: false, sortOrder: 1);
+        var auction = SeedAuction(db, seller.Id, [(bare.Id, 1), (pictured.Id, 1)], title: "Pair");
+
+        var page = (await CreateService(db, userId: null).GetAsync(auction.Id, CancellationToken.None)).Data!;
+        var card = Assert.Single((await CreateService(db, userId: null)
+            .ListActiveAsync(new AuctionListQuery(), CancellationToken.None)).Data!.Items);
+
+        Assert.Equal("/uploads/bottles/first.jpg", page.CoverImageUrl);
+        Assert.Equal("/uploads/bottles/first.jpg", card.CoverImageUrl);
+        Assert.Equal(["Bare", "Pictured"], page.Items.Select(i => i.Name));
+        Assert.Null(page.Items[0].CoverImageUrl);
+        Assert.Empty(page.Items[0].ImageUrls);
+        Assert.Equal("/uploads/bottles/first.jpg", page.Items[1].CoverImageUrl);
+        Assert.Equal(["/uploads/bottles/first.jpg", "/uploads/bottles/second.jpg"], page.Items[1].ImageUrls);
     }
 
     [Fact]

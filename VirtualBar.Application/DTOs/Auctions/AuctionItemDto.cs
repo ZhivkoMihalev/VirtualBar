@@ -25,7 +25,11 @@ public sealed class AuctionItemDto
 
     public BottleCondition Condition { get; set; }
 
+    /// <summary>The bottle's cover: its primary photo, else its first one; null when it has none.</summary>
     public string? CoverImageUrl { get; set; }
+
+    /// <summary>Every photo of the bottle, the cover first, then in gallery order (#237).</summary>
+    public List<string> ImageUrls { get; set; } = [];
 
     public int Quantity { get; set; }
 }

@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -8,7 +8,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import type { AxiosError } from 'axios'
-import { Camera, Heart, X, ChevronDown, ChevronUp, Minus, Plus, Gavel } from 'lucide-react'
+import { Camera, Heart, X, ChevronDown, ChevronUp, Minus, Plus, Gavel, ImagePlus } from 'lucide-react'
 import {
   toggleBottleLike,
   getBottleComments,
@@ -18,6 +18,8 @@ import {
   unlistBottleFromSale,
   removeBottle,
   updateBottle,
+  uploadBottleImage,
+  deleteBottleImage,
 } from '../api/bottlesApi'
 import { createOffer } from '../api/offersApi'
 import { getBottleEstimate } from '../api/pricesApi'
@@ -26,6 +28,7 @@ import { useAuth } from '../contexts/useAuth'
 import type { Bottle, BottleReview, FlavorTag, ReviewPayload, UpdateBottlePayload } from '../types'
 import BarcodeScannerDialog from './BarcodeScannerDialog'
 import StartAuctionDialog from './auctions/StartAuctionDialog'
+import PhotoLightbox from './PhotoLightbox'
 import PriceEstimateView from './PriceEstimateView'
 import ReviewsAggregate from './reviews/ReviewsAggregate'
 import ReviewCard from './reviews/ReviewCard'
@@ -33,6 +36,7 @@ import RatingSummaryBadge from './ratings/RatingSummaryBadge'
 import { useUserRatings } from './ratings/useUserRatings'
 import { BottleSvg } from './BarShelf'
 import { CATEGORY_COLORS } from '../lib/bottlePalette'
+import { PHOTO_TYPES, arePhotos, isOnSale, isPhotoRequired, orderedPhotos } from '../lib/bottlePhotos'
 import { CURRENCIES, DEFAULT_CURRENCY, formCurrency } from '../lib/currencies'
 import { NOTE_FIELDS, formatRelativeTime, hasAnyNote } from '../lib/reviewFormat'
 import type { NoteField } from '../lib/reviewFormat'
@@ -678,6 +682,140 @@ function BarcodeSection({ bottle, userId }: { bottle: Bottle; userId: string }) 
   )
 }
 
+/**
+ * The owner's photos of the bottle (#237): each opens full size and can be removed, after a question, and "Добави
+ * снимки" uploads several at once, one request each. A sale needs a photo, so the last photo of a bottle for sale or
+ * on auction stays: the section says so instead of offering its removal.
+ */
+function PhotosSection({ bottle, userId, onOpen }: { bottle: Bottle; userId: string; onOpen: (index: number) => void }) {
+  const { t } = useTranslation()
+  const queryClient = useQueryClient()
+  const inputRef = useRef<HTMLInputElement>(null)
+  const [problem, setProblem] = useState<string | null>(null)
+  const photos = orderedPhotos(bottle.images)
+  const keepsLast = isOnSale(bottle) && photos.length === 1
+
+  const invalidate = () => {
+    queryClient.invalidateQueries({ queryKey: ['bottles', userId] })
+    queryClient.invalidateQueries({ queryKey: ['marketplace'] })
+    queryClient.invalidateQueries({ queryKey: ['auctions'] })
+  }
+
+  const uploadMutation = useMutation({
+    mutationFn: async (files: File[]) => {
+      for (const file of files) await uploadBottleImage(bottle.id, file)
+    },
+    onError: () => setProblem(t('bottle.photoUploadFailed')),
+    onSettled: invalidate,
+  })
+
+  const removeMutation = useMutation({
+    mutationFn: (imageId: string) => deleteBottleImage(bottle.id, imageId),
+    onError: error => setProblem(t(isPhotoRequired(error) ? 'bottle.keepLastPhoto' : 'bottle.photoRemoveFailed')),
+    onSuccess: invalidate,
+  })
+
+  const pick = (files: File[]) => {
+    setProblem(null)
+    if (files.length === 0) return
+    if (!arePhotos(files)) {
+      setProblem(t('bottle.photoInvalid'))
+      return
+    }
+    uploadMutation.mutate(files)
+  }
+
+  return (
+    <div className="mb-5 rounded-md border border-primary/15 bg-primary/[0.04] p-4">
+      <div className="mb-3 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+        {t('bottle.photosLabel')}
+      </div>
+
+      {photos.length === 0 ? (
+        <p className="mb-3 text-sm text-muted-foreground">{t('bottle.noPhotos')}</p>
+      ) : (
+        <ul className="mb-3 flex flex-wrap gap-2">
+          {photos.map((photo, index) => (
+            <li key={photo.id} className="relative">
+              <button
+                type="button"
+                onClick={() => onOpen(index)}
+                aria-label={t('photos.open', { number: index + 1 })}
+                className="block size-20 overflow-hidden rounded border border-primary/15 transition-colors hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              >
+                <img src={photo.url} alt="" className="size-full object-cover" />
+              </button>
+              {index === 0 && (
+                <span className="pointer-events-none absolute inset-x-0 bottom-0 bg-background/80 py-0.5 text-center text-[10px] uppercase tracking-wide text-primary">
+                  {t('bottle.coverPhoto')}
+                </span>
+              )}
+              {!keepsLast && (
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      disabled={removeMutation.isPending}
+                      aria-label={t('bottle.removePhoto', { number: index + 1 })}
+                      className="absolute -top-2 -right-2 size-6 rounded-full bg-background/90 text-destructive hover:bg-background hover:text-destructive"
+                    >
+                      <X className="size-3.5" />
+                    </Button>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>{t('bottle.removePhotoConfirm')}</AlertDialogTitle>
+                      <AlertDialogDescription>{t('bottle.removePhotoText')}</AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel>{t('bottle.keepPhoto')}</AlertDialogCancel>
+                      <AlertDialogAction
+                        variant="destructive"
+                        className="bg-destructive text-white hover:bg-destructive/90 dark:bg-destructive dark:hover:bg-destructive/90"
+                        onClick={() => {
+                          setProblem(null)
+                          removeMutation.mutate(photo.id)
+                        }}
+                      >
+                        {t('bottle.removePhotoAction')}
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <input
+        ref={inputRef}
+        type="file"
+        multiple
+        accept={PHOTO_TYPES.join(',')}
+        className="hidden"
+        data-testid="bottle-photo-input"
+        onChange={event => {
+          pick(Array.from(event.target.files ?? []))
+          event.target.value = ''
+        }}
+      />
+      <Button variant="outline" size="sm" onClick={() => inputRef.current?.click()} disabled={uploadMutation.isPending}>
+        <ImagePlus className="size-4" />
+        {uploadMutation.isPending ? t('bottle.uploadingPhotos') : t('bottle.addPhotos')}
+      </Button>
+
+      {keepsLast && <p className="mt-2 text-xs text-muted-foreground">{t('bottle.keepLastPhoto')}</p>}
+      {problem && (
+        <p role="alert" className="mt-2 text-sm text-destructive">
+          {problem}
+        </p>
+      )}
+    </div>
+  )
+}
+
 function SaleSection({ bottle, userId }: { bottle: Bottle; userId: string }) {
   const { t, i18n } = useTranslation()
   const queryClient = useQueryClient()
@@ -698,6 +836,8 @@ function SaleSection({ bottle, userId }: { bottle: Bottle; userId: string }) {
     mutationFn: () => listBottleForSale(bottle.id, Number(price), currency, saleQuantity),
     onSuccess: invalidate,
   })
+  // A sale needs a photo of the bottle (#237): the API refuses the listing without one.
+  const needsPhoto = bottle.images.length === 0
 
   const unlistMutation = useMutation({
     mutationFn: () => unlistBottleFromSale(bottle.id),
@@ -745,6 +885,8 @@ function SaleSection({ bottle, userId }: { bottle: Bottle; userId: string }) {
         </div>
       ) : freeQuantity < 1 ? (
         <p className="text-sm text-muted-foreground">{t('bottle.allReserved')}</p>
+      ) : needsPhoto ? (
+        <p className="text-sm text-muted-foreground">{t('bottle.photoRequiredToSell')}</p>
       ) : (
         <div className="flex flex-wrap items-center gap-2">
           <Input
@@ -816,26 +958,44 @@ function SaleSection({ bottle, userId }: { bottle: Bottle; userId: string }) {
       )}
 
       {(listMutation.isError || unlistMutation.isError) && (
-        <div className="mt-2.5 text-sm text-destructive">{t('bottle.errorSale')}</div>
+        <div className="mt-2.5 text-sm text-destructive">
+          {t(isPhotoRequired(listMutation.error) ? 'bottle.photoRequiredToSell' : 'bottle.errorSale')}
+        </div>
       )}
     </div>
   )
 }
 
-/** The owner puts free bottles of this entry, and of others, up for auction (#215); hidden when none is free. */
+/**
+ * The owner puts free bottles of this entry, and of others, up for auction (#215); hidden when none is free. Every
+ * bottle of a lot needs a photo (#237), so without one the button waits and says why.
+ */
 function AuctionSection({ bottle }: { bottle: Bottle }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
+  const hintId = useId()
 
   if (bottle.quantity - bottle.reservedQuantity < 1) return null
+  const hasPhoto = bottle.images.length > 0
 
   return (
     <div className="mb-5">
-      <Button variant="outline" onClick={() => setOpen(true)}>
+      <Button
+        variant="outline"
+        onClick={() => setOpen(true)}
+        disabled={!hasPhoto}
+        aria-describedby={hasPhoto ? undefined : hintId}
+      >
         <Gavel className="size-4" />
         {t('bottle.startAuction')}
       </Button>
-      <StartAuctionDialog bottle={bottle} open={open} onOpenChange={setOpen} />
+      {hasPhoto ? (
+        <StartAuctionDialog bottle={bottle} open={open} onOpenChange={setOpen} />
+      ) : (
+        <p id={hintId} className="mt-2 text-xs text-muted-foreground">
+          {t('bottle.photoRequiredToAuction')}
+        </p>
+      )}
     </div>
   )
 }
@@ -1110,8 +1270,12 @@ export default function BottleDetailPanel({
 }) {
   const { t, i18n } = useTranslation()
   const col = CATEGORY_COLORS[bottle.category]
-  const primaryImage = bottle.images.find(i => i.isPrimary) ?? bottle.images[0]
-  const galleryImages = bottle.images.filter(i => !i.isPrimary).sort((a, b) => a.sortOrder - b.sortOrder)
+  const photos = orderedPhotos(bottle.images)
+  const primaryImage = photos[0]
+  const galleryImages = photos.slice(1)
+  const isOwner = bottle.userId === currentUserId
+  // The photo open at full size (#237), null while none is.
+  const [openPhoto, setOpenPhoto] = useState<number | null>(null)
 
   return (
     <Dialog open onOpenChange={o => { if (!o) onClose() }}>
@@ -1121,11 +1285,14 @@ export default function BottleDetailPanel({
       >
         <div className="relative h-[280px] w-full overflow-hidden bg-background">
           {primaryImage ? (
-            <img
-              src={primaryImage.url}
-              alt={bottle.name}
-              className="size-full object-cover object-[center_top]"
-            />
+            <button
+              type="button"
+              onClick={() => setOpenPhoto(0)}
+              aria-label={t('photos.open', { number: 1 })}
+              className="block size-full cursor-zoom-in focus-visible:outline-none"
+            >
+              <img src={primaryImage.url} alt={bottle.name} className="size-full object-cover object-[center_top]" />
+            </button>
           ) : (
             <div
               className="flex size-full items-center justify-center"
@@ -1137,7 +1304,7 @@ export default function BottleDetailPanel({
             </div>
           )}
 
-          <div className="absolute inset-0 bg-gradient-to-b from-transparent from-40% to-popover" />
+          <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-transparent from-40% to-popover" />
 
           <DialogClose asChild>
             <Button
@@ -1242,10 +1409,11 @@ export default function BottleDetailPanel({
 
           {currentUserId && <EstimateSection bottleId={bottle.id} />}
 
-          {bottle.userId === currentUserId ? (
+          {isOwner ? (
             <>
               <QuantitySection bottle={bottle} userId={userId} />
               <BarcodeSection bottle={bottle} userId={userId} />
+              <PhotosSection bottle={bottle} userId={userId} onOpen={setOpenPhoto} />
               <SaleSection bottle={bottle} userId={userId} />
               <AuctionSection bottle={bottle} />
               <DeleteSection bottle={bottle} onDelete={onDelete ?? onClose} />
@@ -1266,19 +1434,22 @@ export default function BottleDetailPanel({
             </div>
           )}
 
-          {galleryImages.length > 0 && (
+          {!isOwner && galleryImages.length > 0 && (
             <div>
               <div className="mb-2 text-xs uppercase tracking-wide text-muted-foreground">
                 {t('bottle.gallery')}
               </div>
               <div className="flex gap-2 overflow-x-auto [scrollbar-width:none]">
-                {galleryImages.map(img => (
-                  <img
+                {galleryImages.map((img, index) => (
+                  <button
                     key={img.id}
-                    src={img.url}
-                    alt=""
-                    className="size-20 shrink-0 rounded border border-primary/15 object-cover"
-                  />
+                    type="button"
+                    onClick={() => setOpenPhoto(index + 1)}
+                    aria-label={t('photos.open', { number: index + 2 })}
+                    className="size-20 shrink-0 cursor-zoom-in overflow-hidden rounded border border-primary/15 transition-colors hover:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  >
+                    <img src={img.url} alt="" className="size-full object-cover" />
+                  </button>
                 ))}
               </div>
             </div>
@@ -1290,6 +1461,11 @@ export default function BottleDetailPanel({
 
           <CommentsSection bottle={bottle} currentUserId={currentUserId} />
         </div>
+        <PhotoLightbox
+          photos={photos.map(photo => ({ url: photo.url, alt: bottle.name }))}
+          index={openPhoto}
+          onIndexChange={setOpenPhoto}
+        />
       </DialogContent>
     </Dialog>
   )

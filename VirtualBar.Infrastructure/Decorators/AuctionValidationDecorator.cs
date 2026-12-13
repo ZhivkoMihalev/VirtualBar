@@ -26,6 +26,9 @@ public sealed class AuctionValidationDecorator(
 
     public const string SellerOnlyMessage = "Only the seller can change this auction.";
 
+    /// <summary>The refusal of a lot with a bottle that has no photo (#237).</summary>
+    public const string PhotoRequiredMessage = "Every bottle of the lot needs a photo.";
+
     private AuctionOptions Options => auctionOptions.Value;
 
     private DateTime Now => timeProvider.GetUtcNow().UtcDateTime;
@@ -67,7 +70,13 @@ public sealed class AuctionValidationDecorator(
         var ids = request.Items.Select(i => i.BottleId).ToList();
         var bottles = await db.Bottles
             .Where(b => ids.Contains(b.Id) && !b.IsDeleted)
-            .Select(b => new { b.Id, b.UserId, Free = b.Quantity - b.ReservedQuantity })
+            .Select(b => new
+            {
+                b.Id,
+                b.UserId,
+                Free = b.Quantity - b.ReservedQuantity,
+                HasPhoto = b.Images.Any(i => !i.IsDeleted),
+            })
             .ToListAsync(cancellationToken);
 
         if (bottles.Count != ids.Count)
@@ -78,6 +87,10 @@ public sealed class AuctionValidationDecorator(
 
         if (request.Items.Any(i => bottles.First(b => b.Id == i.BottleId).Free < i.Quantity))
             return Result<AuctionDetailDto>.Conflict(AuctionService.NoBottleLeftMessage, AuctionErrorReasons.NoBottleLeft);
+
+        // A sale shows the bottle (#237): every bottle of the lot needs a photo.
+        if (bottles.Any(b => !b.HasPhoto))
+            return Result<AuctionDetailDto>.Conflict(PhotoRequiredMessage, AuctionErrorReasons.PhotoRequired);
 
         var running = await db.Auctions
             .CountAsync(a => a.SellerId == currentUser.UserId && !a.IsDeleted && a.Status == AuctionStatus.Active, cancellationToken);

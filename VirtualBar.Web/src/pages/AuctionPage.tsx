@@ -11,6 +11,7 @@ import AuctionCountdown from '../components/auctions/AuctionCountdown'
 import AuctionDealBox from '../components/auctions/AuctionDealBox'
 import ConfirmAction from '../components/auctions/ConfirmAction'
 import EditAuctionDialog from '../components/auctions/EditAuctionDialog'
+import LotPhotos from '../components/auctions/LotPhotos'
 import RatingSummaryBadge from '../components/ratings/RatingSummaryBadge'
 import { useAuth } from '../contexts/useAuth'
 import {
@@ -210,6 +211,7 @@ function AuctionView({ auction, receivedAt }: { auction: AuctionDetail; received
         </div>
 
         <div className="flex min-w-0 flex-col gap-8 md:col-start-1 md:row-start-1">
+          <LotPhotos items={auction.items} />
           <section>
             <h2 className="mb-3 text-xs font-medium uppercase tracking-widest text-muted-foreground">{t('auctions.lot')}</h2>
             <ul className="flex flex-col gap-3">

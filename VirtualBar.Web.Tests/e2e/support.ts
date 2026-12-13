@@ -103,6 +103,27 @@ export async function createBottle(
   })
 }
 
+/** A real 1×1 PNG, the photo the specs give a bottle. */
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+  'base64',
+)
+
+/**
+ * Uploads a photo of `owner`'s bottle. A bottle needs one to go on sale or on auction (#237), so a spec that lists or
+ * auctions a bottle through the API, or through the panel, calls this first.
+ */
+export async function uploadPhoto(owner: Pick<Collector, 'token'>, bottleId: string): Promise<void> {
+  const form = new FormData()
+  form.append('file', new Blob([PNG], { type: 'image/png' }), 'photo.png')
+  const res = await fetch(`${API}/bottles/${bottleId}/images`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${owner.token}` },
+    body: form,
+  })
+  if (!res.ok) throw new Error(`photo upload failed: ${res.status} ${await res.text()}`)
+}
+
 export type CatalogProduct = { id: string; name: string; category: SpiritCategory }
 
 type ProductCardBody = CatalogProduct & { ownersCount: number; reviewsCount: number; listingsCount: number }

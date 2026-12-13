@@ -9,7 +9,7 @@ public sealed class AuctionCardDto
 
     public string Title { get; set; } = "";
 
-    /// <summary>The cover of the lot's first bottle, null when it has none.</summary>
+    /// <summary>The cover of the first bottle of the lot that has a photo (#237), null when none has.</summary>
     public string? CoverImageUrl { get; set; }
 
     /// <summary>How many bottles the lot holds, counting each entry's quantity.</summary>

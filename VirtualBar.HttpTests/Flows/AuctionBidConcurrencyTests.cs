@@ -46,8 +46,10 @@ public sealed class AuctionBidConcurrencyTests(ApiHosts hosts)
 
         for (var round = 1; round <= Rounds; round++)
         {
+            var bottleId = await seller.AddBottleAsync();
+            await seller.UploadPhotoAsync(bottleId);
             var auctionId = await CollectorApi.IdAsync(await seller.Client.PostAsJsonAsync(
-                "/api/auctions", AuctionApi.StartRequest(minIncrement, await seller.AddBottleAsync())));
+                "/api/auctions", AuctionApi.StartRequest(minIncrement, bottleId)));
 
             // Amounts 100, 105, … 195 in a random order, each from one bidder in turn.
             var bids = Enumerable.Range(0, BidsPerRound)

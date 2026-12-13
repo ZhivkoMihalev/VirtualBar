@@ -7,6 +7,7 @@ using VirtualBar.Application.Common;
 using VirtualBar.Application.DTOs.Bottles;
 using VirtualBar.Application.Interfaces;
 using VirtualBar.Domain.Entities;
+using VirtualBar.Domain.Enums;
 using VirtualBar.Infrastructure.Decorators;
 using VirtualBar.Infrastructure.Persistence;
 using VirtualBar.Infrastructure.Services;
@@ -83,12 +84,13 @@ public sealed class BottleImageServiceTests
     }
 
     private static BottleImage SeedImage(
-        AppDbContext db, Guid bottleId, string url = "/uploads/bottles/test.jpg", bool isDeleted = false)
+        AppDbContext db, Guid bottleId, string url = "/uploads/bottles/test.jpg", bool isDeleted = false,
+        bool isPrimary = true, int sortOrder = 0)
     {
         var image = new BottleImage
         {
             BottleId = bottleId, Url = url,
-            IsPrimary = true, SortOrder = 0,
+            IsPrimary = isPrimary, SortOrder = sortOrder,
             IsDeleted = isDeleted, DeletedAt = isDeleted ? DateTime.UtcNow : null
         };
 
@@ -456,6 +458,136 @@ public sealed class BottleImageServiceTests
 
         Assert.True(result.Success);
         Assert.False(File.Exists(file));
+    }
+
+    /// <summary>
+    /// Deleting the cover left the bottle's other images without one, so the feed and the auctions, which read the
+    /// cover, showed no photo while the bar showed the next one (#236). The next live image in the gallery takes over.
+    /// </summary>
+    [Fact]
+    public async Task DeleteImageAsync_WhenTheCoverIsDeleted_MakesTheNextImageTheCover()
+    {
+        using var db = CreateDbContext();
+        var user = SeedUser(db);
+        var bottle = SeedBottle(db, user.Id);
+        var cover = SeedImage(db, bottle.Id, "/uploads/bottles/cover.jpg");
+        SeedImage(db, bottle.Id, "/uploads/bottles/gone.jpg", isDeleted: true, isPrimary: false, sortOrder: 1);
+        var last = SeedImage(db, bottle.Id, "/uploads/bottles/last.jpg", isPrimary: false, sortOrder: 3);
+        var next = SeedImage(db, bottle.Id, "/uploads/bottles/next.jpg", isPrimary: false, sortOrder: 2);
+        var service = CreateService(db, user.Id);
+
+        var result = await service.DeleteImageAsync(bottle.Id, cover.Id, CancellationToken.None);
+
+        Assert.True(result.Success);
+        var images = await db.BottleImages.IgnoreQueryFilters().AsNoTracking().ToListAsync();
+        Assert.False(images.Single(i => i.Id == cover.Id).IsPrimary);
+        Assert.True(images.Single(i => i.Id == next.Id).IsPrimary);
+        Assert.False(images.Single(i => i.Id == last.Id).IsPrimary);
+        Assert.Single(images, i => i.IsPrimary && !i.IsDeleted);
+    }
+
+    [Fact]
+    public async Task DeleteImageAsync_WhenAnImageThatIsNotTheCoverIsDeleted_KeepsTheCover()
+    {
+        using var db = CreateDbContext();
+        var user = SeedUser(db);
+        var bottle = SeedBottle(db, user.Id);
+        var cover = SeedImage(db, bottle.Id, "/uploads/bottles/cover.jpg");
+        var other = SeedImage(db, bottle.Id, "/uploads/bottles/other.jpg", isPrimary: false, sortOrder: 1);
+        var service = CreateService(db, user.Id);
+
+        var result = await service.DeleteImageAsync(bottle.Id, other.Id, CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.True((await db.BottleImages.AsNoTracking().SingleAsync(i => i.Id == cover.Id)).IsPrimary);
+    }
+
+    [Fact]
+    public async Task DeleteImageAsync_WhenTheOnlyImageIsDeleted_LeavesNoCover()
+    {
+        using var db = CreateDbContext();
+        var user = SeedUser(db);
+        var bottle = SeedBottle(db, user.Id);
+        var cover = SeedImage(db, bottle.Id);
+        var service = CreateService(db, user.Id);
+
+        var result = await service.DeleteImageAsync(bottle.Id, cover.Id, CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.DoesNotContain(await db.BottleImages.IgnoreQueryFilters().ToListAsync(), i => i.IsPrimary);
+    }
+
+    /// <summary>
+    /// A sale shows the bottle (#237): the last photo of a bottle for sale, or of one in a running auction's lot, stays.
+    /// </summary>
+    [Theory]
+    [InlineData(true, null)]
+    [InlineData(false, AuctionStatus.Active)]
+    public async Task DeleteImageAsync_WhenItIsTheLastPhotoOfABottleOnSale_ReturnsConflictPhotoRequired(
+        bool isForSale, AuctionStatus? auctionStatus)
+    {
+        using var db = CreateDbContext();
+        var user = SeedUser(db);
+        var bottle = SeedBottle(db, user.Id);
+        bottle.IsForSale = isForSale;
+        db.SaveChanges();
+        if (auctionStatus is AuctionStatus status)
+            SeedAuction(db, user.Id, bottle.Id, status);
+        var photo = SeedImage(db, bottle.Id);
+        SeedImage(db, bottle.Id, "/uploads/bottles/gone.jpg", isDeleted: true, isPrimary: false, sortOrder: 1);
+        var service = CreateService(db, user.Id);
+
+        var result = await service.DeleteImageAsync(bottle.Id, photo.Id, CancellationToken.None);
+
+        Assert.False(result.Success);
+        Assert.Equal(ErrorCode.Conflict, result.ErrorCode);
+        Assert.Equal(BottleErrorReasons.PhotoRequired, result.Reason);
+        Assert.Equal(BottleImageValidationDecorator.PhotoRequiredMessage, result.Error);
+        Assert.False((await db.BottleImages.AsNoTracking().SingleAsync(i => i.Id == photo.Id)).IsDeleted);
+    }
+
+    /// <summary>
+    /// The guard keeps only the last photo of a sale: a bottle for sale with another photo, a bottle in an auction that
+    /// ended or was deleted, and a bottle that is not being sold all lose it.
+    /// </summary>
+    [Theory]
+    [InlineData(true, true, null, false)]
+    [InlineData(false, false, AuctionStatus.Sold, false)]
+    [InlineData(false, false, AuctionStatus.Cancelled, false)]
+    [InlineData(false, false, AuctionStatus.Active, true)]
+    [InlineData(false, false, null, false)]
+    public async Task DeleteImageAsync_WhenTheSaleKeepsAPhotoOrThereIsNoSale_Deletes(
+        bool isForSale, bool withAnotherPhoto, AuctionStatus? auctionStatus, bool auctionDeleted)
+    {
+        using var db = CreateDbContext();
+        var user = SeedUser(db);
+        var bottle = SeedBottle(db, user.Id);
+        bottle.IsForSale = isForSale;
+        db.SaveChanges();
+        if (auctionStatus is AuctionStatus status)
+            SeedAuction(db, user.Id, bottle.Id, status, auctionDeleted);
+        var photo = SeedImage(db, bottle.Id);
+        if (withAnotherPhoto)
+            SeedImage(db, bottle.Id, "/uploads/bottles/other.jpg", isPrimary: false, sortOrder: 1);
+        var service = CreateService(db, user.Id);
+
+        var result = await service.DeleteImageAsync(bottle.Id, photo.Id, CancellationToken.None);
+
+        Assert.True(result.Success, result.Error);
+        Assert.True((await db.BottleImages.AsNoTracking().SingleAsync(i => i.Id == photo.Id)).IsDeleted);
+    }
+
+    private static void SeedAuction(AppDbContext db, Guid sellerId, Guid bottleId, AuctionStatus status, bool isDeleted = false)
+    {
+        var auction = new Auction
+        {
+            SellerId = sellerId, Title = "Lot", Currency = "EUR", StartingPrice = 100m,
+            StartsAt = DateTime.UtcNow, EndsAt = DateTime.UtcNow.AddDays(1), Status = status,
+            TermsAcceptedAt = DateTime.UtcNow, IsDeleted = isDeleted, DeletedAt = isDeleted ? DateTime.UtcNow : null,
+        };
+        db.Auctions.Add(auction);
+        db.AuctionItems.Add(new AuctionItem { AuctionId = auction.Id, BottleId = bottleId, Quantity = 1, Position = 0 });
+        db.SaveChanges();
     }
 
     [Fact]

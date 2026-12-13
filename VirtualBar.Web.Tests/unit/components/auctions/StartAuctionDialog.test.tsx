@@ -8,7 +8,7 @@ import i18n from '@/i18n'
 import bg from '@/i18n/bg.json'
 import type { Bottle } from '@/types'
 import { auctionDetail } from '../../fixtures/auctions'
-import { bottle } from '../../fixtures/bottles'
+import { bottle, bottlePhoto } from '../../fixtures/bottles'
 import { apiError, fill, renderWithProviders, signIn, signedInUser } from '../../testUtils'
 
 vi.mock('@/api/auctionsApi')
@@ -20,7 +20,9 @@ beforeEach(() => {
   Element.prototype.hasPointerCapture ??= () => false
 })
 
-const own = (overrides: Partial<Bottle> = {}) => bottle({ userId: signedInUser.id, ...overrides })
+/** A bottle of the owner's bar with a photo, which every bottle of a lot needs (#237). */
+const own = (overrides: Partial<Bottle> = {}) =>
+  bottle({ userId: signedInUser.id, images: [bottlePhoto({ isPrimary: true })], ...overrides })
 
 /** Opens the form for `first`, the owner's bar holding `bar`. */
 function openForm(first: Bottle, bar: Bottle[] = [first]) {
@@ -107,6 +109,17 @@ describe('StartAuctionDialog (#215)', () => {
     expect(screen.queryByRole('button', { name: i18n.t('auctions.removeBottle', { name: 'Lagavulin 16' }) })).not.toBeInTheDocument()
   })
 
+  it('does not offer a bottle without a photo for the lot (#237)', async () => {
+    const first = own({ name: 'Lagavulin 16' })
+    openForm(first, [first, own({ name: 'No photo', images: [] }), own({ name: 'Talisker 10' })])
+
+    await userEvent.click(screen.getByRole('button', { name: bg.auctions.addBottle }))
+    await userEvent.click(await screen.findByRole('combobox', { name: bg.auctions.pickBottle }))
+
+    expect(screen.getByRole('option', { name: 'Talisker 10' })).toBeInTheDocument()
+    expect(screen.queryByRole('option', { name: 'No photo' })).not.toBeInTheDocument()
+  })
+
   it('says so when no other bottle is free', async () => {
     const first = own()
     openForm(first, [first])
@@ -172,6 +185,7 @@ describe('StartAuctionDialog (#215)', () => {
   it.each([
     ['NoBottleLeft', bg.auctions.errorNoBottleLeft],
     ['TooManyRunning', bg.auctions.errorTooManyRunning],
+    ['PhotoRequired', bg.auctions.errorPhotoRequired],
   ])('says why the API refused with %s', async (reason, text) => {
     vi.mocked(startAuction).mockRejectedValue(apiError(409, { error: 'English text', reason }))
     openForm(own())

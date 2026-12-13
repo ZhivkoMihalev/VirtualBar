@@ -226,6 +226,41 @@ describe('AuctionPage (#215)', () => {
     expect(await screen.findByText(i18n.t('auctions.endsIn', { time: '01:00:00' }))).toBeInTheDocument()
   })
 
+  /** The lot showed a gavel or a glass, not the bottles on sale: every photo of every bottle shows now (#237). */
+  it('shows every photo of every bottle of the lot, one large, and opens it at full size (#237)', async () => {
+    openAuction(
+      auctionDetail({
+        items: [
+          auctionItem({ name: 'Lagavulin 16', imageUrls: ['/l-cover.jpg', '/l-back.jpg'], coverImageUrl: '/l-cover.jpg' }),
+          auctionItem({ name: 'Talisker 10', imageUrls: ['/t-cover.jpg'], coverImageUrl: '/t-cover.jpg' }),
+        ],
+      }),
+    )
+    const alt = (name: string, number: number) => i18n.t('photos.alt', { name, number })
+
+    const gallery = await screen.findByRole('region', { name: bg.auctions.lotPhotos })
+    expect(within(gallery).getByRole('img', { name: alt('Lagavulin 16', 1) })).toHaveAttribute('src', '/l-cover.jpg')
+    const thumbnails = within(within(gallery).getByRole('list')).getAllByRole('button')
+    expect(thumbnails).toHaveLength(3)
+    expect(thumbnails[0]).toHaveAttribute('aria-pressed', 'true')
+
+    await userEvent.click(within(gallery).getByRole('button', { name: i18n.t('photos.show', { number: 3 }) }))
+    expect(within(gallery).getByRole('img', { name: alt('Talisker 10', 1) })).toHaveAttribute('src', '/t-cover.jpg')
+
+    await userEvent.click(within(gallery).getByRole('button', { name: i18n.t('photos.open', { number: 3 }) }))
+    const lightbox = await screen.findByRole('dialog', { name: alt('Talisker 10', 1) })
+    expect(lightbox).toHaveTextContent(i18n.t('photos.counter', { number: 3, count: 3 }))
+    await userEvent.click(within(lightbox).getByRole('button', { name: bg.photos.next }))
+    expect(within(lightbox).getByRole('img')).toHaveAttribute('src', '/l-cover.jpg')
+  })
+
+  it('shows no gallery for a lot without photos', async () => {
+    openAuction(auctionDetail({ title: 'Old lot', items: [auctionItem({ imageUrls: [] })] }))
+
+    expect(await screen.findByRole('heading', { name: 'Old lot' })).toBeInTheDocument()
+    expect(screen.queryByRole('region', { name: bg.auctions.lotPhotos })).not.toBeInTheDocument()
+  })
+
   it('says an unknown auction is not there', async () => {
     vi.mocked(getAuction).mockRejectedValue(apiError(404, { error: 'Auction not found.' }))
     renderWithProviders(<AuctionPage />, { route: '/auction/missing', path: '/auction/:id' })

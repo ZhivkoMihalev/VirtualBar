@@ -69,7 +69,7 @@ public sealed class AuctionValidationDecoratorTests
     {
         await using var db = CreateDbContext();
         var seller = SeedUser(db, "Seller");
-        var bottle = SeedBottle(db, seller.Id, quantity: 3, reservedQuantity: 1);
+        var bottle = SeedBottle(db, seller.Id, quantity: 3, reservedQuantity: 1, withPhoto: true);
         var request = ValidStart((bottle.Id, 2));
 
         var result = await CreateDecorator(db, seller.Id).StartAsync(request, CancellationToken.None);
@@ -124,8 +124,8 @@ public sealed class AuctionValidationDecoratorTests
     {
         await using var db = CreateDbContext();
         var seller = SeedUser(db, "Seller");
-        var first = SeedBottle(db, seller.Id, quantity: 49);
-        var second = SeedBottle(db, seller.Id);
+        var first = SeedBottle(db, seller.Id, quantity: 49, withPhoto: true);
+        var second = SeedBottle(db, seller.Id, withPhoto: true);
         var request = ValidStart((first.Id, 49), (second.Id, 1));
         request.StartingPrice = 1_000_000m;
         request.MinIncrement = 1_000_000m;
@@ -144,7 +144,7 @@ public sealed class AuctionValidationDecoratorTests
     {
         await using var db = CreateDbContext();
         var seller = SeedUser(db, "Seller");
-        var bottle = SeedBottle(db, seller.Id, quantity: 2);
+        var bottle = SeedBottle(db, seller.Id, quantity: 2, withPhoto: true);
         var request = ValidStart((bottle.Id, 2));
         request.Title = null;
         request.Description = null;
@@ -199,12 +199,39 @@ public sealed class AuctionValidationDecoratorTests
         inner.VerifyNoOtherCalls();
     }
 
+    /// <summary>A sale shows the bottle (#237): every bottle of the lot needs a live photo, a deleted one does not count.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task StartAsync_WhenABottleOfTheLotHasNoPhoto_Answers409PhotoRequired(bool withDeletedPhoto)
+    {
+        await using var db = CreateDbContext();
+        var seller = SeedUser(db, "Seller");
+        var pictured = SeedBottle(db, seller.Id, withPhoto: true);
+        var bare = SeedBottle(db, seller.Id, name: "Ardbeg 10");
+        if (withDeletedPhoto)
+        {
+            db.BottleImages.Add(new BottleImage
+            {
+                BottleId = bare.Id, Url = "/uploads/bottles/gone.jpg", IsPrimary = true,
+                IsDeleted = true, DeletedAt = DateTime.UtcNow,
+            });
+            db.SaveChanges();
+        }
+
+        var result = await CreateDecorator(db, seller.Id).StartAsync(ValidStart((pictured.Id, 1), (bare.Id, 1)), CancellationToken.None);
+
+        AssertRefused(result, ErrorCode.Conflict, AuctionErrorReasons.PhotoRequired);
+        Assert.Equal(AuctionValidationDecorator.PhotoRequiredMessage, result.Error);
+        inner.VerifyNoOtherCalls();
+    }
+
     [Fact]
     public async Task StartAsync_WhenTheSellerRunsTheMostAuctions_Answers409TooManyRunning()
     {
         await using var db = CreateDbContext();
         var seller = SeedUser(db, "Seller");
-        var bottle = SeedBottle(db, seller.Id, quantity: 5);
+        var bottle = SeedBottle(db, seller.Id, quantity: 5, withPhoto: true);
         SeedAuction(db, seller.Id, [(bottle.Id, 1)]);
         SeedAuction(db, seller.Id, [(bottle.Id, 1)]);
         SeedAuction(db, seller.Id, [(bottle.Id, 1)], status: AuctionStatus.Sold);

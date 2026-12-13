@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next'
 import { useForm, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
-import { Search, Gem, Upload, Loader2, Lock, X } from 'lucide-react'
+import { Search, Gem, Upload, Loader2, Lock, X, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useAuth } from '../contexts/useAuth'
 import { useChat } from '../contexts/useChat'
 import { getMarketplace } from '../api/bottlesApi'
@@ -21,6 +21,7 @@ import type { AddWishListItemRequest } from '../api/wishListApi'
 import type { Bottle, SpiritCategory, PublicWishListItem } from '../types'
 import { BottleSvg } from '../components/BarShelf'
 import { CATEGORY_COLORS } from '../lib/bottlePalette'
+import { orderedPhotos } from '../lib/bottlePhotos'
 import { formatDate, formatNumber } from '@/lib/localeFormat'
 import BottleDetailPanel from '../components/BottleDetailPanel'
 import DistillerySelect from '../components/DistillerySelect'
@@ -97,19 +98,48 @@ function useDebounced<T>(value: T, delay: number): T {
   return debounced
 }
 
+/** One of the bottle's photos at a time, the cover first, with previous and next past one photo (#237). */
+function CardPhotos({ bottle }: { bottle: Bottle }) {
+  const { t } = useTranslation()
+  const [shown, setShown] = useState(0)
+  const photos = orderedPhotos(bottle.images)
+  const current = Math.min(shown, photos.length - 1)
+  const step = (delta: number) => setShown((current + delta + photos.length) % photos.length)
+  const arrow =
+    'absolute top-1/2 size-7 -translate-y-1/2 rounded-full bg-background/70 text-primary hover:bg-background/90 hover:text-primary'
+
+  return (
+    <>
+      <img src={photos[current].url} alt={bottle.name} className="size-full object-cover" />
+      {photos.length > 1 && (
+        <>
+          <Button variant="ghost" size="icon" className={`${arrow} left-2`} aria-label={t('photos.previous')} onClick={() => step(-1)}>
+            <ChevronLeft className="size-4" />
+          </Button>
+          <Button variant="ghost" size="icon" className={`${arrow} right-2`} aria-label={t('photos.next')} onClick={() => step(1)}>
+            <ChevronRight className="size-4" />
+          </Button>
+          <span className="absolute right-2 bottom-2 rounded bg-background/70 px-1.5 py-0.5 text-xs text-foreground">
+            {t('photos.counter', { number: current + 1, count: photos.length })}
+          </span>
+        </>
+      )}
+    </>
+  )
+}
+
 function MarketplaceCard({ bottle, onView }: { bottle: Bottle; onView: () => void }) {
   const { t, i18n } = useTranslation()
   const cat = CATEGORY_COLORS[bottle.category]
-  const primaryImage = bottle.images.find(i => i.isPrimary) ?? bottle.images[0]
 
   return (
     <Card className="group flex flex-col gap-0 overflow-hidden p-0 transition-all hover:-translate-y-0.5 hover:ring-primary/30">
       <div
-        className="flex h-40 items-center justify-center overflow-hidden"
+        className="relative flex h-40 items-center justify-center overflow-hidden"
         style={{ background: `radial-gradient(ellipse at 50% 40%, ${cat.glow}1A, var(--background))` }}
       >
-        {primaryImage ? (
-          <img src={primaryImage.url} alt={bottle.name} className="size-full object-cover" />
+        {bottle.images.length > 0 ? (
+          <CardPhotos bottle={bottle} />
         ) : (
           <div className="w-[50px]">
             <BottleSvg category={bottle.category} condition={bottle.condition} />

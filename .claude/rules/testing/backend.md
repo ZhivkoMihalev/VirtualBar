@@ -61,6 +61,7 @@ paths:
 ## Auction tests (#215)
 - `AuctionTestSupport` holds what the auction test classes share: a SQLite context (`CreateSqliteDbContext`), a second
   context on the same connection (`OtherContext`), the seed helpers and a clock that starts at a fixed moment.
+  `SeedBottle(…, withPhoto: true)` gives a bottle the photo a lot needs (#237).
 - The services use `ExecuteUpdateAsync` throughout, so their tests run on SQLite; time comes from a `TimeProvider`
   (`MutableTimeProvider`), never `DateTime.UtcNow`, so a test moves the clock past an end or a deadline.
 - One class per service, decorator and helper: `AuctionServiceTests`, `AuctionValidationDecoratorTests`,

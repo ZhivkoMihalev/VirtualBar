@@ -24,8 +24,14 @@ internal static class AuctionApi
         acceptLegalNotice = true,
     };
 
-    public static async Task<Guid> StartAuctionAsync(this Collector seller, params Guid[] bottleIds) =>
-        await CollectorApi.IdAsync(await seller.Client.PostAsJsonAsync("/api/auctions", StartRequest(null, bottleIds)));
+    /// <summary>Starts an auction of one of each bottle, each given a photo first, as a lot needs (#237).</summary>
+    public static async Task<Guid> StartAuctionAsync(this Collector seller, params Guid[] bottleIds)
+    {
+        foreach (var bottleId in bottleIds)
+            await seller.UploadPhotoAsync(bottleId);
+
+        return await CollectorApi.IdAsync(await seller.Client.PostAsJsonAsync("/api/auctions", StartRequest(null, bottleIds)));
+    }
 
     public static async Task BidAsync(this Collector bidder, Guid auctionId, decimal amount) =>
         await CollectorApi.AssertSucceededAsync(

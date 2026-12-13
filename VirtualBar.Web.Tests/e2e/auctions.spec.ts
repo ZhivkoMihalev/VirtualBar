@@ -11,6 +11,7 @@ import {
   openNotifications,
   registerCollector,
   uniqueName,
+  uploadPhoto,
   type Collector,
 } from './support'
 
@@ -58,8 +59,8 @@ test.describe('Auctions', () => {
     ])
     const [bottleA, bottleB] = [uniqueName('Lot-A'), uniqueName('Lot-B')]
     const title = uniqueName('Auction')
-    await createBottle(seller, { name: bottleA })
-    await createBottle(seller, { name: bottleB })
+    // Every bottle of a lot needs a photo (#237).
+    for (const name of [bottleA, bottleB]) await uploadPhoto(seller, (await createBottle(seller, { name })).id)
 
     // 1. The seller starts it from a bottle of the bar, adds the other bottle, and accepts the legal notice.
     const sellerPage = await openAs(seller)
@@ -93,6 +94,10 @@ test.describe('Auctions', () => {
     // 2. Two collectors bid: the first with the button for the starting price, the winner with an amount of their own.
     const firstPage = await openAs(first)
     await firstPage.goto(`/auction/${auctionId}`)
+    // The lot shows the photos of both bottles (#237).
+    const lotPhotos = firstPage.getByRole('region', { name: bg.auctions.lotPhotos })
+    await expect(lotPhotos.getByRole('img', { name: fill(bg.photos.alt, { name: bottleA, number: 1 }) })).toBeVisible()
+    await expect(lotPhotos.getByRole('listitem')).toHaveCount(2)
     await firstPage.getByRole('button', { name: fill(bg.auctions.bidFirst, { amount: eur(100) }) }).click()
     await expect(firstPage.getByRole('status')).toHaveText(bg.auctions.bidPlaced)
     await expect(firstPage.getByText(bg.auctions.youLead, { exact: true })).toBeVisible()
@@ -194,6 +199,7 @@ test.describe('Auctions', () => {
     const name = uniqueName('Phone-Lot')
     const title = uniqueName('Phone-Auction')
     const bottle = await createBottle(seller, { name })
+    await uploadPhoto(seller, bottle.id)
     const auction = await api<{ id: string }>(seller, 'POST', '/auctions', {
       title,
       currency: 'EUR',

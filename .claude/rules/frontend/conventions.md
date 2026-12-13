@@ -93,6 +93,7 @@ Current translation namespaces:
 - `forgotPassword`, `resetPassword`: the password reset pages
 - `auctions`: `/auctions`, `/auction/:id`, the start and edit dialogs and the deal's steps (#215); `bottles`,
   `bidsCount` and `durationDays` are `_one`/`_other` plurals
+- `photos`: browsing photos, shared by `PhotoLightbox`, the auction's `LotPhotos` and the marketplace card (#237)
 
 ## App shell and visual theme
 - **App shell (`src/App.tsx`):** fixed background image (`/public/bg-room.png`) + darkening overlay, both

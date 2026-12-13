@@ -58,6 +58,10 @@ paths:
     `distilleryId` (#129).
   - Auctions (#215): a bottle in a running auction shows "На аукцион" as a link to it, and the owner gets "Пусни на
     аукцион" (`StartAuctionDialog`) while a bottle of the entry is free.
+  - Photos (#237): the header photo and a visitor's gallery thumbnails open full size in `PhotoLightbox`, the cover
+    first (`orderedPhotos` in `src/lib/bottlePhotos.ts`). The owner gets `PhotosSection` (upload several, remove after
+    a question) in place of the gallery, and the sale and the auction wait for a photo
+    (`.claude/rules/domain/bottles.md`, Photos of a sale).
 - `src/components/BarShelf.tsx` — `VirtualBarScene`, the bar itself, on the public bar (`PublicBarPage`) and on "МОЯТ
   БАР" (`DashboardPage`).
   - Shelves of eight bottles in the bar's order, as many as the bar needs and never fewer than two (#155). Two shelves
@@ -69,6 +73,12 @@ paths:
   - A bottle in a running auction carries a small gavel (`role="img"`, "На аукцион", #215).
   - Its `BottleSvg` also draws the bottle in the add form, the bottle panel, `ProductCardView`, the marketplace and the
     product page.
+- `src/components/PhotoLightbox.tsx` — a photo at full size in a dialog, with previous and next (round the ends), the
+  arrow keys and Escape (#237). The caller owns which photo is open (`index`, null for none, through `onIndexChange`).
+  Used by the bottle panel, the auction page's `LotPhotos` and the distillery page's photos; the texts are the `photos`
+  namespace.
+- The marketplace card (`MarketplacePage`) shows the bottle's photos one at a time, the cover first, with previous,
+  next and "2 от 3" past one photo (#237).
 - Bottle cards (`BarShelf`, Marketplace) show a gold `★ <avg>` badge when `reviewsCount > 0`.
   - On the bar it sits on the bottle itself, low on its glass, so it stays on the bottle's own shelf. At the top of the
     slot it stood among the name labels of the shelf above (#206); `e2e/bar-shelf.spec.ts` measures it on a desktop
@@ -177,6 +187,8 @@ paths:
 - `src/components/auctions/` — the auction pages' parts (#215, `.claude/rules/domain/auctions.md`):
   - `AuctionCardView`: a card linked to the auction (the cover or a gavel, the bottles count, the status, the title,
     the price, the bids, the countdown), with an optional `footer`; on `/auctions` and the product page;
+  - `LotPhotos`: every photo of every bottle of the lot on the auction page, one large with thumbnails, the large one
+    opening `PhotoLightbox` (#237);
   - `AuctionCountdown`: the time left, ticking every second, corrected by the server's clock (`offsetMs`);
   - `StartAuctionDialog` (from the bottle panel), `EditAuctionDialog` (the seller, before any bid);
   - `ConfirmAction`: a button that asks in an `AlertDialog` before it acts (the cancels, the release);

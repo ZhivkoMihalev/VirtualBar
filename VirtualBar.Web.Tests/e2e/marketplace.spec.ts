@@ -14,6 +14,7 @@ import {
   registerCollector,
   searchMarketplace,
   uniqueName,
+  uploadPhoto,
 } from './support'
 
 /**
@@ -46,6 +47,7 @@ test.describe('Marketplace', () => {
     const [seller, buyer] = await Promise.all([registerCollector('seller'), registerCollector('buyer')])
     const name = uniqueName('Priced')
     const listed = await createBottle(seller, { name, quantity: 3 })
+    await uploadPhoto(seller, listed.id)
     await api(seller, 'POST', `/bottles/${listed.id}/list-for-sale`, { askingPrice: 175, currency: 'GBP', quantity: 2 })
 
     const visitor = await openAs(null)
@@ -69,7 +71,9 @@ test.describe('Marketplace', () => {
   }) => {
     const [seller, buyer] = await Promise.all([registerCollector('seller'), registerCollector('buyer')])
     const name = uniqueName('Stack')
-    await createBottle(seller, { name, quantity: 3 })
+    const stack = await createBottle(seller, { name, quantity: 3 })
+    // A sale needs a photo of the bottle (#237).
+    await uploadPhoto(seller, stack.id)
 
     const sellerPage = await openAs(seller)
     await sellerPage.goto('/dashboard')
@@ -154,6 +158,7 @@ test.describe('Marketplace', () => {
 
     const bottleName = uniqueName('Match')
     const bottle = await createBottle(seller, { name: bottleName, category: 'Rum', distilleryId: distillery.id })
+    await uploadPhoto(seller, bottle.id)
     await api(seller, 'POST', `/bottles/${bottle.id}/list-for-sale`, { askingPrice: 90, currency: 'EUR', quantity: 1 })
 
     await wisherPage.goto('/')

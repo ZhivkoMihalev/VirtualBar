@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test'
+import { uploadPhoto } from './support'
 
 /**
  * E2E coverage for the public catalog (/catalog) and the product page (/product/:id), issue #50.
@@ -194,6 +195,7 @@ test.describe('Public catalog and product page', () => {
       summary: marker,
       flavors: ['Smoky', 'Maritime'],
     })
+    await uploadPhoto(owner, bottle.id)
     await api(owner.token, 'POST', `/bottles/${bottle.id}/list-for-sale`, {
       askingPrice: 321,
       currency: 'EUR',

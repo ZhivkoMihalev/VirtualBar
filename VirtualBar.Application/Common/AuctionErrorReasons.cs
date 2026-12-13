@@ -23,4 +23,7 @@ public static class AuctionErrorReasons
 
     /// <summary>The auction has a bid, so the seller can no longer edit or cancel it.</summary>
     public const string HasBids = "HasBids";
+
+    /// <summary>A bottle of the lot has no photo: a sale needs one (#237). The same value as <see cref="BottleErrorReasons.PhotoRequired"/>.</summary>
+    public const string PhotoRequired = BottleErrorReasons.PhotoRequired;
 }

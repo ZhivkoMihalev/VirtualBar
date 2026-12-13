@@ -1,10 +1,9 @@
 import { useRef, useState } from 'react'
-import type { KeyboardEvent } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { isAxiosError } from 'axios'
-import { Check, ChevronDown, ChevronLeft, ChevronRight, ExternalLink, Heart, Pencil } from 'lucide-react'
+import { Check, ChevronDown, ExternalLink, Heart, Pencil } from 'lucide-react'
 import { getDistillery } from '../api/distilleriesApi'
 import { getDistilleryNews } from '../api/newsApi'
 import { browseProducts } from '../api/productsApi'
@@ -19,11 +18,11 @@ import Section from '../components/PageSection'
 import ProductCardView from '../components/ProductCardView'
 import ReviewsAggregate from '../components/reviews/ReviewsAggregate'
 import DistilleryProfileDialog from '../components/DistilleryProfileDialog'
+import PhotoLightbox from '../components/PhotoLightbox'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 
@@ -204,13 +203,6 @@ function Photos({ name, photos }: { name: string; photos: DistilleryPhoto[] }) {
   const { t } = useTranslation()
   const [open, setOpen] = useState<number | null>(null)
 
-  const step = (delta: number) => setOpen(current => (current === null ? null : (current + delta + photos.length) % photos.length))
-
-  const onKeyDown = (event: KeyboardEvent) => {
-    if (event.key === 'ArrowLeft') step(-1)
-    if (event.key === 'ArrowRight') step(1)
-  }
-
   const alt = (index: number) => t('distillery.photoAlt', { name, number: index + 1 })
 
   return (
@@ -229,34 +221,11 @@ function Photos({ name, photos }: { name: string; photos: DistilleryPhoto[] }) {
         ))}
       </ul>
 
-      <Dialog open={open !== null} onOpenChange={o => !o && setOpen(null)}>
-        <DialogContent className="sm:max-w-4xl" onKeyDown={onKeyDown}>
-          {open !== null && (
-            <>
-              <DialogTitle className="sr-only">{alt(open)}</DialogTitle>
-              <DialogDescription className="sr-only">
-                {t('distillery.photoCounter', { number: open + 1, count: photos.length })}
-              </DialogDescription>
-              <img src={photos[open].url} alt={alt(open)} className="max-h-[75vh] w-full rounded-md object-contain" />
-              {photos.length > 1 && (
-                <div className="flex items-center justify-between">
-                  <Button variant="outline" size="sm" onClick={() => step(-1)}>
-                    <ChevronLeft className="size-4" />
-                    {t('distillery.previousPhoto')}
-                  </Button>
-                  <span className="text-sm text-muted-foreground">
-                    {t('distillery.photoCounter', { number: open + 1, count: photos.length })}
-                  </span>
-                  <Button variant="outline" size="sm" onClick={() => step(1)}>
-                    {t('distillery.nextPhoto')}
-                    <ChevronRight className="size-4" />
-                  </Button>
-                </div>
-              )}
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
+      <PhotoLightbox
+        photos={photos.map((photo, index) => ({ url: photo.url, alt: alt(index) }))}
+        index={open}
+        onIndexChange={setOpen}
+      />
     </Section>
   )
 }

@@ -269,6 +269,12 @@ describe('BottleDetailPanel', () => {
       expect(screen.queryByRole('button', { name: bg.bottle.startAuction })).not.toBeInTheDocument()
     })
 
+    it('links a bottle on a running auction to it, for everyone', async () => {
+      renderPanel(bottle({ auctionId: 'auction-1', reservedQuantity: 1 }))
+
+      expect(await screen.findByRole('link', { name: bg.bottle.onAuction })).toHaveAttribute('href', '/auction/auction-1')
+    })
+
     it("offers no auction of another collector's bottle", async () => {
       signInCollector()
       renderPanel(bottle())

@@ -1,6 +1,6 @@
 import { lazy, Suspense } from 'react'
 import type { ReactNode } from 'react'
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AuthProvider } from './contexts/AuthContext'
 import { useAuth } from './contexts/useAuth'
@@ -8,6 +8,7 @@ import { ChatProvider } from './contexts/ChatContext'
 import Footer from './components/Footer'
 import ChatWidget from './components/ChatWidget'
 import ReceiptReminder from './components/ReceiptReminder'
+import { returnPath } from './lib/returnPath'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 
@@ -25,6 +26,7 @@ const DistilleryPage = lazy(() => import('./pages/DistilleryPage'))
 const PublicBarPage = lazy(() => import('./pages/PublicBarPage'))
 const MarketplacePage = lazy(() => import('./pages/MarketplacePage'))
 const AuctionsPage = lazy(() => import('./pages/AuctionsPage'))
+const AuctionPage = lazy(() => import('./pages/AuctionPage'))
 const OffersPage = lazy(() => import('./pages/OffersPage'))
 const ProfilePage = lazy(() => import('./pages/ProfilePage'))
 const ProductRequestsAdminPage = lazy(() => import('./pages/ProductRequestsAdminPage'))
@@ -61,6 +63,8 @@ function AdminRoute({ children }: { children: ReactNode }) {
 
 function AppRoutes() {
   const { isAuthenticated } = useAuth()
+  // Login sends a collector back to the page that asked for it, so this redirect must agree with LoginPage's.
+  const loggedInTarget = returnPath(useLocation().state) ?? '/'
 
   return (
     <Routes>
@@ -71,8 +75,9 @@ function AppRoutes() {
       <Route path="/distillery/:id" element={<DistilleryPage />} />
       <Route path="/marketplace" element={<MarketplacePage />} />
       <Route path="/auctions" element={<AuctionsPage />} />
+      <Route path="/auction/:id" element={<AuctionPage />} />
       <Route path="/bar/:userId" element={<PublicBarPage />} />
-      <Route path="/login" element={isAuthenticated ? <Navigate to="/" replace /> : <LoginPage />} />
+      <Route path="/login" element={isAuthenticated ? <Navigate to={loggedInTarget} replace /> : <LoginPage />} />
       <Route path="/register" element={isAuthenticated ? <Navigate to="/" replace /> : <RegisterPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />

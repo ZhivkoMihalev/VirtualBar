@@ -2,14 +2,17 @@ import { screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getNotifications, markNotificationRead } from '@/api/notificationsApi'
+import { addAuctionLotToBar, getBiddingAuctions } from '@/api/auctionsApi'
 import { addToBar, getSentOffers, skipAddToBar } from '@/api/offersApi'
 import i18n from '@/i18n'
 import bg from '@/i18n/bg.json'
 import NotificationBell from '@/components/NotificationBell'
 import type { NotificationItem } from '@/types'
+import { auctionCard, auctionDeal, auctionDetail } from '../fixtures/auctions'
 import { offer } from '../fixtures/offers'
 import { renderWithProviders, signIn } from '../testUtils'
 
+vi.mock('@/api/auctionsApi')
 vi.mock('@/api/messagesApi')
 vi.mock('@/api/notificationsApi')
 vi.mock('@/api/offersApi')
@@ -129,5 +132,38 @@ describe('NotificationBell — auctions (#215)', () => {
     await userEvent.click(await screen.findByText(i18n.t('notifications.auctionWon', { title: 'Two Islays' })))
 
     await waitFor(() => expect(location()).toBe('/auctions'))
+  })
+
+  it('asks the buyer of a received lot whether to add it, and adds it from the notification', async () => {
+    const deal = auctionDeal({ status: 'Completed', barChoice: 'Pending' })
+    const won = auctionCard({ id: 'auction-1', status: 'Sold', deal })
+    vi.mocked(getBiddingAuctions).mockResolvedValue([won])
+    vi.mocked(addAuctionLotToBar).mockResolvedValue(auctionDetail())
+    await openBell([about('AuctionAddToBarOffered')])
+
+    expect(await screen.findByText(i18n.t('notifications.auctionAddToBarOffered', { title: 'Two Islays' }))).toBeInTheDocument()
+    expect(screen.queryByText('Ivan')).not.toBeInTheDocument()
+    expect(await screen.findByText(bg.auctions.addLotQuestion)).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: bg.offers.addToBar }))
+
+    await waitFor(() => expect(addAuctionLotToBar).toHaveBeenCalledWith(deal.id))
+    await waitFor(() => expect(vi.mocked(markNotificationRead).mock.calls[0]?.[0]).toBe('notification-1'))
+  })
+
+  it('offers nothing once the lot is in the bar', async () => {
+    vi.mocked(getBiddingAuctions).mockResolvedValue([
+      auctionCard({ id: 'auction-1', status: 'Sold', deal: auctionDeal({ status: 'Completed', barChoice: 'Added' }) }),
+    ])
+    await openBell([about('AuctionAddToBarOffered')])
+
+    await waitFor(() => expect(getBiddingAuctions).toHaveBeenCalled())
+    expect(screen.queryByRole('button', { name: bg.offers.addToBar })).not.toBeInTheDocument()
+  })
+
+  it('reads no auctions when no notification asks about a lot', async () => {
+    await openBell([about('AuctionOutbid')])
+
+    await screen.findByText(i18n.t('notifications.auctionOutbid', { title: 'Two Islays' }))
+    expect(getBiddingAuctions).not.toHaveBeenCalled()
   })
 })

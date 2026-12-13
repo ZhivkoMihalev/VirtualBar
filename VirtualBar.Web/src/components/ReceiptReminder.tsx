@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { PackageCheck } from 'lucide-react'
 import { confirmReceipt, getSentOffers } from '../api/offersApi'
+import { confirmAuctionReceipt, getBiddingAuctions } from '../api/auctionsApi'
 import { useAuth } from '../contexts/useAuth'
 import { formatDate } from '@/lib/localeFormat'
 import { Button } from '@/components/ui/button'
@@ -36,9 +37,9 @@ function writeDismissed(token: string) {
 }
 
 /**
- * Asks a buyer whose accepted offers wait for them (#130) whether the bottle arrived, when they log in and when the
- * app opens with a saved session. "Получих бутилката" completes that deal; "Още не" puts the reminder off until the
- * next login. It renders nothing for a visitor, or when no purchase waits.
+ * Asks a buyer whose accepted offers (#130) or won auction lots (#215) wait for them whether the bottles arrived, when
+ * they log in and when the app opens with a saved session. "Получих бутилката" / "Получих бутилките" completes that
+ * deal; "Още не" puts the reminder off until the next login. It renders nothing for a visitor, or when nothing waits.
  */
 export default function ReceiptReminder() {
   const { t, i18n } = useTranslation()
@@ -51,6 +52,12 @@ export default function ReceiptReminder() {
     queryFn: getSentOffers,
     enabled: isAuthenticated,
   })
+  // The Bidding list holds the auctions the buyer won, each card with the buyer's own deal.
+  const { data: bidding = [] } = useQuery({
+    queryKey: ['auctions', 'bidding'],
+    queryFn: getBiddingAuctions,
+    enabled: isAuthenticated,
+  })
 
   const confirmMutation = useMutation({
     mutationFn: (id: string) => confirmReceipt(id),
@@ -61,8 +68,22 @@ export default function ReceiptReminder() {
     },
   })
 
+  const lotMutation = useMutation({
+    mutationFn: (dealId: string) => confirmAuctionReceipt(dealId),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['auctions'] })
+      queryClient.invalidateQueries({ queryKey: ['bottles'] })
+      queryClient.invalidateQueries({ queryKey: ['collectionValue'] })
+      queryClient.invalidateQueries({ queryKey: ['badges'] })
+    },
+  })
+
   const awaiting = sent.filter(offer => offer.status === 'AwaitingReceipt')
-  const open = isAuthenticated && token != null && dismissed !== token && awaiting.length > 0
+  const awaitingLots = bidding.flatMap(auction =>
+    auction.deal?.status === 'AwaitingReceipt' ? [{ auction, deal: auction.deal }] : [],
+  )
+  const open =
+    isAuthenticated && token != null && dismissed !== token && awaiting.length + awaitingLots.length > 0
 
   const putOff = () => {
     if (!token) return
@@ -99,9 +120,36 @@ export default function ReceiptReminder() {
               </Button>
             </li>
           ))}
+          {awaitingLots.map(({ auction, deal }) => (
+            <li
+              key={deal.id}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-primary/15 bg-primary/[0.04] p-3"
+            >
+              <div className="min-w-0">
+                <Link
+                  to={`/auction/${auction.id}`}
+                  onClick={putOff}
+                  className="font-heading font-semibold text-foreground hover:text-primary"
+                >
+                  {auction.title}
+                </Link>
+                <div className="text-xs text-muted-foreground">
+                  {t('offers.reminderAuctionFrom', {
+                    date: formatDate(deal.acceptedAt ?? auction.endsAt, i18n.language),
+                  })}
+                </div>
+              </div>
+              <Button size="sm" onClick={() => lotMutation.mutate(deal.id)} disabled={lotMutation.isPending}>
+                <PackageCheck className="size-3.5" />
+                {t('offers.confirmAuctionReceipt')}
+              </Button>
+            </li>
+          ))}
         </ul>
 
-        {confirmMutation.isError && <p className="text-sm text-destructive">{t('offers.errorRespond')}</p>}
+        {(confirmMutation.isError || lotMutation.isError) && (
+          <p className="text-sm text-destructive">{t('offers.errorRespond')}</p>
+        )}
 
         <DialogFooter className="gap-2 sm:justify-between">
           <Button asChild variant="link" className="px-0">

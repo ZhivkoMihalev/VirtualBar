@@ -1162,6 +1162,15 @@ export default function BottleDetailPanel({
               {bottle.quantity > 1 && <Badge variant="outline">×{bottle.quantity}</Badge>}
               {bottle.isLimited && <Badge variant="secondary">{t('bottle.limited')}</Badge>}
               {bottle.isForSale && <Badge variant="success">{t('bottle.forSale')}</Badge>}
+              {/* Bottles of a running auction (#215) are reserved for it; the tag opens the auction. */}
+              {bottle.auctionId && (
+                <Badge asChild variant="warning">
+                  <Link to={`/auction/${bottle.auctionId}`} onClick={onClose}>
+                    <Gavel className="size-3" />
+                    {t('bottle.onAuction')}
+                  </Link>
+                </Badge>
+              )}
             </div>
             <DialogTitle className="font-heading text-2xl font-bold leading-tight text-primary">
               {bottle.name}

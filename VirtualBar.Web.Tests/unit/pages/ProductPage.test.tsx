@@ -10,6 +10,7 @@ import i18n from '@/i18n'
 import bg from '@/i18n/bg.json'
 import ProductPage from '@/pages/ProductPage'
 import type { ProductDetail } from '@/types'
+import { auctionCard } from '../fixtures/auctions'
 import { listing, owner, paged, productDetail, productEdit, review } from '../fixtures/products'
 import { wishListItem } from '../fixtures/wishList'
 import { apiError, deferred, fill, renderWithProviders, signedInUser, signIn } from '../testUtils'
@@ -163,6 +164,22 @@ describe('ProductPage', () => {
     expect(quiet).not.toHaveTextContent(bg.bottle.perBottle)
     expect(quiet).not.toHaveTextContent(i18n.t('ratings.count', { count: 12 }))
     expect(within(forSale).queryByRole('link', { name: bg.product.listingsLogin })).not.toBeInTheDocument()
+  })
+
+  /** Running auctions of the product show to everyone, visitors included, since auctions are public (#215). */
+  it("lists the product's running auctions as cards linked to them", async () => {
+    const running = auctionCard({ title: 'Two Islays' })
+    renderProduct(productDetail({ auctions: [running] }))
+
+    const section = await findSection(bg.product.auctions)
+    expect(within(section).getByRole('link', { name: /Two Islays/ })).toHaveAttribute('href', `/auction/${running.id}`)
+  })
+
+  it('shows no auctions section when no auction holds the product', async () => {
+    renderProduct(productDetail())
+
+    await findSection(bg.product.owners)
+    expect(screen.queryByRole('heading', { level: 2, name: bg.product.auctions })).not.toBeInTheDocument()
   })
 
   it('shows a visitor only how many bottles are for sale, with a login button (#102)', async () => {

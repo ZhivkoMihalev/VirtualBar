@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import { useNavigate, useLocation, Link } from 'react-router-dom'
 import { useMutation } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { useForm } from 'react-hook-form'
@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { EMAIL_REGEX, type TFn } from '@/lib/validation'
 import { authErrorMessage, authErrorReason } from '@/lib/authErrors'
+import { returnPath } from '@/lib/returnPath'
 
 const makeSchema = (t: TFn) =>
   z.object({
@@ -30,6 +31,7 @@ type LoginValues = z.infer<ReturnType<typeof makeSchema>>
 
 export default function LoginPage() {
   const navigate = useNavigate()
+  const location = useLocation()
   const { t } = useTranslation()
   const { login } = useAuth()
   // Set when the login was refused because the account has not confirmed its email yet.
@@ -43,7 +45,8 @@ export default function LoginPage() {
   const loginMutation = useMutation({
     mutationFn: (values: LoginValues) => login(values.email, values.password),
     onMutate: () => setUnconfirmedEmail(null),
-    onSuccess: () => navigate('/dashboard'),
+    // A login link that names a page to come back to (an auction's "Влез, за да наддаваш") returns there.
+    onSuccess: () => navigate(returnPath(location.state) ?? '/dashboard'),
     onError: (err: unknown, values) => {
       form.setError('root', { message: authErrorMessage(err, t, 'login.errorFailed') })
       if (authErrorReason(err) === 'EmailNotConfirmed') setUnconfirmedEmail(values.email)

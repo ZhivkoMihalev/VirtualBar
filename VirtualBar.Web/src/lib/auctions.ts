@@ -2,9 +2,11 @@ import type { TFunction } from 'i18next'
 import { isAxiosError } from 'axios'
 import type {
   AuctionDeal,
+  AuctionDetail,
   AuctionErrorReason,
   AuctionStatus,
   ApiErrorBody,
+  EditAuctionPayload,
   SpiritCategory,
   StartAuctionPayload,
 } from '../types'
@@ -240,4 +242,57 @@ export function startAuctionPayload(values: StartAuctionValues): StartAuctionPay
     items: values.items.map(item => ({ bottleId: item.bottleId, quantity: item.quantity })),
     acceptLegalNotice: values.acceptLegalNotice,
   }
+}
+
+/**
+ * The query of one auction's page. It sits under `['auctions']`, so a change anywhere that invalidates the auctions
+ * refreshes the page too.
+ */
+export const auctionQueryKey = (id: string) => ['auctions', 'detail', id] as const
+
+/** What the seller's edit form holds (#215): the texts and the amounts as typed. */
+export interface EditAuctionValues {
+  title: string
+  description: string
+  startingPrice: string
+  minIncrement: string
+  reservePrice: string
+}
+
+/** The form of an auction as it stands: an automatic increment leaves its field empty, as the start form did. */
+export function editValuesOf(auction: AuctionDetail): EditAuctionValues {
+  return {
+    title: auction.title,
+    description: auction.description ?? '',
+    startingPrice: String(auction.startingPrice),
+    minIncrement: auction.incrementIsAutomatic ? '' : String(auction.minIncrement),
+    reservePrice: auction.reservePrice === null ? '' : String(auction.reservePrice),
+  }
+}
+
+/** The edit form's first problem, with the start form's bounds; a lot of more than one entry keeps a title. */
+export function editAuctionProblem(values: EditAuctionValues, titleRequired: boolean): FormProblem | null {
+  return (
+    textProblem(values.title, values.description, titleRequired) ??
+    pricesProblem(values.startingPrice, values.minIncrement, values.reservePrice)
+  )
+}
+
+/** The request of an edit form that passed `editAuctionProblem`: trimmed texts, a blank one null. */
+export function editAuctionPayload(values: EditAuctionValues): EditAuctionPayload {
+  return {
+    title: values.title.trim() || null,
+    description: values.description.trim() || null,
+    startingPrice: parseAmount(values.startingPrice) as number,
+    minIncrement: optionalAmount(values.minIncrement),
+    reservePrice: optionalAmount(values.reservePrice),
+  }
+}
+
+/**
+ * A typed bid's problem, before it is sent: not an amount, over the limit, or below the lowest bid accepted now
+ * (`auctions.amountTooLow`, which the page fills with that minimum). Null when it can be sent.
+ */
+export function bidProblem(text: string, minimum: number): FormProblem | null {
+  return amountProblem(text, false) ?? ((parseAmount(text) as number) < minimum ? { key: 'auctions.amountTooLow' } : null)
 }

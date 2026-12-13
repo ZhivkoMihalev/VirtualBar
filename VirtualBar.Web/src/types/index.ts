@@ -793,6 +793,17 @@ export interface DealRating {
   createdAt: string
 }
 
+/**
+ * A deal its side can rate: an offer (#128) or an auction deal (#215), with the rating window, the caller's rating so
+ * far and the endpoints that save one.
+ */
+export interface RateableDeal {
+  ratingClosesAt: string | null
+  myRating: DealRating | null
+  rate: (payload: RateDealPayload) => Promise<unknown>
+  update: (payload: RateDealPayload) => Promise<unknown>
+}
+
 /** A collector's shown deal ratings in short (#128). */
 export interface RatingSummary {
   average: number

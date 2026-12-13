@@ -2,8 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { rateDeal, updateDealRating } from '../../api/offersApi'
-import type { Offer } from '../../types'
+import type { RateableDeal } from '../../types'
 import { StarInput } from './Stars'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -26,13 +25,13 @@ const MAX_COMMENT_LENGTH = 500
  * anything is sent.
  */
 export default function RateDealDialog({
-  offer,
+  deal,
   counterpartyName,
   closesOn,
   open,
   onOpenChange,
 }: {
-  offer: Offer
+  deal: RateableDeal
   counterpartyName: string
   /** The last day of the rating window, formatted for the page. */
   closesOn: string
@@ -49,29 +48,30 @@ export default function RateDealDialog({
           <DialogDescription>{t('ratings.rateExplanation', { name: counterpartyName, date: closesOn })}</DialogDescription>
         </DialogHeader>
         {/* Mounted only while open, so every opening starts from the rating as it is saved. */}
-        {open && <RateDealForm offer={offer} onDone={() => onOpenChange(false)} />}
+        {open && <RateDealForm deal={deal} onDone={() => onOpenChange(false)} />}
       </DialogContent>
     </Dialog>
   )
 }
 
-function RateDealForm({ offer, onDone }: { offer: Offer; onDone: () => void }) {
+function RateDealForm({ deal, onDone }: { deal: RateableDeal; onDone: () => void }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
-  const rating = offer.myRating
+  const rating = deal.myRating
   const [stars, setStars] = useState(rating?.stars ?? 0)
   const [comment, setComment] = useState(rating?.comment ?? '')
 
   // A refusal means the deal moved on (the other side rated, the window closed), so the page reloads what is true now.
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ['offers'] })
+    queryClient.invalidateQueries({ queryKey: ['auctions'] })
     queryClient.invalidateQueries({ queryKey: ['ratings'] })
   }
 
   const mutation = useMutation({
     mutationFn: () => {
       const payload = { stars, comment: comment.trim() || undefined }
-      return rating ? updateDealRating(offer.id, payload) : rateDeal(offer.id, payload)
+      return rating ? deal.update(payload) : deal.rate(payload)
     },
     onSuccess: () => {
       refresh()

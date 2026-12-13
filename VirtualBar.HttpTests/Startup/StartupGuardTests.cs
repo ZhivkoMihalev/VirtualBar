@@ -86,4 +86,23 @@ public sealed class StartupGuardTests
 
         Assert.Contains("Email:PickupDirectory", exception.Message);
     }
+
+    /// <summary>
+    /// The E2E suite's endpoints end any auction at once (#215): outside Development the setting that maps them stops the
+    /// app, so production can never have them.
+    /// </summary>
+    [Fact]
+    public void Startup_WhenE2eIsEnabledOutsideDevelopment_Refuses()
+    {
+        // No pickup directory, so its own guard does not stop the app first.
+        using var factory = new ApiFactory(UnusedConnectionString, new Dictionary<string, string>
+        {
+            ["Email:PickupDirectory"] = "",
+            ["E2E:Enabled"] = "true",
+        }, environment: "Production");
+
+        var exception = Assert.Throws<InvalidOperationException>(() => factory.CreateClient());
+
+        Assert.Contains("E2E:Enabled", exception.Message);
+    }
 }

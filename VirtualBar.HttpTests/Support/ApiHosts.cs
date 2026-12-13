@@ -26,6 +26,8 @@ public sealed class ApiHosts : IAsyncLifetime
 
     private readonly Lazy<ApiFactory> _emailUnreachable;
 
+    private readonly Lazy<ApiFactory> _e2eEnabled;
+
     private readonly Lazy<ApiFactory> _withWebApp;
 
     private readonly Lazy<ApiFactory> _behindProxy;
@@ -48,6 +50,12 @@ public sealed class ApiHosts : IAsyncLifetime
         _confirmationOff = new(() => Start(new Dictionary<string, string>
         {
             ["Identity:RequireConfirmedEmail"] = "false",
+        }));
+
+        _e2eEnabled = new(() => Start(new Dictionary<string, string>
+        {
+            ["Identity:RequireConfirmedEmail"] = "false",
+            ["E2E:Enabled"] = "true",
         }));
 
         // Port 1 on the loopback address refuses the connection at once, so every email fails as with an SMTP outage.
@@ -80,6 +88,9 @@ public sealed class ApiHosts : IAsyncLifetime
 
     /// <summary>As in Development and the E2E suite: a new account can log in straight away.</summary>
     public ApiFactory ConfirmationOff => _confirmationOff.Value;
+
+    /// <summary>As the E2E workflow runs the app: confirmation off and <c>E2E:Enabled</c>, which maps the suite's endpoints (#215).</summary>
+    public ApiFactory E2eEnabled => _e2eEnabled.Value;
 
     /// <summary>Confirmation on, and no email can be sent: the SMTP server refuses every connection.</summary>
     public ApiFactory EmailUnreachable => _emailUnreachable.Value;

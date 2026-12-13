@@ -17,6 +17,7 @@ UseForwardedHeaders                  (only with ForwardedHeaders:Enabled, #186)
     → UseAuthentication
     → UseAuthorization
     → MapControllers
+    → MapE2eEndpoints                (only with E2E:Enabled, Development only: the E2E suite's own endpoints, #215)
     → MapWebApp                      (index.html for every page route, after the controllers)
 ```
 

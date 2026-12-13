@@ -73,8 +73,9 @@ Both FK relations use `DeleteBehavior.Restrict`. Composite index on `(UserId, Is
 | `AuctionAddToBarOffered` | `AuctionDealService.ConfirmReceiptAsync` — to the buyer, via `CreateSystemAsync` (actor = recipient) |
 
 Every auction type has `ResourceId` = the auction and `ResourceName` = its title, so the type alone tells the bell where
-to go (#215, `.claude/rules/domain/auctions.md`). `NewBottleFromFollowing` also comes from `AuctionDealService.AddToBarAsync`,
-once per lot.
+to go (#215, `.claude/rules/domain/auctions.md`): the bell opens `/auction/:id` for each of them, and offers the bar
+choice under `AuctionAddToBarOffered`. `NewBottleFromFollowing` also comes from `AuctionDealService.AddToBarAsync`, once
+per lot.
 
 ## INotificationService methods
 - `CreateAsync(recipientId, type, resourceId, resourceName, cancellationToken)` — single recipient; decorator skips if

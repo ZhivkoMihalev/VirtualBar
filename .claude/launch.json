@@ -20,7 +20,8 @@
         "--Email:PickupDirectory=../VirtualBar.Web.Tests/.e2e-mail",
         "--RateLimiting:AuthPermitLimit=10000",
         "--Anthropic:UseProviderStats=false",
-        "--Pricing:RefreshEnabled=false"
+        "--Pricing:RefreshEnabled=false",
+        "--E2E:Enabled=true"
       ],
       "cwd": "VirtualBar.Api",
       "port": 5000
@@ -37,7 +38,8 @@
         "--Email:PickupDirectory=../VirtualBar.Web.Tests/.e2e-mail",
         "--RateLimiting:AuthPermitLimit=10000",
         "--Anthropic:UseProviderStats=false",
-        "--Pricing:RefreshEnabled=false"
+        "--Pricing:RefreshEnabled=false",
+        "--E2E:Enabled=true"
       ],
       "cwd": "VirtualBar.Api",
       "port": 5000

@@ -101,7 +101,8 @@ jobs:
       # CI-only overrides: email confirmation off in the "off" run (its tests log new users straight in) and on in
       # the "on" run, emails written to files instead of sent (the confirmation specs follow the links in them;
       # E2E_MAIL_DIR below is the same directory), a higher limit on the auth endpoints (the suite registers many
-      # users from one IP), and no Claude price research.
+      # users from one IP), no Claude price research, and the suite's own endpoints (E2E:Enabled: the auction spec ends
+      # an auction at once; the API refuses the setting outside Development).
       - name: Start the API
         working-directory: VirtualBar.Api
         env:
@@ -112,6 +113,7 @@ jobs:
           RateLimiting__AuthPermitLimit: '10000'
           Anthropic__UseProviderStats: 'false'
           Pricing__RefreshEnabled: 'false'
+          E2E__Enabled: 'true'
         run: |
           Jwt__Key="$(openssl rand -base64 48)"
           export Jwt__Key

@@ -3,8 +3,10 @@ import { bg } from './support'
 
 /**
  * E2E coverage for the Badges / Achievements frontend feature.
- * Gate: docs/features/badges/06-frontend.md (§Gate) + docs/features/badges/00-OVERVIEW.md §3 (the 22-badge catalog —
- * the initial 18 plus FirstCatalogProduct, see §3 "Added after this slice", plus the three review badges of #125).
+ * Gate: docs/features/badges/06-frontend.md (§Gate) + docs/features/badges/00-OVERVIEW.md §3 (the badge catalog — the
+ * initial 18 plus FirstCatalogProduct, see §3 "Added after this slice", the three review badges of #125 and the two
+ * auction badges of #215). The specs count it from the translations (BADGE_COUNT), never from a number written here,
+ * so a new badge cannot break them (#230).
  *
  * Real app: Vite dev server (:5173, started by Playwright's webServer config) against the
  * running backend API (:5000). Fresh users/bottles are created per test via the API — the
@@ -22,7 +24,7 @@ import { bg } from './support'
  *  - The BadgeEarned notification: type 'BadgeEarned', resourceName = 'FirstBottle', resourceId
  *    null, actor == recipient. NotificationBell renders it WITHOUT actor emphasis as
  *    `${t('notifications.badgeEarned')} ${t('badges.FirstBottle.name')}` and navigates to /profile.
- *  - GET /api/badges/progress returns all 22 catalog rows. A fresh user with 1 bottle:
+ *  - GET /api/badges/progress returns every catalog row (BADGE_COUNT). A fresh user with 1 bottle:
  *    FirstBottle earned; every other badge unearned. Collector5 shows current 1 / threshold 5.
  *    NOTE: Explorer5 also renders "1/5" (5 categories, 1 distinct) — so the "1/5" assertion is
  *    scoped to the Collector5 chip's own progress wrapper, never a bare page-level getByText.
@@ -33,6 +35,9 @@ import { bg } from './support'
 const API = 'http://localhost:5000/api'
 
 const GOLD = 'rgb(232, 200, 112)' // BadgeChip earned name color (#E8C870)
+
+// The catalog's size: the `badges` namespace holds one object per BadgeType member, beside its plain titles (#230).
+const BADGE_COUNT = Object.values(bg.badges).filter(value => typeof value === 'object').length
 
 // ---- Exact expected UI strings (from src/i18n/{bg,en}.json) ----
 const BG = {
@@ -152,7 +157,7 @@ async function switchToEnglish(page: Page) {
 // =====================================================================================
 
 test.describe('Badges / Achievements (frontend)', () => {
-  test('А · bg · fresh user → FirstBottle in bell → profile 22 chips (FirstBottle gold, Collector5 1/5) → notification navigates to /profile', async ({
+  test('А · bg · fresh user → FirstBottle in bell → profile shows a chip per badge (FirstBottle gold, Collector5 1/5) → notification navigates to /profile', async ({
     page,
   }) => {
     test.setTimeout(120_000)
@@ -186,12 +191,12 @@ test.describe('Badges / Achievements (frontend)', () => {
       await expect(page).toHaveURL('/profile')
     })
 
-    await test.step('profile "Постижения": exactly 22 chips; FirstBottle gold; Collector5 shows 1/5', async () => {
+    await test.step('profile "Постижения": one chip per badge; FirstBottle gold; Collector5 shows 1/5', async () => {
       const section = badgesSection(page, BG.badgesTitle)
       await expect(page.getByRole('heading', { name: BG.badgesTitle })).toBeVisible()
 
-      // Exactly 22 badge chips (each BadgeChip renders exactly one lucide <svg>).
-      await expect(section.locator('svg')).toHaveCount(22, { timeout: 15_000 })
+      // One chip per badge of the catalog (each BadgeChip renders exactly one lucide <svg>).
+      await expect(section.locator('svg')).toHaveCount(BADGE_COUNT, { timeout: 15_000 })
 
       // FirstBottle is EARNED → gold name; a few catalog names render (translated, not raw keys).
       const firstBottle = section.getByText(BG.firstBottle, { exact: true })
@@ -244,7 +249,7 @@ test.describe('Badges / Achievements (frontend)', () => {
     await test.step('profile section + FirstBottle render in English (no bg, no raw keys)', async () => {
       const section = badgesSection(page, EN.badgesTitle)
       await expect(page.getByRole('heading', { name: EN.badgesTitle })).toBeVisible()
-      await expect(section.locator('svg')).toHaveCount(22, { timeout: 15_000 })
+      await expect(section.locator('svg')).toHaveCount(BADGE_COUNT, { timeout: 15_000 })
 
       const firstBottle = section.getByText(EN.firstBottle, { exact: true })
       await expect(firstBottle).toBeVisible()

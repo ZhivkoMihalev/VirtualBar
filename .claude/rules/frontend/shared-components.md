@@ -22,9 +22,14 @@ paths:
   - `AddToBarOffered` (#218) has no actor either and navigates to `/offers`. While the buyer has not added the bottle
     it shows `AddToBarChoice` under the text. The bell reads the sent offers (query `['offers', 'sent']`) for where each
     choice stands, only while such a notification is in the list; answering marks it read.
-- `src/components/AddToBarChoice.tsx` — the buyer's choice about a bought bottle (#218): "Добави в бара", plus "Не,
-  благодаря" while unanswered, `offers.skippedHint` after a "No". Used by the bell and the Offers page; renders nothing
-  once added. Answering invalidates the offers, bottles, collection value, badges and notifications.
+  - The 16 auction notifications (#215) each have a text of their own and open the auction (`/auction/:id`). The job's
+    notices, the outbid notice, the admin's cancel and the add-to-bar question name no one (`WITHOUT_ACTOR`). `AuctionAddToBarOffered` offers
+    `AddToBarChoice` for a won lot the same way, reading `['auctions', 'bidding']` while such a notification is listed.
+- `src/components/AddToBarChoice.tsx` — the buyer's choice about a bought bottle (#218) or a won lot (#215): "Добави в
+  бара", plus "Не, благодаря" while unanswered, the caller's `skippedHint` after a "No". The caller passes the choice
+  (`barChoice`), the two requests (`add`, `skip`) and the question, so one component serves the bell, the Offers page
+  and the auction page; it renders nothing once added. Answering invalidates the offers, auctions, bottles, collection
+  value, badges and notifications.
 - `src/components/Footer.tsx` — mounted once in `App.tsx`; fully opaque `#07030A` background.
 - `src/components/BottleDetailPanel.tsx` — full-screen overlay for bottle details.
   - Shows `SaleSection` + `DeleteSection` for the owner.
@@ -51,6 +56,8 @@ paths:
     everyone) that closes the panel and opens `/product/:id`.
   - The distillery name under the bottle's name links to `/distillery/:id` and closes the panel, when the bottle has a
     `distilleryId` (#129).
+  - Auctions (#215): a bottle in a running auction shows "На аукцион" as a link to it, and the owner gets "Пусни на
+    аукцион" (`StartAuctionDialog`) while a bottle of the entry is free.
 - `src/components/BarShelf.tsx` — `VirtualBarScene`, the bar itself, on the public bar (`PublicBarPage`) and on "МОЯТ
   БАР" (`DashboardPage`).
   - Shelves of eight bottles in the bar's order, as many as the bar needs and never fewer than two (#155). Two shelves
@@ -59,6 +66,7 @@ paths:
   - With `onReorder` (the owner's bar, not while a category is chosen) a bottle dragged onto another takes its place,
     across every shelf; dropped on a shelf's empty space it goes last.
   - The bottles rise in one after another: the first 16 staggered, the rest together with the 16th.
+  - A bottle in a running auction carries a small gavel (`role="img"`, "На аукцион", #215).
   - Its `BottleSvg` also draws the bottle in the add form, the bottle panel, `ProductCardView`, the marketplace and the
     product page.
 - Bottle cards (`BarShelf`, Marketplace) show a gold `★ <avg>` badge when `reviewsCount > 0`.
@@ -113,7 +121,10 @@ paths:
 - `src/components/ratings/` — the deal ratings (#128, `.claude/rules/domain/deal-ratings.md`):
   - `Stars` (read out as "4 of 5 stars") and `StarInput` (a radio group, one radio per star) in `Stars.tsx`;
   - `RatingSummaryBadge`: "★ 4,8 (12 оценки)", on the marketplace card, the product page's listings and the panel;
-  - `RateDealDialog`: rate the other side of a deal, or change a hidden rating, from "ОФЕРТИ";
+  - `RateDealDialog`: rate the other side of a deal, or change a hidden rating. It takes a `RateableDeal` (the window,
+    the caller's rating, and the requests to rate and to change it), so an offer and an auction deal share it;
+  - `DealRatingSection`: "Оцени" or the caller's own rating with "Промени оценката" while it is hidden, on "ОФЕРТИ"
+    and the auction page;
   - `UserRatingsSummary`: the summary on a public bar, opening the list of ratings with "Покажи още";
   - `useUserRatings` (query `['ratings', userId]`): the first page of a collector's ratings, shared by the bar and the
     panel, for logged-in collectors only.
@@ -123,6 +134,8 @@ paths:
 - `src/components/ReceiptReminder.tsx` — mounted once in `App.tsx` (#130). For a logged-in buyer with offers
   `AwaitingReceipt` (it reads `GET /api/offers/sent`, query key `['offers', 'sent']`) it opens a dialog "Получи ли
   бутилката?" with "Получих бутилката" per purchase and "Още не".
+  - Won auction lots awaiting receipt are listed too (#215, from `['auctions', 'bidding']`): the lot's title linked to
+    its auction, "аукцион · спечелен на …" and "Получих бутилките".
   - "Още не" stores the session's token in `sessionStorage` (`vbar_receipt_reminder_dismissed`), so it asks again after
     the next login and in a new tab or browser session; storage errors are ignored.
   - It renders nothing for a visitor or when no purchase waits.
@@ -152,7 +165,7 @@ paths:
   - ARIA roles (`combobox`/`listbox`/`option`), keyboard navigation (ArrowUp/Down/Enter/Escape), scroll-into-view.
   - Fetches from `GET /api/distilleries?category=...`, `queryKey: ['distilleries', category ?? 'all']`, staleTime 5 min.
 - `src/components/BadgeChip.tsx` — circular gold-bordered achievement medallion.
-  - Static `badgeType → lucide icon` map (22 entries) + translated name (`badges` namespace); `size` prop; dimmed
+  - Static `badgeType → lucide icon` map (24 entries) + translated name (`badges` namespace); `size` prop; dimmed
     variant for `earned: false`.
   - Used by `ProfilePage`: achievements section, earned chips first, then unearned with thin gold progress bars +
     "7/10" labels; `queryKey: ['badges','progress']`.
@@ -161,3 +174,10 @@ paths:
   - The chip takes the whole width it is given, which fills a profile grid cell. A row of chips outside a grid gives
     each one a fixed box: the public strip uses `w-21` (84 px, the profile's cell width). Without it each chip took a
     row of its own (#156).
+- `src/components/auctions/` — the auction pages' parts (#215, `.claude/rules/domain/auctions.md`):
+  - `AuctionCardView`: a card linked to the auction (the cover or a gavel, the bottles count, the status, the title,
+    the price, the bids, the countdown), with an optional `footer`; on `/auctions` and the product page;
+  - `AuctionCountdown`: the time left, ticking every second, corrected by the server's clock (`offsetMs`);
+  - `StartAuctionDialog` (from the bottle panel), `EditAuctionDialog` (the seller, before any bid);
+  - `ConfirmAction`: a button that asks in an `AlertDialog` before it acts (the cancels, the release);
+  - `AuctionDealBox`: the deal's steps for the buyer and the seller on the auction page.

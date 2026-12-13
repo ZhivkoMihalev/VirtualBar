@@ -87,6 +87,9 @@ paths:
   since auctions are public; null when none does. An entry in two running auctions names one of them.
 - Filled on the bar (`GET /api/bottles?userId=`), on one bottle and on the marketplace (`BottleService.WithAuctionsAsync`).
 - The bottles of a running auction are reserved, so they are off sale and cannot be removed (see ReservedQuantity).
+- The bar marks such an entry with a gavel on its bottle (`BarShelf`, "На аукцион", `bottle.onAuction`), and the bottle
+  panel shows "На аукцион" as a link to the auction. The panel offers its owner "Пусни на аукцион" while a bottle of the
+  entry is free (`.claude/rules/domain/auctions.md`).
 
 ### ForSaleQuantity
 - A stack can be listed **in part**.

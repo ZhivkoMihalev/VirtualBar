@@ -200,6 +200,13 @@ for (const f of files.filter(x => /^VirtualBar\.Api\/Controllers\/.+Controller\.
     actions.push({ controller: f.split('/').at(-1), key: `${m[1].toUpperCase()} ${normRoute(route)}`, route: `${m[1].toUpperCase()} ${route}` });
   }
 }
+// Minimal API endpoints outside the controllers (`endpoints.MapPost("/api/…", …)`, e.g. the E2E suite's own).
+for (const f of files.filter(x => /^VirtualBar\.Api\/.+\.cs$/.test(x) && !x.includes('/Controllers/') && exists(x))) {
+  for (const m of read(f).matchAll(/\.Map(Get|Post|Put|Patch|Delete)\(\s*"(\/api\/[^"]*)"/g)) {
+    const route = m[2].replace(/:[a-z]+(?=})/g, '');
+    actions.push({ controller: f.split('/').at(-1), key: `${m[1].toUpperCase()} ${normRoute(route)}`, route: `${m[1].toUpperCase()} ${route}` });
+  }
+}
 const documentedEndpoints = new Map();
 for (const doc of docs) {
   for (const { line, number } of proseLines(read(doc))) {

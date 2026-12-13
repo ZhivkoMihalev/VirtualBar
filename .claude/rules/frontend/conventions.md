@@ -79,7 +79,7 @@ Current translation namespaces:
 - `barcodeScanner`: the camera dialog (`BarcodeScannerDialog`) and why it cannot scan (`denied`, `noCamera`,
   `insecure`, `unavailable`)
 - `flavors`: 28 keys = `FlavorTag` enum member names
-- `badges`: `title`/`progressTitle`/`earnedOn` + 22 × `<EnumName>.{name,description}`, keys = `BadgeType` enum member
+- `badges`: `title`/`progressTitle`/`earnedOn` + 24 × `<EnumName>.{name,description}`, keys = `BadgeType` enum member
   names
 - `authErrors`: 4 keys = `AuthErrorReasons` values; login/register show these instead of the API's English `error` text
 - `confirmEmail`: the "check your email" screen, the `/confirm-email` page and the "send a new link" button
@@ -91,6 +91,8 @@ Current translation namespaces:
 - `productRequests`: the admin queue at `/admin/product-requests` and a collector's own requests on the profile
 - `productBarcodes`: the admin list at `/admin/barcodes`; `collectors` is a `_one`/`_other` plural
 - `forgotPassword`, `resetPassword`: the password reset pages
+- `auctions`: `/auctions`, `/auction/:id`, the start and edit dialogs and the deal's steps (#215); `bottles`,
+  `bidsCount` and `durationDays` are `_one`/`_other` plurals
 
 ## App shell and visual theme
 - **App shell (`src/App.tsx`):** fixed background image (`/public/bg-room.png`) + darkening overlay, both

@@ -202,8 +202,14 @@ function AuctionView({ auction, receivedAt }: { auction: AuctionDetail; received
       {!active && <OutcomeBanner auction={auction} />}
       {isAuthenticated && <AuctionDealBox auction={auction} isSeller={isSeller} onChanged={onChanged} />}
 
+      {/* The price and the bid form come first, so a phone shows them above the lot; on a wide screen they take the
+          right column. */}
       <div className="grid gap-8 md:grid-cols-[1fr_340px]">
-        <div className="flex min-w-0 flex-col gap-8">
+        <div className="md:col-start-2 md:row-start-1">
+          <PriceBox auction={auction} isSeller={isSeller} offsetMs={offsetMs} onChanged={onChanged} />
+        </div>
+
+        <div className="flex min-w-0 flex-col gap-8 md:col-start-1 md:row-start-1">
           <section>
             <h2 className="mb-3 text-xs font-medium uppercase tracking-widest text-muted-foreground">{t('auctions.lot')}</h2>
             <ul className="flex flex-col gap-3">
@@ -255,8 +261,6 @@ function AuctionView({ auction, receivedAt }: { auction: AuctionDetail; received
 
           <BidHistory auction={auction} isSeller={isSeller} />
         </div>
-
-        <PriceBox auction={auction} isSeller={isSeller} offsetMs={offsetMs} onChanged={onChanged} />
       </div>
 
       {auction.canEdit && (

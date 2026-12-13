@@ -10,11 +10,18 @@ public static class WebAppExtensions
 {
     /// <summary>
     /// A path outside <c>/api</c> that is not a file: one of the app's routes, such as <c>/marketplace</c> or
-    /// <c>/product/{id}</c>, but not <c>/</c> (see <see cref="UseStaticFilesOfWebApp"/>). <c>/api</c> is left out, so
-    /// an unknown API route keeps its 404 instead of getting the page. A missing file (<c>/uploads/…</c>,
-    /// <c>/assets/…</c>) stays a 404 through <c>nonfile</c>.
+    /// <c>/product/{id}</c>, but not <c>/</c> (see <see cref="UseStaticFilesOfWebApp"/>). A missing file
+    /// (<c>/favicon.ico</c>, <c>/uploads/…</c>, <c>/assets/…</c>) stays a 404 through <c>nonfile</c>.
+    /// <para>
+    /// <c>/api</c> is left out through the first segment, a parameter of its own (#229): routing checks its regex
+    /// against the literal <c>api</c> of the controllers' routes when it builds its tree, so the page route is no
+    /// candidate for any <c>/api</c> path. An unknown API route then answers 404 whatever the method, and a known one
+    /// with the wrong method 405. A catch-all over the whole path was a candidate there too: routing chose by method
+    /// before checking its regex, so a <c>POST</c> to an unknown route answered the page route's 405, and a
+    /// <c>GET</c> to a route that takes only <c>POST</c> a 404.
+    /// </para>
     /// </summary>
-    private const string PageRoute = "{*path:regex(^(?!api(/|$))):nonfile}";
+    private const string PageRoute = "{page:regex(^(?!api$)):nonfile}/{*rest:nonfile}";
 
     private const string IndexFile = "index.html";
 

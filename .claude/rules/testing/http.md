@@ -132,8 +132,7 @@ codes, JWT validation and the startup guards. They are not a place for branch co
   `Access/AdminTests.cs`, the settings in `Startup/StartupGuardTests.cs`.
   - `E2eEndpointTests`: on the `E2eEnabled` host the E2E suite's `POST /api/e2e/auctions/{id}/end` sells the lot to the
     leader (`204`), answers `404` `{ error }` once the auction has ended and `401` without a token; without the setting
-    the route does not exist and the auction runs on. Known gap: #229. A `POST` to an unknown `/api` route answers
-    `405`, not `404`, so the test accepts either.
+    the route does not exist (`404`) and the auction runs on.
 - `Proxy/`: behind a reverse proxy (#186): two clients through one proxy get an auth rate limit each, an
   `X-Forwarded-For` a client writes itself does not change its partition, and with the setting off the header is
   ignored
@@ -141,6 +140,7 @@ codes, JWT validation and the startup guards. They are not a place for branch co
   `E2E:Enabled` outside Development, #215); how the app's `AppDbContext` logs a database that does not exist yet
   (`NewDatabaseLoggingTests`, #194): no error for the check startup makes, one for a query
 - `WebApp/`: the React app served by the API (#185, `.claude/rules/deploy/docker-image.md`). Every page route, `/` and a
-  deep link alike, gets `index.html` uncached, and a built file under `/assets` is cached for a year. An unknown `/api`
-  route keeps its 404, a wrong method its 405, and a missing upload or asset is a 404. Without a build a page route is
-  a 404, as before.
+  deep link alike, gets `index.html` uncached, and a built file under `/assets` is cached for a year. A `POST` to a page
+  is a 405. An unknown `/api` route answers 404 whatever the method, with or without a build, and a known one with the
+  wrong method 405, a `GET` too (#229). A missing upload or asset is a 404. Without a build a page route is a 404, as
+  before.

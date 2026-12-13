@@ -4,7 +4,7 @@ import {
   Wine, Boxes, Library, Warehouse, Trophy, Crown,
   Compass, Globe, Gem, Heart, Sparkles, Flame,
   UserPlus, Users, TrendingUp, Tag, Handshake, ShoppingBag,
-  BookPlus, PenLine, NotebookPen, ScrollText,
+  BookPlus, PenLine, NotebookPen, ScrollText, Gavel, Landmark,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -34,6 +34,8 @@ const BADGE_ICONS: Record<BadgeType, LucideIcon> = {
   FirstReview: PenLine,
   Reviewer10: NotebookPen,
   Reviewer50: ScrollText,
+  FirstAuctionSold: Gavel,
+  Auctioneer5: Landmark,
 }
 
 const GOLD = '#C9A84C'

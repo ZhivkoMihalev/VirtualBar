@@ -8,7 +8,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import type { AxiosError } from 'axios'
-import { Camera, Heart, X, ChevronDown, ChevronUp, Minus, Plus } from 'lucide-react'
+import { Camera, Heart, X, ChevronDown, ChevronUp, Minus, Plus, Gavel } from 'lucide-react'
 import {
   toggleBottleLike,
   getBottleComments,
@@ -25,6 +25,7 @@ import { getReviews, addReview, updateReview, deleteReview } from '../api/review
 import { useAuth } from '../contexts/useAuth'
 import type { Bottle, BottleReview, FlavorTag, ReviewPayload, UpdateBottlePayload } from '../types'
 import BarcodeScannerDialog from './BarcodeScannerDialog'
+import StartAuctionDialog from './auctions/StartAuctionDialog'
 import PriceEstimateView from './PriceEstimateView'
 import ReviewsAggregate from './reviews/ReviewsAggregate'
 import ReviewCard from './reviews/ReviewCard'
@@ -821,6 +822,24 @@ function SaleSection({ bottle, userId }: { bottle: Bottle; userId: string }) {
   )
 }
 
+/** The owner puts free bottles of this entry, and of others, up for auction (#215); hidden when none is free. */
+function AuctionSection({ bottle }: { bottle: Bottle }) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+
+  if (bottle.quantity - bottle.reservedQuantity < 1) return null
+
+  return (
+    <div className="mb-5">
+      <Button variant="outline" onClick={() => setOpen(true)}>
+        <Gavel className="size-4" />
+        {t('bottle.startAuction')}
+      </Button>
+      <StartAuctionDialog bottle={bottle} open={open} onOpenChange={setOpen} />
+    </div>
+  )
+}
+
 function DeleteSection({ bottle, onDelete }: { bottle: Bottle; onDelete?: () => void }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -1219,6 +1238,7 @@ export default function BottleDetailPanel({
               <QuantitySection bottle={bottle} userId={userId} />
               <BarcodeSection bottle={bottle} userId={userId} />
               <SaleSection bottle={bottle} userId={userId} />
+              <AuctionSection bottle={bottle} />
               <DeleteSection bottle={bottle} onDelete={onDelete ?? onClose} />
             </>
           ) : (

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getNotifications, markNotificationRead } from '@/api/notificationsApi'
 import { addToBar, getSentOffers, skipAddToBar } from '@/api/offersApi'
+import i18n from '@/i18n'
 import bg from '@/i18n/bg.json'
 import NotificationBell from '@/components/NotificationBell'
 import type { NotificationItem } from '@/types'
@@ -34,8 +35,9 @@ async function openBell(notifications: NotificationItem[]) {
     notifications,
     unreadCount: notifications.filter(n => !n.isRead).length,
   })
-  renderWithProviders(<NotificationBell />)
+  const view = renderWithProviders(<NotificationBell />)
   await userEvent.click(await screen.findByRole('button', { name: bg.notifications.title }))
+  return view
 }
 
 describe('NotificationBell — adding a bought bottle (#218)', () => {
@@ -90,5 +92,42 @@ describe('NotificationBell — adding a bought bottle (#218)', () => {
 
     expect(await screen.findByText(bg.notifications.newFollower)).toBeInTheDocument()
     expect(getSentOffers).not.toHaveBeenCalled()
+  })
+})
+
+describe('NotificationBell — auctions (#215)', () => {
+  beforeEach(() => {
+    globalThis.ResizeObserver ??= class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+  })
+
+  const about = (type: NotificationItem['type'], overrides: Partial<NotificationItem> = {}) =>
+    addToBarQuestion('x', { type, actorDisplayName: 'Ivan', resourceId: 'auction-1', resourceName: 'Two Islays', ...overrides })
+
+  it('names the bidder of a first bid and opens the auction', async () => {
+    const { location } = await openBell([about('AuctionFirstBid')])
+
+    expect(await screen.findByText('Ivan')).toBeInTheDocument()
+    await userEvent.click(screen.getByText(i18n.t('notifications.auctionFirstBid', { title: 'Two Islays' })))
+
+    await waitFor(() => expect(location()).toBe('/auction/auction-1'))
+  })
+
+  it('names nobody when the bidder was outbid', async () => {
+    await openBell([about('AuctionOutbid')])
+
+    expect(await screen.findByText(i18n.t('notifications.auctionOutbid', { title: 'Two Islays' }))).toBeInTheDocument()
+    expect(screen.queryByText('Ivan')).not.toBeInTheDocument()
+  })
+
+  it('opens the auctions when the notification names none', async () => {
+    const { location } = await openBell([about('AuctionWon', { resourceId: undefined })])
+
+    await userEvent.click(await screen.findByText(i18n.t('notifications.auctionWon', { title: 'Two Islays' })))
+
+    await waitFor(() => expect(location()).toBe('/auctions'))
   })
 })

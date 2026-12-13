@@ -11,7 +11,7 @@ import {
   markAllNotificationsRead,
 } from '../api/notificationsApi'
 import { getSentOffers } from '../api/offersApi'
-import type { NotificationItem } from '../types'
+import type { AuctionNotificationType, NotificationItem, NotificationType } from '../types'
 import AddToBarChoice from './AddToBarChoice'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
@@ -29,6 +29,43 @@ function relativeTime(iso: string, t: TFunction): string {
   const days = Math.floor(hours / 24)
   return t('notifications.daysAgo', { count: days })
 }
+
+/** The text of each auction notification; `resourceName` is the auction's title, `resourceId` the auction (#215). */
+const AUCTION_TEXT_KEYS: Record<AuctionNotificationType, string> = {
+  AuctionStarted: 'notifications.auctionStarted',
+  AuctionWishListMatch: 'notifications.auctionWishListMatch',
+  AuctionFirstBid: 'notifications.auctionFirstBid',
+  AuctionOutbid: 'notifications.auctionOutbid',
+  AuctionEndingSoon: 'notifications.auctionEndingSoon',
+  AuctionWon: 'notifications.auctionWon',
+  AuctionLost: 'notifications.auctionLost',
+  AuctionEnded: 'notifications.auctionEnded',
+  AuctionCancelled: 'notifications.auctionCancelled',
+  AuctionBuyerBackedOut: 'notifications.auctionBuyerBackedOut',
+  AuctionLotOffered: 'notifications.auctionLotOffered',
+  AuctionLotOfferAnswered: 'notifications.auctionLotOfferAnswered',
+  AuctionSaleCompleted: 'notifications.auctionSaleCompleted',
+  AuctionDealCancelled: 'notifications.auctionDealCancelled',
+  AuctionDealRated: 'notifications.auctionDealRated',
+  AuctionAddToBarOffered: 'notifications.auctionAddToBarOffered',
+}
+
+/**
+ * Notifications that name no one: a badge and the bottle questions are the collector's own news, the job's auction
+ * notices name the seller only because a notification needs an actor, an admin's cancel is the platform's, and a
+ * higher bidder stays "Наддаващ N" to the other bidders (#215).
+ */
+const WITHOUT_ACTOR = new Set<NotificationType>([
+  'BadgeEarned',
+  'AddToBarOffered',
+  'AuctionOutbid',
+  'AuctionEndingSoon',
+  'AuctionWon',
+  'AuctionLost',
+  'AuctionEnded',
+  'AuctionCancelled',
+  'AuctionAddToBarOffered',
+])
 
 function describe(item: NotificationItem, t: TFunction): string {
   switch (item.type) {
@@ -104,6 +141,9 @@ function describe(item: NotificationItem, t: TFunction): string {
       return item.resourceName
         ? t('notifications.addToBarOffered', { bottle: item.resourceName })
         : t('notifications.addToBarOfferedNoName')
+    default:
+      // Every auction type names the auction's title (#215).
+      return t(AUCTION_TEXT_KEYS[item.type], { title: item.resourceName ?? '' })
   }
 }
 
@@ -132,6 +172,9 @@ function targetPath(item: NotificationItem): string | null {
     case 'ProductRequestApproved':
     case 'ProductRequestRejected':
       return '/profile'
+    default:
+      // Every auction type points at the auction (#215).
+      return item.resourceId ? `/auction/${item.resourceId}` : '/auctions'
   }
 }
 
@@ -238,8 +281,7 @@ export default function NotificationBell() {
                     className="block w-full px-4 py-3 text-left"
                   >
                     <div className="text-sm leading-snug text-foreground">
-                      {/* The badge and the bottle question are the collector's own news: no actor to name. */}
-                      {item.type !== 'BadgeEarned' && item.type !== 'AddToBarOffered' && (
+                      {!WITHOUT_ACTOR.has(item.type) && (
                         <>
                           <span className="font-medium text-primary">{item.actorDisplayName}</span>{' '}
                         </>

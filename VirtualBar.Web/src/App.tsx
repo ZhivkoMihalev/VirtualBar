@@ -24,6 +24,7 @@ const ProductPage = lazy(() => import('./pages/ProductPage'))
 const DistilleryPage = lazy(() => import('./pages/DistilleryPage'))
 const PublicBarPage = lazy(() => import('./pages/PublicBarPage'))
 const MarketplacePage = lazy(() => import('./pages/MarketplacePage'))
+const AuctionsPage = lazy(() => import('./pages/AuctionsPage'))
 const OffersPage = lazy(() => import('./pages/OffersPage'))
 const ProfilePage = lazy(() => import('./pages/ProfilePage'))
 const ProductRequestsAdminPage = lazy(() => import('./pages/ProductRequestsAdminPage'))
@@ -69,6 +70,7 @@ function AppRoutes() {
       <Route path="/product/:id" element={<ProductPage />} />
       <Route path="/distillery/:id" element={<DistilleryPage />} />
       <Route path="/marketplace" element={<MarketplacePage />} />
+      <Route path="/auctions" element={<AuctionsPage />} />
       <Route path="/bar/:userId" element={<PublicBarPage />} />
       <Route path="/login" element={isAuthenticated ? <Navigate to="/" replace /> : <LoginPage />} />
       <Route path="/register" element={isAuthenticated ? <Navigate to="/" replace /> : <RegisterPage />} />

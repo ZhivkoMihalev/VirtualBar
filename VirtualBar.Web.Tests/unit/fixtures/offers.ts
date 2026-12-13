@@ -32,7 +32,11 @@ export function offer(overrides: Partial<Offer> = {}): Offer {
 export function dealRating(overrides: Partial<DealRating> = {}): DealRating {
   return {
     id: nextId(),
+    kind: 'Offer',
     offerId: nextId(),
+    auctionDealId: null,
+    auctionId: null,
+    dealTitle: 'Lagavulin 16',
     raterId: nextId(),
     raterDisplayName: 'Buyer',
     raterAvatarUrl: null,

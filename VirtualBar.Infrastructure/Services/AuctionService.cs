@@ -428,11 +428,8 @@ public sealed class AuctionService(
     private async Task<Result<AuctionDetailDto>> DetailAsync(Guid auctionId, CancellationToken cancellationToken) =>
         Result<AuctionDetailDto>.Ok((await AuctionQueries.DetailAsync(db, auctionId, Viewer(), cancellationToken))!);
 
-    private AuctionQueries.Viewer Viewer() => new(
-        currentUser.IsAuthenticated ? currentUser.UserId : null,
-        Options.DefaultIncrementPercent,
-        dealRatingOptions.Value.RatingWindow,
-        Now);
+    private AuctionQueries.Viewer Viewer() =>
+        AuctionQueries.Viewer.Of(currentUser, Options, dealRatingOptions.Value, Now);
 
     private static string? Trimmed(string? value) =>
         string.IsNullOrWhiteSpace(value) ? null : value.Trim();

@@ -1,6 +1,8 @@
+using System.Data.Common;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.Logging;
 using Moq;
 using VirtualBar.Application.Interfaces;
 using VirtualBar.Domain.Entities;
@@ -40,6 +42,17 @@ internal static class AuctionTestSupport
     /// <summary>A second context on the same connection, as another request would have.</summary>
     public static AppDbContext OtherContext(AppDbContext db) =>
         new(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(db.Database.GetDbConnection()).Options);
+
+    /// <summary>A context on the same database as <paramref name="db"/> that runs <paramref name="interceptor"/>.</summary>
+    public static AppDbContext OtherContext(AppDbContext db, IInterceptor interceptor) =>
+        new(new DbContextOptionsBuilder<AppDbContext>()
+            .UseSqlite(db.Database.GetDbConnection())
+            .AddInterceptors(interceptor)
+            .Options);
+
+    /// <summary>A context on <paramref name="connection"/>: another instance or request, inside an interceptor.</summary>
+    public static AppDbContext ContextOn(DbConnection connection) =>
+        new(new DbContextOptionsBuilder<AppDbContext>().UseSqlite(connection).Options);
 
     public static ICurrentUser CurrentUser(Guid? userId, bool isAdmin = false)
     {
@@ -236,4 +249,75 @@ internal static class AuctionTestSupport
         db.SaveChanges();
         return deal;
     }
+
+    /// <summary>Whether a fan-out reached exactly these collectors, in any order.</summary>
+    public static bool Same(IEnumerable<Guid> ids, params Guid[] expected) =>
+        ids.Order().SequenceEqual(expected.Order());
+}
+
+/// <summary>
+/// Runs an action once, just before the first command whose SQL contains <paramref name="fragment"/>: what another
+/// request or instance does between a method's read and its update (or, if the action throws, a failing command).
+/// </summary>
+internal sealed class BeforeCommandInterceptor(string fragment, Func<DbConnection, Task> action) : DbCommandInterceptor
+{
+    private bool done;
+
+    public override async ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+        DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+    {
+        await RunAsync(command);
+        return result;
+    }
+
+    public override async ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(
+        DbCommand command, CommandEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+    {
+        await RunAsync(command);
+        return result;
+    }
+
+    private async Task RunAsync(DbCommand command)
+    {
+        if (done || !command.CommandText.Contains(fragment, StringComparison.Ordinal))
+            return;
+
+        done = true;
+        await action(command.Connection!);
+    }
+}
+
+/// <summary>
+/// Runs an action once, just before the first transaction starts: another instance that does the same work first, on
+/// the same connection, while no transaction is open on it yet.
+/// </summary>
+internal sealed class BeforeTransactionInterceptor(Func<DbConnection, Task> action) : DbTransactionInterceptor
+{
+    private bool done;
+
+    public override async ValueTask<InterceptionResult<DbTransaction>> TransactionStartingAsync(
+        DbConnection connection, TransactionStartingEventData eventData, InterceptionResult<DbTransaction> result, CancellationToken cancellationToken = default)
+    {
+        if (!done)
+        {
+            done = true;
+            await action(connection);
+        }
+
+        return result;
+    }
+}
+
+/// <summary>A logger that keeps what was logged, so a test can see that a failure was logged and not thrown.</summary>
+internal sealed class ListLogger<T> : ILogger<T>
+{
+    public List<(LogLevel Level, string Message, Exception? Exception)> Entries { get; } = [];
+
+    public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+    public bool IsEnabled(LogLevel logLevel) => true;
+
+    public void Log<TState>(
+        LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+        Entries.Add((logLevel, formatter(state, exception), exception));
 }

@@ -1,7 +1,10 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using VirtualBar.Application.Common;
 using VirtualBar.Application.DTOs.Auctions;
 using VirtualBar.Application.DTOs.Ratings;
+using VirtualBar.Application.Interfaces;
+using VirtualBar.Application.Options;
 using VirtualBar.Domain.Entities;
 using VirtualBar.Domain.Enums;
 using VirtualBar.Infrastructure.Persistence;
@@ -16,13 +19,32 @@ namespace VirtualBar.Infrastructure.Services;
 internal static class AuctionQueries
 {
     /// <summary>Who reads an auction: a visitor (no id), a collector, or the seller; and the settings the page depends on.</summary>
-    internal sealed record Viewer(Guid? UserId, int IncrementPercent, TimeSpan RatingWindow, DateTime Now);
+    internal sealed record Viewer(Guid? UserId, int IncrementPercent, TimeSpan RatingWindow, DateTime Now)
+    {
+        /// <summary>The current user as the viewer, a visitor when nobody is logged in.</summary>
+        public static Viewer Of(ICurrentUser currentUser, AuctionOptions auctionOptions, DealRatingOptions dealRatingOptions, DateTime now) => new(
+            currentUser.IsAuthenticated ? currentUser.UserId : null,
+            auctionOptions.DefaultIncrementPercent,
+            dealRatingOptions.RatingWindow,
+            now);
+    }
 
     /// <summary>A bid as the reads need it.</summary>
     internal sealed record BidRow(Guid BidderId, string BidderDisplayName, decimal Amount, DateTime PlacedAt);
 
     /// <summary>The bidder the seller may offer the lot to next, and their highest bid.</summary>
     internal sealed record NextBidderRow(Guid BidderId, string DisplayName, int Number, decimal Price);
+
+    /// <summary>
+    /// The deal that waits for its seller's decision: its buyer backed out, or a next bidder said no or let the offer
+    /// pass, and the seller has not decided since. An auction has at most one: every decision, the seller's or the
+    /// job's, stamps <c>SellerDecidedAt</c> before a new deal is made, so it is always the auction's latest deal.
+    /// </summary>
+    internal static readonly Expression<Func<AuctionDeal, bool>> DealAwaitingSeller = d =>
+        !d.IsDeleted && d.SellerDecidedAt == null
+        && ((d.Status == AuctionDealStatus.Cancelled && d.CancelledByBuyer)
+            || d.Status == AuctionDealStatus.Declined
+            || d.Status == AuctionDealStatus.Expired);
 
     private sealed class CardRow
     {

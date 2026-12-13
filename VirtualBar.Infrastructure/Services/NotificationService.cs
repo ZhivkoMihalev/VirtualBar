@@ -142,4 +142,28 @@ public sealed class NotificationService(
 
         await db.SaveChangesAsync(cancellationToken);
     }
+
+    public async Task CreateBulkAsActorAsync(Guid actorId, IEnumerable<Guid> recipientIds, NotificationType type, Guid? resourceId, string? resourceName, CancellationToken cancellationToken)
+    {
+        var actorDisplayName = await db.Users
+            .Where(u => u.Id == actorId)
+            .Select(u => u.DisplayName)
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (actorDisplayName is null)
+            return;
+
+        db.Notifications.AddRange(recipientIds.Select(recipientId => new Notification
+        {
+            UserId = recipientId,
+            Type = type,
+            ActorId = actorId,
+            ActorDisplayName = actorDisplayName,
+            ResourceId = resourceId,
+            ResourceName = resourceName,
+            IsRead = false,
+        }));
+
+        await db.SaveChangesAsync(cancellationToken);
+    }
 }

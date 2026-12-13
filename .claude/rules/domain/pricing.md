@@ -51,10 +51,10 @@ fabricated number.
 - `InternalMarketPriceProvider` (`PriceSource.Internal`) — our own listings + accepted offers (completed deals, #130) matched by
   `ProductKey`;
   confidence by sample count.
+  - A completed offer counts whatever became of the seller's entry: `BottleTransfer` soft-deletes it with its last
+    bottle, but it still says what was sold (#227). A listing counts only on a live bottle.
   - Also the completed auction deals of a lot of exactly one bottle (#215), at the deal's price in the auction's
     currency; a larger lot has no price of one bottle. The sold entry may be gone from the seller's bar and still counts.
-  - Known gap: #227. A completed offer whose seller's entry was sold out is left out (`!o.Bottle.IsDeleted`), although
-    `BottleTransfer` soft-deletes the entry with its last bottle.
 - `PriceEstimationService` (orchestrator) — read-through `PriceSnapshot` cache (5-day TTL).
   - On a miss/stale snapshot it tries **Claude first, then Internal** as fallback, and caches the chosen estimate.
   - Collection value sums **Sealed** bottles only, each scaled by the bottle's `Quantity`.

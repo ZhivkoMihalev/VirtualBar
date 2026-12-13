@@ -8,8 +8,9 @@ using VirtualBar.Infrastructure.Persistence;
 namespace VirtualBar.Infrastructure.Services;
 
 /// <summary>
-/// Reads the deal ratings (#128) for the ratings themselves, the offers lists and the listings, so all of them agree
-/// on when a rating shows: once the other side has rated the deal too, or once its rating window has closed.
+/// Reads the deal ratings (#128) for the ratings themselves, the offers lists, the auction pages and the listings, so all
+/// of them agree on when a rating shows: once the other side has rated the deal too, or once its rating window has
+/// closed. A deal is an offer or an auction's lot (#215); a summary counts both.
 /// </summary>
 public static class DealRatingQueries
 {
@@ -18,7 +19,15 @@ public static class DealRatingQueries
     {
         public Guid Id { get; set; }
 
-        public Guid OfferId { get; set; }
+        public DealKind Kind { get; set; }
+
+        public Guid? OfferId { get; set; }
+
+        public Guid? AuctionDealId { get; set; }
+
+        public Guid? AuctionId { get; set; }
+
+        public string DealTitle { get; set; } = string.Empty;
 
         public Guid RaterId { get; set; }
 
@@ -50,7 +59,11 @@ public static class DealRatingQueries
             .Select(r => new Row
             {
                 Id = r.Id,
-                OfferId = r.OfferId ?? Guid.Empty,
+                Kind = r.AuctionDealId != null ? DealKind.Auction : DealKind.Offer,
+                OfferId = r.OfferId,
+                AuctionDealId = r.AuctionDealId,
+                AuctionId = r.AuctionDealId != null ? r.AuctionDeal!.AuctionId : null,
+                DealTitle = r.AuctionDealId != null ? r.AuctionDeal!.Auction.Title : r.Offer!.Bottle.Name,
                 RaterId = r.RaterId,
                 RaterDisplayName = r.Rater.DisplayName,
                 RaterAvatarUrl = r.Rater.AvatarUrl,
@@ -58,9 +71,17 @@ public static class DealRatingQueries
                 RatedAs = r.RatedAs,
                 Stars = r.Stars,
                 Comment = r.Comment,
-                DealCompleted = r.Offer!.Status == OfferStatus.Accepted,
-                DealEndedAt = r.Offer!.Status == OfferStatus.Accepted ? r.Offer.CompletedAt : r.Offer.CancelledAt,
-                OtherSideRated = db.DealRatings.Any(o => o.OfferId == r.OfferId && o.RaterId != r.RaterId && !o.IsDeleted),
+                DealCompleted = r.AuctionDealId != null
+                    ? r.AuctionDeal!.Status == AuctionDealStatus.Completed
+                    : r.Offer!.Status == OfferStatus.Accepted,
+                DealEndedAt = r.AuctionDealId != null
+                    ? (r.AuctionDeal!.Status == AuctionDealStatus.Completed ? r.AuctionDeal.CompletedAt : r.AuctionDeal.CancelledAt)
+                    : (r.Offer!.Status == OfferStatus.Accepted ? r.Offer.CompletedAt : r.Offer.CancelledAt),
+                // The other side of the same deal; a rating of the other kind has no id of this one's kind, so a null
+                // id never pairs two deals.
+                OtherSideRated = db.DealRatings.Any(o => o.RaterId != r.RaterId && !o.IsDeleted
+                    && ((r.OfferId != null && o.OfferId == r.OfferId)
+                        || (r.AuctionDealId != null && o.AuctionDealId == r.AuctionDealId))),
                 CreatedAt = r.CreatedAt,
             });
 
@@ -96,18 +117,31 @@ public static class DealRatingQueries
         AppDbContext db, Guid raterId, List<Guid> offerIds, TimeSpan window, CancellationToken cancellationToken)
     {
         var rows = await Rows(db)
-            .Where(r => r.RaterId == raterId && offerIds.Contains(r.OfferId))
+            .Where(r => r.RaterId == raterId && r.OfferId != null && offerIds.Contains(r.OfferId.Value))
             .ToListAsync(cancellationToken);
 
-        var isShown = IsShown(DateTime.UtcNow, window).Compile();
+        return ToDtos(rows, r => r.OfferId!.Value, window);
+    }
 
-        return rows.ToDictionary(r => r.OfferId, r => ToDto(r, isShown(r)));
+    /// <summary>The ratings <paramref name="raterId"/> gave the auction deals of <paramref name="dealIds"/>, by deal (#215).</summary>
+    public static async Task<Dictionary<Guid, DealRatingDto>> OwnAuctionRatingsAsync(
+        AppDbContext db, Guid raterId, List<Guid> dealIds, TimeSpan window, CancellationToken cancellationToken)
+    {
+        var rows = await Rows(db)
+            .Where(r => r.RaterId == raterId && r.AuctionDealId != null && dealIds.Contains(r.AuctionDealId.Value))
+            .ToListAsync(cancellationToken);
+
+        return ToDtos(rows, r => r.AuctionDealId!.Value, window);
     }
 
     public static DealRatingDto ToDto(Row row, bool isShown) => new()
     {
         Id = row.Id,
+        Kind = row.Kind,
         OfferId = row.OfferId,
+        AuctionDealId = row.AuctionDealId,
+        AuctionId = row.AuctionId,
+        DealTitle = row.DealTitle,
         RaterId = row.RaterId,
         RaterDisplayName = row.RaterDisplayName,
         RaterAvatarUrl = row.RaterAvatarUrl,
@@ -119,4 +153,10 @@ public static class DealRatingQueries
         IsShown = isShown,
         CreatedAt = row.CreatedAt,
     };
+
+    private static Dictionary<Guid, DealRatingDto> ToDtos(List<Row> rows, Func<Row, Guid> dealIdOf, TimeSpan window)
+    {
+        var isShown = IsShown(DateTime.UtcNow, window).Compile();
+        return rows.ToDictionary(dealIdOf, r => ToDto(r, isShown(r)));
+    }
 }

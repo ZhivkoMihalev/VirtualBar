@@ -239,6 +239,61 @@ public sealed class AuctionServiceTests
             NotificationType.AuctionStarted, result.Data!.Id, "Lagavulin 16", CancellationToken.None), Times.Once);
     }
 
+    private static void SeedWish(
+        AppDbContext db, Guid userId, Guid? productId = null, SpiritCategory? category = null, bool isDeleted = false)
+    {
+        db.WishListItems.Add(new WishListItem { UserId = userId, ProductId = productId, Category = category, IsDeleted = isDeleted });
+        db.SaveChanges();
+    }
+
+    [Fact]
+    public async Task StartAsync_TellsOnceEachCollectorWhoseWishABottleOfTheLotFulfils()
+    {
+        await using var db = CreateSqliteDbContext();
+        var seller = SeedUser(db, "Seller");
+        var productWisher = SeedUser(db, "Product wisher");
+        var rumWisher = SeedUser(db, "Rum wisher");
+        var bothWisher = SeedUser(db, "Both wisher");
+        var cognacWisher = SeedUser(db, "Cognac wisher");
+        var formerWisher = SeedUser(db, "Former wisher");
+        var product = SeedProduct(db);
+        var whisky = SeedBottle(db, seller.Id, productId: product.Id);
+        var rum = SeedBottle(db, seller.Id, name: "Foursquare 2004", category: SpiritCategory.Rum);
+        SeedWish(db, productWisher.Id, productId: product.Id);
+        SeedWish(db, rumWisher.Id, category: SpiritCategory.Rum);
+        SeedWish(db, bothWisher.Id, category: SpiritCategory.Whisky);
+        SeedWish(db, bothWisher.Id, category: SpiritCategory.Rum);
+        SeedWish(db, cognacWisher.Id, category: SpiritCategory.Cognac);
+        SeedWish(db, formerWisher.Id, category: SpiritCategory.Rum, isDeleted: true);
+        SeedWish(db, seller.Id, category: SpiritCategory.Whisky);
+        var notifications = new Mock<INotificationService>();
+
+        var result = await CreateService(db, seller.Id, notificationService: notifications.Object)
+            .StartAsync(StartRequest((whisky.Id, 1), (rum.Id, 1)), CancellationToken.None);
+
+        notifications.Verify(n => n.CreateBulkAsync(
+            It.Is<IEnumerable<Guid>>(ids => Same(ids, productWisher.Id, rumWisher.Id, bothWisher.Id)),
+            NotificationType.AuctionWishListMatch, result.Data!.Id, "The lot", CancellationToken.None), Times.Once);
+    }
+
+    [Fact]
+    public async Task StartAsync_WhenNobodyWishesForTheLot_TellsNobody()
+    {
+        await using var db = CreateSqliteDbContext();
+        var seller = SeedUser(db, "Seller");
+        var other = SeedUser(db, "Other");
+        SeedWish(db, other.Id, category: SpiritCategory.Gin);
+        var bottle = SeedBottle(db, seller.Id);
+        var notifications = new Mock<INotificationService>();
+
+        await CreateService(db, seller.Id, notificationService: notifications.Object)
+            .StartAsync(StartRequest((bottle.Id, 1)), CancellationToken.None);
+
+        notifications.Verify(n => n.CreateBulkAsync(
+            It.Is<IEnumerable<Guid>>(ids => !ids.Any()),
+            NotificationType.AuctionWishListMatch, It.IsAny<Guid?>(), It.IsAny<string?>(), CancellationToken.None), Times.Once);
+    }
+
     [Fact]
     public async Task StartAsync_AnswersTheSellersView()
     {
@@ -850,6 +905,58 @@ public sealed class AuctionServiceTests
         Assert.Null(nextPage.Deal.RatingClosesAt);
     }
 
+    private static void SeedDealRating(AppDbContext db, AuctionDeal deal, Guid raterId, Guid ratedUserId, DealRole ratedAs, int stars)
+    {
+        db.DealRatings.Add(new DealRating
+        {
+            AuctionDealId = deal.Id,
+            RaterId = raterId,
+            RatedUserId = ratedUserId,
+            RatedAs = ratedAs,
+            Stars = stars,
+        });
+        db.SaveChanges();
+    }
+
+    [Fact]
+    public async Task GetAsync_ForEachSideOfTheDeal_ShowsTheirOwnRatingOnly()
+    {
+        await using var db = CreateSqliteDbContext();
+        var seller = SeedUser(db, "Seller");
+        var winner = SeedUser(db, "Winner");
+        var bottle = SeedBottle(db, seller.Id, isDeleted: true);
+        var auction = SeedAuction(db, seller.Id, [(bottle.Id, 1)], status: AuctionStatus.Sold, currentPrice: 200m, leadingBidderId: winner.Id, bidsCount: 1);
+        SeedBid(db, auction.Id, winner.Id, 200m);
+        var deal = SeedDeal(db, auction.Id, winner.Id, 200m, AuctionDealStatus.Completed, completedAt: Now.AddHours(-2));
+        SeedDealRating(db, deal, winner.Id, seller.Id, DealRole.Seller, 4);
+
+        var winnersPage = (await CreateService(db, winner.Id).GetAsync(auction.Id, CancellationToken.None)).Data!;
+        var sellersPage = (await CreateService(db, seller.Id).GetAsync(auction.Id, CancellationToken.None)).Data!;
+
+        Assert.Equal((4, DealRole.Seller, false), (winnersPage.Deal!.MyRating!.Stars, winnersPage.Deal.MyRating.RatedAs, winnersPage.Deal.MyRating.IsShown));
+        Assert.Null(sellersPage.Deal!.MyRating);
+        Assert.Null(Assert.Single(sellersPage.Deals).MyRating);
+    }
+
+    [Fact]
+    public async Task GetAsync_WhenBothSidesRated_ShowsTheSellerTheirRatingAsShownOnEveryDeal()
+    {
+        await using var db = CreateSqliteDbContext();
+        var seller = SeedUser(db, "Seller");
+        var winner = SeedUser(db, "Winner");
+        var bottle = SeedBottle(db, seller.Id, isDeleted: true);
+        var auction = SeedAuction(db, seller.Id, [(bottle.Id, 1)], status: AuctionStatus.Sold, currentPrice: 200m, leadingBidderId: winner.Id, bidsCount: 1);
+        SeedBid(db, auction.Id, winner.Id, 200m);
+        var deal = SeedDeal(db, auction.Id, winner.Id, 200m, AuctionDealStatus.Completed, completedAt: Now.AddHours(-2));
+        SeedDealRating(db, deal, winner.Id, seller.Id, DealRole.Seller, 4);
+        SeedDealRating(db, deal, seller.Id, winner.Id, DealRole.Buyer, 5);
+
+        var page = (await CreateService(db, seller.Id).GetAsync(auction.Id, CancellationToken.None)).Data!;
+
+        Assert.Equal((5, true), (page.Deal!.MyRating!.Stars, page.Deal.MyRating.IsShown));
+        Assert.Equal(5, Assert.Single(page.Deals).MyRating!.Stars);
+    }
+
     [Fact]
     public async Task GetAsync_ForTheSeller_ShowsTheLatestDealEveryDealAndThePendingDecision()
     {
@@ -1071,7 +1178,7 @@ public sealed class AuctionServiceTests
     }
 
     [Fact]
-    public async Task ListBiddingAsync_ListsWhatTheCallerBidOnOrWatchesRunningFirstWithTheirDeal()
+    public async Task ListBiddingAsync_ListsWhatTheCallerBidOnOrWatchesRunningFirstWithTheirDealAndRating()
     {
         await using var db = CreateSqliteDbContext();
         var seller = SeedUser(db, "Seller");
@@ -1087,11 +1194,13 @@ public sealed class AuctionServiceTests
         SeedBid(db, wonEarlier.Id, me.Id, 100m);
         SeedBid(db, lostLater.Id, me.Id, 100m);
         var deal = SeedDeal(db, wonEarlier.Id, me.Id, 100m, AuctionDealStatus.Completed, completedAt: Now, barChoice: OfferBarChoice.Pending);
+        SeedDealRating(db, deal, me.Id, seller.Id, DealRole.Seller, 3);
 
         var cards = (await CreateService(db, me.Id).ListBiddingAsync(CancellationToken.None)).Data!;
 
         Assert.Equal(["Bid on", "Watched", "Lost later", "Won earlier"], cards.Select(c => c.Title));
         Assert.Equal((deal.Id, OfferBarChoice.Pending), (cards[3].Deal!.Id, cards[3].Deal!.BarChoice));
+        Assert.Equal(3, cards[3].Deal!.MyRating!.Stars);
         Assert.Null(cards[0].Deal);
     }
 

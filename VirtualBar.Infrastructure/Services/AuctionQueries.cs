@@ -118,6 +118,7 @@ internal static class AuctionQueries
         var deals = withDeals && viewer.UserId is not null
             ? await DealsAsync(db, rows.Select(r => r.Id).ToList(), cancellationToken)
             : [];
+        var myRatings = await MyRatingsAsync(db, deals, viewer, cancellationToken);
 
         return rows.Select(r => new AuctionCardDto
         {
@@ -130,7 +131,7 @@ internal static class AuctionQueries
             BidsCount = r.BidsCount,
             EndsAt = r.EndsAt,
             Status = r.Status,
-            Deal = ViewersDeal(deals.Where(d => d.AuctionId == r.Id).ToList(), r.SellerId, r.Currency, viewer),
+            Deal = ViewersDeal(deals.Where(d => d.AuctionId == r.Id).ToList(), r.SellerId, r.Currency, viewer, myRatings),
         }).ToList();
     }
 
@@ -209,6 +210,7 @@ internal static class AuctionQueries
 
         var isSeller = viewer.UserId == auction.SellerId;
         var deals = viewer.UserId is null ? [] : await DealsAsync(db, [auctionId], cancellationToken);
+        var myRatings = await MyRatingsAsync(db, deals, viewer, cancellationToken);
 
         var isWatching = viewer.UserId is Guid watcherId
             && await db.AuctionWatches.AnyAsync(w => w.AuctionId == auctionId && w.UserId == watcherId, cancellationToken);
@@ -267,9 +269,9 @@ internal static class AuctionQueries
             IsWatching = isWatching,
             CanEdit = isSeller && running && auction.BidsCount == 0,
             ServerNow = viewer.Now,
-            Deal = ViewersDeal(deals, auction.SellerId, auction.Currency, viewer),
+            Deal = ViewersDeal(deals, auction.SellerId, auction.Currency, viewer, myRatings),
             Deals = isSeller
-                ? deals.OrderByDescending(d => d.CreatedAt).Select(d => ToDto(d, auction.Currency, viewer)).ToList()
+                ? deals.OrderByDescending(d => d.CreatedAt).Select(d => ToDto(d, auction.Currency, viewer, myRatings)).ToList()
                 : [],
             PendingSellerDecision = isSeller ? PendingDecision(auction.Status, deals, bids, numbers) : null,
         };
@@ -340,7 +342,8 @@ internal static class AuctionQueries
             || deal.Status is AuctionDealStatus.Declined or AuctionDealStatus.Expired);
 
     /// <summary>The viewer's deal: their own as a buyer, the latest as the seller; null for anyone else.</summary>
-    private static AuctionDealDto? ViewersDeal(List<DealRow> deals, Guid sellerId, string currency, Viewer viewer)
+    private static AuctionDealDto? ViewersDeal(
+        List<DealRow> deals, Guid sellerId, string currency, Viewer viewer, Dictionary<Guid, DealRatingDto> myRatings)
     {
         if (viewer.UserId is not Guid viewerId)
             return null;
@@ -349,10 +352,17 @@ internal static class AuctionQueries
             ? deals.OrderByDescending(d => d.CreatedAt).FirstOrDefault()
             : deals.FirstOrDefault(d => d.BuyerId == viewerId);
 
-        return deal is null ? null : ToDto(deal, currency, viewer);
+        return deal is null ? null : ToDto(deal, currency, viewer, myRatings);
     }
 
-    private static AuctionDealDto ToDto(DealRow deal, string currency, Viewer viewer) => new()
+    /// <summary>The viewer's own ratings of <paramref name="deals"/>, by deal; none for a visitor.</summary>
+    private static async Task<Dictionary<Guid, DealRatingDto>> MyRatingsAsync(
+        AppDbContext db, List<DealRow> deals, Viewer viewer, CancellationToken cancellationToken) =>
+        viewer.UserId is Guid viewerId && deals.Count > 0
+            ? await DealRatingQueries.OwnAuctionRatingsAsync(db, viewerId, deals.Select(d => d.Id).ToList(), viewer.RatingWindow, cancellationToken)
+            : [];
+
+    private static AuctionDealDto ToDto(DealRow deal, string currency, Viewer viewer, Dictionary<Guid, DealRatingDto> myRatings) => new()
     {
         Id = deal.Id,
         AuctionId = deal.AuctionId,
@@ -370,6 +380,7 @@ internal static class AuctionQueries
         CancelledByBuyer = deal.CancelledByBuyer,
         SellerDecisionDueAt = deal.SellerDecidedAt is null ? deal.SellerDecisionDueAt : null,
         RatingClosesAt = DealRatingLimits.RatingClosesAt(deal.Status, deal.CompletedAt, deal.CancelledAt, viewer.RatingWindow),
+        MyRating = myRatings.GetValueOrDefault(deal.Id),
     };
 
     private static Task<List<DealRow>> DealsAsync(AppDbContext db, List<Guid> auctionIds, CancellationToken cancellationToken) =>

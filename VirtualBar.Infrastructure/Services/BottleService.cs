@@ -36,14 +36,15 @@ public sealed class BottleService(
             .ThenByDescending(b => b.CreatedAt)
             .ToListAsync(cancellationToken);
 
-        return Result<List<BottleDto>>.Ok(
+        return Result<List<BottleDto>>.Ok(await WithAuctionsAsync(
             bottles.Select(b => ForViewer(MapToDto(
                 b,
                 b.Likes.Count,
                 b.Comments.Count,
                 b.Reviews.Any() ? Math.Round(b.Reviews.Average(r => (double)r.Score), 1) : (double?)null,
                 b.Reviews.Count,
-                b.User.DisplayName))).ToList());
+                b.User.DisplayName))).ToList(),
+            cancellationToken));
     }
 
     public async Task<Result<BottleDto>> GetBottleByIdAsync(Guid bottleId, CancellationToken cancellationToken)
@@ -61,13 +62,15 @@ public sealed class BottleService(
         if (bottle is null)
             return Result<BottleDto>.NotFound("Bottle not found.");
 
-        return Result<BottleDto>.Ok(ForViewer(MapToDto(
+        var dto = ForViewer(MapToDto(
             bottle,
             bottle.Likes.Count,
             bottle.Comments.Count,
             bottle.Reviews.Any() ? Math.Round(bottle.Reviews.Average(r => (double)r.Score), 1) : (double?)null,
             bottle.Reviews.Count,
-            bottle.User.DisplayName)));
+            bottle.User.DisplayName));
+
+        return Result<BottleDto>.Ok((await WithAuctionsAsync([dto], cancellationToken))[0]);
     }
 
     public async Task<Result<BottleDto>> AddBottleAsync(AddBottleRequest request, CancellationToken cancellationToken)
@@ -280,15 +283,8 @@ public sealed class BottleService(
         var notificationName = await BottleNotificationName.OfAsync(db, bottle, cancellationToken);
         await notificationService.CreateBulkAsync(followerIds, NotificationType.BottleListedForSale, bottle.Id, notificationName, cancellationToken);
 
-        var matchingUserIds = await db.WishListItems
-            .Where(w => !w.IsDeleted
-                && w.UserId != currentUser.UserId
-                && (w.Category == null || w.Category == bottle.Category)
-                && (w.DistilleryId == null || w.DistilleryId == bottle.DistilleryId)
-                && (w.ProductId == null || w.ProductId == bottle.ProductId))
-            .Select(w => w.UserId)
-            .Distinct()
-            .ToListAsync(cancellationToken);
+        var matchingUserIds = await WishListMatching.CollectorsWishingForAsync(
+            db, currentUser.UserId, bottle.Category, bottle.DistilleryId, bottle.ProductId, cancellationToken);
 
         await notificationService.CreateBulkAsync(matchingUserIds, NotificationType.WishListMatch, bottle.Id, notificationName, cancellationToken);
 
@@ -349,7 +345,7 @@ public sealed class BottleService(
         var ratings = await DealRatingQueries.SummariesAsync(
             db, bottles.Select(b => b.UserId).Distinct().ToList(), dealRatingOptions.Value.RatingWindow, cancellationToken);
 
-        return Result<List<BottleDto>>.Ok(
+        return Result<List<BottleDto>>.Ok(await WithAuctionsAsync(
             bottles
             .Select(b =>
             {
@@ -367,7 +363,30 @@ public sealed class BottleService(
                     : null;
                 return dto;
             })
-            .ToList());
+            .ToList(),
+            cancellationToken));
+    }
+
+    /// <summary>
+    /// Gives each bottle the running auction whose lot holds bottles of it (#215). An auction the job has not closed yet
+    /// still holds them: its bottles stay reserved until it does.
+    /// </summary>
+    private async Task<List<BottleDto>> WithAuctionsAsync(List<BottleDto> bottles, CancellationToken cancellationToken)
+    {
+        var bottleIds = bottles.Select(b => b.Id).ToList();
+        var items = await db.AuctionItems
+            .Where(i => bottleIds.Contains(i.BottleId) && !i.Auction.IsDeleted && i.Auction.Status == AuctionStatus.Active)
+            .Select(i => new { i.BottleId, i.AuctionId })
+            .ToListAsync(cancellationToken);
+
+        var auctionOf = items
+            .GroupBy(i => i.BottleId)
+            .ToDictionary(g => g.Key, g => (Guid?)g.First().AuctionId);
+
+        foreach (var bottle in bottles)
+            bottle.AuctionId = auctionOf.GetValueOrDefault(bottle.Id);
+
+        return bottles;
     }
 
     /// <summary>

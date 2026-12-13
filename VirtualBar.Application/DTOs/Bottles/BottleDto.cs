@@ -67,6 +67,12 @@ public sealed class BottleDto
 
     public List<BottleImageDto> Images { get; set; } = [];
 
+    /// <summary>
+    /// The running auction whose lot holds bottles of this entry (#215), for everyone, since auctions are public; null
+    /// when none does. An entry in more than one auction names one of them.
+    /// </summary>
+    public Guid? AuctionId { get; set; }
+
     /// <summary>The seller of the completed deal this bottle came from (#130); null for a bottle added by hand.</summary>
     public Guid? AcquiredFromUserId { get; set; }
 

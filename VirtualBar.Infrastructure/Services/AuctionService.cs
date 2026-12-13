@@ -79,6 +79,21 @@ public sealed class AuctionService(
 
         await notificationService.CreateBulkAsync(followerIds, NotificationType.AuctionStarted, auction.Id, auction.Title, cancellationToken);
 
+        // One notice per collector whose wish any bottle of the lot fulfils, by the rule a listing uses.
+        var bottleIds = request.Items.Select(i => i.BottleId).ToList();
+        var kinds = await db.Bottles
+            .Where(b => bottleIds.Contains(b.Id))
+            .Select(b => new { b.Category, b.DistilleryId, b.ProductId })
+            .Distinct()
+            .ToListAsync(cancellationToken);
+
+        var wishing = new HashSet<Guid>();
+        foreach (var kind in kinds)
+            wishing.UnionWith(await WishListMatching.CollectorsWishingForAsync(
+                db, currentUser.UserId, kind.Category, kind.DistilleryId, kind.ProductId, cancellationToken));
+
+        await notificationService.CreateBulkAsync(wishing, NotificationType.AuctionWishListMatch, auction.Id, auction.Title, cancellationToken);
+
         return await DetailAsync(auction.Id, cancellationToken);
     }
 

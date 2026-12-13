@@ -3175,4 +3175,95 @@ public sealed class BottleServiceTests
     }
 
     #endregion
+
+    #region The running auction of a bottle (#215)
+
+    /// <summary>An auction of the owner's that holds one bottle of each entry of <paramref name="bottleIds"/>.</summary>
+    private static Auction SeedAuction(
+        AppDbContext db, Guid sellerId, AuctionStatus status = AuctionStatus.Active, bool isDeleted = false, params Guid[] bottleIds)
+    {
+        var auction = new Auction
+        {
+            SellerId = sellerId,
+            Title = "Lot",
+            Currency = "EUR",
+            StartingPrice = 100m,
+            StartsAt = DateTime.UtcNow.AddDays(-1),
+            EndsAt = DateTime.UtcNow.AddDays(6),
+            Status = status,
+            TermsAcceptedAt = DateTime.UtcNow.AddDays(-1),
+            IsDeleted = isDeleted,
+            Items = bottleIds.Select((bottleId, position) => new AuctionItem { BottleId = bottleId, Quantity = 1, Position = position }).ToList(),
+        };
+        db.Auctions.Add(auction);
+        db.SaveChanges();
+        return auction;
+    }
+
+    [Fact]
+    public async Task GetBottlesByUserAsync_GivesEachBottleItsRunningAuctionEvenForAVisitor()
+    {
+        var db = CreateDbContext();
+        var owner = SeedUser(db);
+        var running = SeedBottle(db, owner.Id, name: "Running", displayOrder: 0);
+        var sold = SeedBottle(db, owner.Id, name: "Sold", displayOrder: 1);
+        var cancelled = SeedBottle(db, owner.Id, name: "Cancelled", displayOrder: 2);
+        var deleted = SeedBottle(db, owner.Id, name: "Deleted", displayOrder: 3);
+        SeedBottle(db, owner.Id, name: "Never", displayOrder: 4);
+        var auction = SeedAuction(db, owner.Id, bottleIds: running.Id);
+        SeedAuction(db, owner.Id, AuctionStatus.Sold, bottleIds: sold.Id);
+        SeedAuction(db, owner.Id, AuctionStatus.Cancelled, bottleIds: cancelled.Id);
+        SeedAuction(db, owner.Id, isDeleted: true, bottleIds: deleted.Id);
+        var service = CreateBottleService(db, Guid.Empty, isAuthenticated: false);
+
+        var bottles = (await service.GetBottlesByUserAsync(owner.Id, CancellationToken.None)).Data!;
+
+        Assert.Equal([auction.Id, null, null, null, null], bottles.Select(b => b.AuctionId));
+    }
+
+    [Fact]
+    public async Task GetBottleByIdAsync_WhenTheBottleIsInARunningAuction_GivesItTheAuction()
+    {
+        var db = CreateDbContext();
+        var owner = SeedUser(db);
+        var bottle = SeedBottle(db, owner.Id, quantity: 2);
+        var other = SeedBottle(db, owner.Id, name: "Other");
+        var auction = SeedAuction(db, owner.Id, bottleIds: [bottle.Id, other.Id]);
+        SeedAuction(db, owner.Id, bottleIds: bottle.Id);
+        var service = CreateBottleService(db, owner.Id);
+
+        var result = await service.GetBottleByIdAsync(bottle.Id, CancellationToken.None);
+
+        Assert.NotNull(result.Data!.AuctionId);
+        Assert.Equal(auction.Id, (await service.GetBottleByIdAsync(other.Id, CancellationToken.None)).Data!.AuctionId);
+    }
+
+    [Fact]
+    public async Task GetBottleByIdAsync_WhenTheBottleIsInNoAuction_HasNone()
+    {
+        var db = CreateDbContext();
+        var owner = SeedUser(db);
+        var bottle = SeedBottle(db, owner.Id);
+        var service = CreateBottleService(db, owner.Id);
+
+        var result = await service.GetBottleByIdAsync(bottle.Id, CancellationToken.None);
+
+        Assert.Null(result.Data!.AuctionId);
+    }
+
+    [Fact]
+    public async Task GetMarketplaceAsync_WhenAListedEntryHasBottlesInAnAuction_GivesItTheAuction()
+    {
+        var db = CreateDbContext();
+        var owner = SeedUser(db, "Owner");
+        var listed = SeedBottle(db, owner.Id, isForSale: true, askingPrice: 150m, currency: "EUR", quantity: 3, forSaleQuantity: 1);
+        var auction = SeedAuction(db, owner.Id, bottleIds: listed.Id);
+        var service = CreateBottleService(db, SeedUser(db, "Visitor").Id);
+
+        var result = await service.GetMarketplaceAsync(new MarketplaceQuery(), CancellationToken.None);
+
+        Assert.Equal(auction.Id, Assert.Single(result.Data!).AuctionId);
+    }
+
+    #endregion
 }

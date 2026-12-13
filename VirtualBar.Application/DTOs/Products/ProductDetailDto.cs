@@ -1,3 +1,4 @@
+using VirtualBar.Application.DTOs.Auctions;
 using VirtualBar.Application.DTOs.Reviews;
 using VirtualBar.Domain.Enums;
 
@@ -70,6 +71,12 @@ public sealed class ProductDetailDto
 
     /// <summary>The current listings, newest first; always empty for a caller who is not logged in (#102).</summary>
     public List<ProductListingDto> Listings { get; set; } = [];
+
+    /// <summary>
+    /// The running auctions with a bottle of this product in their lot, the soonest to end first, at most
+    /// <c>ProductCatalogService.ProductAuctionsLimit</c> (#215). Returned to everyone: auctions are public.
+    /// </summary>
+    public List<AuctionCardDto> Auctions { get; set; } = [];
 
     /// <summary>The newest 5 reviews; the rest come from <c>GET /api/products/{id}/reviews</c>.</summary>
     public List<BottleReviewDto> LatestReviews { get; set; } = [];

@@ -343,7 +343,7 @@
     "estimateLabel": "Ориентировъчна пазарна стойност",
     "loading": "Зареждане на оценка…",
     "noEstimate": "Все още няма оценка",
-    "range": "{{currency}} {{low}} – {{high}}",
+    "range": "{{currency}}\u00a0{{low}} – {{high}}",
     "confidenceLabel": "Достоверност",
     "confidenceLow": "Ниска",
     "confidenceMedium": "Средна",

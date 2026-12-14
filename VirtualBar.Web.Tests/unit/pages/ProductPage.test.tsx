@@ -13,7 +13,7 @@ import type { ProductDetail } from '@/types'
 import { auctionCard } from '../fixtures/auctions'
 import { listing, owner, paged, productDetail, productEdit, review } from '../fixtures/products'
 import { wishListItem } from '../fixtures/wishList'
-import { apiError, deferred, fill, renderWithProviders, signedInUser, signIn } from '../testUtils'
+import { apiError, deferred, fill, NBSP, renderWithProviders, signedInUser, signIn } from '../testUtils'
 
 vi.mock('@/api/productsApi')
 vi.mock('@/api/pricesApi')
@@ -155,6 +155,8 @@ describe('ProductPage', () => {
     const [stack, quiet] = within(forSale).getAllByRole('listitem')
     expect(stack).toHaveTextContent('Stack Seller')
     expect(stack).toHaveTextContent('EUR 321')
+    // A no-break space keeps "EUR" and the amount on one line (#241).
+    expect(stack.textContent).toContain(`EUR${NBSP}321`)
     expect(stack).toHaveTextContent('×2')
     expect(stack).toHaveTextContent(bg.bottle.perBottle)
     // The seller's deal ratings in short (#128); a seller with none shows nothing.

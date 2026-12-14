@@ -67,6 +67,11 @@ paths:
     home feed's asking price).
   - Never write a number with `toLocaleString()` without a locale, with `toFixed`, or as is in a text: all three ignore
     the interface's language.
+- A price goes through `formatMoney` in the same file (#241): the currency, a no-break space and the amount ("EUR 1 250"
+  / "EUR 1,250"), so a line never breaks between them. Without a currency it writes only the amount; `options` as for
+  `formatNumber` (`TWO_DECIMALS` on the home feed).
+  - Never join a currency and an amount by hand. The price estimate's range (`collectionValue.range`) holds the same
+    no-break space after `{{currency}}` in its text.
 - The `LanguageSwitcher` component (`src/components/LanguageSwitcher.tsx`) renders a speakeasy-styled dropdown (БГ/EN)
   placed inside the NavBar of every page.
 

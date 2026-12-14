@@ -9,7 +9,6 @@ import {
   clockOffset,
   dealStep,
   formatMoment,
-  formatMoney,
   formatRemaining,
   lotSize,
   optionalAmount,
@@ -60,11 +59,6 @@ describe('auctions (#215)', () => {
   it('optionalAmount is null for an empty field and the amount otherwise', () => {
     expect(optionalAmount('  ')).toBeNull()
     expect(optionalAmount('7,5')).toBe(7.5)
-  })
-
-  it('formatMoney writes the currency before the amount in the interface language', () => {
-    expect(formatMoney(1250.5, 'EUR', 'bg')).toBe('EUR 1250,5')
-    expect(formatMoney(12345, 'GBP', 'en')).toBe('GBP 12,345')
   })
 
   it('formatMoment writes a date and a time in the interface language', () => {

@@ -10,7 +10,7 @@ import type {
   SpiritCategory,
   StartAuctionPayload,
 } from '../types'
-import { formatDate, formatNumber, formatTime } from './localeFormat'
+import { formatDate, formatTime } from './localeFormat'
 
 /** The durations the API allows (`Auctions:AllowedDurationsDays`) and the one it picks by default (#215). */
 export const AUCTION_DURATIONS = [1, 3, 5, 7, 10, 14] as const
@@ -47,11 +47,6 @@ export function parseAuctionTab(value: string | null): AuctionTab {
 
 export function parseAuctionCategory(value: string | null, categories: readonly SpiritCategory[]): SpiritCategory | undefined {
   return categories.find(c => c === value)
-}
-
-/** A price as the app writes one: the currency, then the amount in the interface's language ("EUR 1 250"). */
-export function formatMoney(amount: number, currency: string, language: string | undefined): string {
-  return `${currency} ${formatNumber(amount, language)}`
 }
 
 /**

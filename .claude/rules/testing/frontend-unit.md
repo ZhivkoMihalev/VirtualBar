@@ -17,9 +17,12 @@ paths:
   - `fill(field, text)` clicks a field and pastes the text in one go (see Time limits below).
   - `setBrowserLocale(locale)` sets the browser's own language, which a date or a number written with no locale would
     use, so a test shows that the page's language wins whatever the machine runs in (#152, #171). Give dates at midday
-    UTC, so the day is the same in every time zone. Bulgarian groups thousands with a no-break space: a test of
-    `formatNumber` writes it as ` ` ("12 345,5"), a page test as a plain space ("12 345,5"), since Testing
-    Library's text queries and `toHaveTextContent` read every space in the page as a plain one.
+    UTC, so the day is the same in every time zone.
+  - `NBSP` is the no-break space (U+00A0): Bulgarian groups thousands with it, and `formatMoney` joins a currency and
+    its amount with it (#241). Testing Library's text queries and `toHaveTextContent` read every space in the page as a
+    plain one ("EUR 12 345,5"), so a test that checks the no-break space reads `textContent`
+    (`EUR${NBSP}12${NBSP}345,5`). A role query's `name` keeps it: a button named with a price is found with `NBSP` in
+    the name.
   - Test data comes from builders in `unit/fixtures/` (`productCard`, `productDetail`, `review`, …): a valid default, and the test overrides only what it is about.
 - The one other mock is the camera, which jsdom lacks: `unit/fakeCamera.ts` stands in for `@zxing/browser`
   (`vi.mock('@zxing/browser', async () => (await import('../fakeCamera')).zxingBrowserMock())`), and a test decides what

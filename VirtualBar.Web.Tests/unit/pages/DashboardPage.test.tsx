@@ -13,7 +13,7 @@ import type { BarcodeLookup, BarcodeSuggestion, Product } from '@/types'
 import { cameraReads, setCameraSupported } from '../fakeCamera'
 import { bottle } from '../fixtures/bottles'
 import { catalogProduct } from '../fixtures/products'
-import { apiError, fill, renderWithProviders, signedInUser, signIn } from '../testUtils'
+import { apiError, fill, NBSP, renderWithProviders, signedInUser, signIn } from '../testUtils'
 
 vi.mock('@/api/bottlesApi')
 vi.mock('@/api/distilleriesApi')
@@ -398,5 +398,19 @@ describe('DashboardPage: the image of a catalog product', () => {
     )
     expect(addBottle).toHaveBeenCalled()
     expect(linkBottleImage).not.toHaveBeenCalled()
+  })
+})
+
+describe('DashboardPage: the collection value', () => {
+  /** "EUR" and the amount were joined by a plain space, so a narrow screen could break the value between them (#241). */
+  it('keeps the currency and the amount of the collection value on one line (#241)', async () => {
+    signIn()
+    vi.mocked(getNotifications).mockResolvedValue({ notifications: [], unreadCount: 0 })
+    vi.mocked(getBottlesByUser).mockResolvedValue([bottle({ userId: signedInUser.id })])
+    vi.mocked(getCollectionValue).mockResolvedValue({ totalValue: 12345.5, currency: 'EUR', pricedCount: 1, totalCount: 1, items: [] })
+    renderWithProviders(<DashboardPage />, { route: '/dashboard' })
+
+    // Testing Library reads every no-break space as a plain one, so the text is checked on `textContent`.
+    expect((await screen.findByText('EUR 12 345,5')).textContent).toBe(`EUR${NBSP}12${NBSP}345,5`)
   })
 })

@@ -118,6 +118,12 @@ export function setBrowserLocale(locale: string) {
   })
 }
 
+/**
+ * U+00A0, the no-break space: Bulgarian groups thousands with it, and a price joins its currency and amount with it
+ * (#241). Testing Library's text queries read it as a plain space, so a test that checks it reads `textContent`.
+ */
+export const NBSP = '\u00a0'
+
 /** The error axios rejects with when no answer arrives at all. */
 export function networkError(): AxiosError<ApiErrorBody> {
   return new AxiosError('Network Error', AxiosError.ERR_NETWORK)

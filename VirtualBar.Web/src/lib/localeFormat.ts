@@ -48,3 +48,21 @@ export function formatTime(value: string | Date, language: string | undefined): 
 export function formatNumber(value: number, language: string | undefined, options?: Intl.NumberFormatOptions): string {
   return value.toLocaleString(localeOf(language), options)
 }
+
+/** U+00A0: a space a line never breaks at. */
+const NO_BREAK_SPACE = '\u00a0'
+
+/**
+ * A price as the app writes one: the currency, then the amount in the interface's language ("EUR 1 250" / "EUR 1,250").
+ * A no-break space joins them, so a line never breaks between "EUR" and the amount (#241). Without a currency, only
+ * the amount; `options` as for `formatNumber`, e.g. `TWO_DECIMALS`.
+ */
+export function formatMoney(
+  amount: number,
+  currency: string | null | undefined,
+  language: string | undefined,
+  options?: Intl.NumberFormatOptions,
+): string {
+  const number = formatNumber(amount, language, options)
+  return currency ? `${currency}${NO_BREAK_SPACE}${number}` : number
+}

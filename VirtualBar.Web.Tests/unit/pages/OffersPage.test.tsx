@@ -17,7 +17,7 @@ import i18n from '@/i18n'
 import bg from '@/i18n/bg.json'
 import OffersPage from '@/pages/OffersPage'
 import { dealRating, offer } from '../fixtures/offers'
-import { apiError, fill, renderWithProviders, setBrowserLocale, signIn } from '../testUtils'
+import { apiError, fill, NBSP, renderWithProviders, setBrowserLocale, signIn } from '../testUtils'
 
 vi.mock('@/api/messagesApi')
 vi.mock('@/api/notificationsApi')
@@ -43,6 +43,8 @@ describe('OffersPage', () => {
     renderOffers()
 
     expect(await screen.findByText(bg.offers.acceptHint)).toBeInTheDocument()
+    // The offered price, "EUR" and the amount joined by a no-break space (#241).
+    expect(screen.getByText('EUR 100').textContent).toBe(`EUR${NBSP}100`)
     await userEvent.click(screen.getByRole('button', { name: bg.offers.accept }))
 
     expect(acceptOffer).toHaveBeenCalledWith(pending.id)

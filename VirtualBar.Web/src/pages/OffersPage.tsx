@@ -23,7 +23,7 @@ import {
   updateDealRating,
 } from '../api/offersApi'
 import type { ApiErrorBody, Offer, OfferStatus } from '../types'
-import { formatDate, formatNumber } from '@/lib/localeFormat'
+import { formatDate, formatMoney } from '@/lib/localeFormat'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -137,7 +137,7 @@ function OfferCard({
 
         <div className="flex flex-col items-end gap-3">
           <span className="whitespace-nowrap font-heading text-xl font-semibold text-success">
-            {offer.currency} {formatNumber(offer.offeredPrice, i18n.language)}
+            {formatMoney(offer.offeredPrice, offer.currency, i18n.language)}
           </span>
           {actions}
         </div>

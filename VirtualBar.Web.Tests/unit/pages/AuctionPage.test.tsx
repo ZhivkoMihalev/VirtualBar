@@ -26,7 +26,7 @@ import LoginPage from '@/pages/LoginPage'
 import type { AuctionDetail, BidRefusal } from '@/types'
 import { auctionBid, auctionDeal, auctionDetail, auctionItem } from '../fixtures/auctions'
 import { dealRating } from '../fixtures/offers'
-import { apiError, fill, renderWithProviders, signedInUser, signIn } from '../testUtils'
+import { apiError, fill, NBSP, renderWithProviders, signedInUser, signIn } from '../testUtils'
 
 vi.mock('@/api/auctionsApi')
 vi.mock('@/api/authApi')
@@ -125,7 +125,7 @@ describe('AuctionPage (#215)', () => {
       openAuction(auctionDetail({ startingPrice: 100, nextMinimumBid: 100 }))
 
       expect(
-        await screen.findByRole('button', { name: i18n.t('auctions.bidFirst', { amount: 'EUR 100' }) }),
+        await screen.findByRole('button', { name: i18n.t('auctions.bidFirst', { amount: `EUR${NBSP}100` }) }),
       ).toBeInTheDocument()
     })
 
@@ -162,6 +162,9 @@ describe('AuctionPage (#215)', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent(
         i18n.t('auctions.outbidBy', { price: 'EUR 130', minimum: 'EUR 135' }),
       )
+      // A no-break space joins "EUR" and the amount, so the message never breaks between them (#241).
+      expect(screen.getByRole('alert').textContent).toContain(`EUR${NBSP}130`)
+      expect(screen.getByRole('alert').textContent).toContain(`EUR${NBSP}135`)
       expect(screen.getByText(i18n.t('auctions.bidStepHint', { amount: 'EUR 135' }))).toBeInTheDocument()
     })
 
@@ -431,7 +434,7 @@ describe('AuctionPage (#215)', () => {
       vi.mocked(acceptAuctionLot).mockResolvedValue({ ...auction, deal: { ...deal, status: 'AwaitingReceipt' } })
       openAuction(auction)
 
-      await userEvent.click(await screen.findByRole('button', { name: i18n.t('auctions.acceptLot', { price: 'EUR 110' }) }))
+      await userEvent.click(await screen.findByRole('button', { name: i18n.t('auctions.acceptLot', { price: `EUR${NBSP}110` }) }))
 
       await waitFor(() => expect(acceptAuctionLot).toHaveBeenCalledExactlyOnceWith(deal.id))
     })
@@ -455,7 +458,7 @@ describe('AuctionPage (#215)', () => {
       openAuction(auction)
 
       expect(await screen.findByText(i18n.t('auctions.sellerBuyerBackedOut', { name: 'Ivan' }))).toBeInTheDocument()
-      await userEvent.click(screen.getByRole('button', { name: i18n.t('auctions.offerNext', { name: 'Petar', price: 'EUR 110' }) }))
+      await userEvent.click(screen.getByRole('button', { name: i18n.t('auctions.offerNext', { name: 'Petar', price: `EUR${NBSP}110` }) }))
       await waitFor(() => expect(offerToNextBidder).toHaveBeenCalledExactlyOnceWith(auction.id))
 
       await userEvent.click(screen.getByRole('button', { name: bg.auctions.release }))

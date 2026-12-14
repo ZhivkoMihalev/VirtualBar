@@ -186,10 +186,13 @@ paths:
     row of its own (#156).
 - `src/components/auctions/` — the auction pages' parts (#215, `.claude/rules/domain/auctions.md`):
   - `AuctionCardView`: a card linked to the auction (the cover or a gavel, the bottles count, the status, the title,
-    the price, the bids, the countdown), with an optional `footer`; on `/auctions` and the product page;
+    the price, the bids, the countdown), with an optional `footer`; on `/auctions` and the product page.
+    - The bids and the countdown are on lines of their own. Side by side they wrapped and unwrapped as the countdown's
+      width changed, and the price above jumped (#239);
   - `LotPhotos`: every photo of every bottle of the lot on the auction page, one large with thumbnails, the large one
     opening `PhotoLightbox` (#237);
-  - `AuctionCountdown`: the time left, ticking every second, corrected by the server's clock (`offsetMs`);
+  - `AuctionCountdown`: the time left, ticking every second, corrected by the server's clock (`offsetMs`). Its digits are
+    tabular and it never breaks, so its width stays the same from one second to the next (#239);
   - `StartAuctionDialog` (from the bottle panel), `EditAuctionDialog` (the seller, before any bid);
   - `ConfirmAction`: a button that asks in an `AlertDialog` before it acts (the cancels, the release);
   - `AuctionDealBox`: the deal's steps for the buyer and the seller on the auction page.

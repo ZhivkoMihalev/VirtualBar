@@ -242,4 +242,61 @@ test.describe('Auctions', () => {
 
     await endAuction(seller, auction.id)
   })
+
+  test("an auction card keeps its layout while its countdown ticks, on a desktop, a tablet and a phone (#239)", async ({
+    openAs,
+  }) => {
+    const seller = await registerCollector('card-seller')
+    const bottle = await createBottle(seller, { name: uniqueName('Card-Lot') })
+    await uploadPhoto(seller, bottle.id)
+    const title = uniqueName('Card-Auction')
+    // The longest auction, so the countdown shows two digits of days: its widest text.
+    const auction = await api<{ id: string; endsAt: string }>(seller, 'POST', '/auctions', {
+      title,
+      currency: 'EUR',
+      startingPrice: 50,
+      durationDays: 14,
+      items: [{ bottleId: bottle.id, quantity: 1 }],
+      acceptLegalNotice: true,
+    })
+    /** The browser's time when 13 days and `seconds` are left: the countdown shows "13 д" and then the time. */
+    const endsAt = new Date(auction.endsAt).getTime()
+    const withLeft = (seconds: number) => endsAt - (13 * 86_400 + seconds) * 1000
+
+    // A card counts down by the browser's clock, so the test holds it and moves it a second at a time.
+    const page = await openAs(null)
+    await page.clock.install({ time: withLeft(86_399) })
+    await page.goto('/auctions')
+    const card = page.locator('[data-slot="card"]').filter({ hasText: title })
+    const countdown = card.getByText(bg.auctions.endsIn.replace('{{time}}', ''))
+    // The row of the bids count and the countdown, which wrapped and unwrapped as the countdown's width changed.
+    const row = countdown.locator('..')
+    await expect(countdown).toBeVisible()
+    // Half a second past a whole second, so every tick below shows the next second.
+    await page.clock.pauseAt(withLeft(86_370) + 500)
+
+    for (const viewport of [
+      { name: 'desktop', width: 1280, height: 900 },
+      { name: 'tablet', width: 1024, height: 768 },
+      { name: 'phone', width: 375, height: 812 },
+    ]) {
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      const widths = new Set<number>()
+      const heights = new Set<number>()
+      // Eleven seconds: the last digit takes every value, and Inter's digits differ in width unless set tabular.
+      for (let tick = 0; tick < 11; tick++) {
+        const shown = await countdown.textContent()
+        await page.clock.runFor(1000)
+        await expect(countdown).not.toHaveText(shown!)
+        widths.add(Math.round((await countdown.boundingBox())!.width * 10) / 10)
+        heights.add(Math.round((await row.boundingBox())!.height))
+      }
+      expect([...heights], `the row's height on a ${viewport.name}`).toHaveLength(1)
+      expect([...widths], `the countdown's width on a ${viewport.name}`).toHaveLength(1)
+    }
+
+    await page.setViewportSize({ width: 1280, height: 900 })
+    await test.info().attach('auction-card-1280', { body: await card.screenshot(), contentType: 'image/png' })
+    await endAuction(seller, auction.id)
+  })
 })

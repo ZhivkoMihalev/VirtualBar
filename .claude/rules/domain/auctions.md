@@ -261,8 +261,12 @@ an `AuctionErrorReasons` value: `NoBottleLeft`, `BidTooLow`, `AuctionEnded`, `To
     seller's steps of the deal (confirm receipt, cancel, accept or decline a lot offered to them, add the lot to the
     bar with `AddToBarChoice`, rate with `DealRatingSection`), and the seller's decision after a buyer backed out
     (offer to the next bidder, or release the bottles).
-    - Known gap: #247. A next bidder who bought the lot reads "Спечели лота за …" (`auctions.buyerAwaiting`), as the
-      winner does.
+    - A deal awaiting receipt says whether its buyer won the lot or bought it (#247):
+      - the winner reads "Спечели лота за …" (`auctions.buyerAwaiting`), and the seller "<name> спечели лота"
+        (`auctions.sellerAwaiting`);
+      - a next bidder did not win: they bought the lot at their own highest bid. A deal the seller offered
+        (`offeredAt`) reads "Купи лота за …, след като победителят се отказа" (`auctions.buyerAwaitingBought`), and
+        the seller "<name> купи лота" (`auctions.sellerAwaitingBought`).
   - The price box comes first in the page, so a phone shows it above the lot: the price, the bids, whether the reserve
     is met (the seller also sees their reserve), the countdown (`AuctionCountdown`, corrected by `ServerNow`), the end
     and the increment, "Водиш" / "Някой те надмина".

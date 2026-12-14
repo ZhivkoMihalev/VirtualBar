@@ -12,6 +12,17 @@ paths:
 - JWT stored in `localStorage` (`vbar_token` + `vbar_user`). `useAuth()` exposes `user`, `login`, `logout`.
 - The Axios `client` in `src/api/client.ts` attaches the token as a Bearer header on every request and redirects to
   `/login` on 401.
+  - A request that sets its own `Authorization` keeps it, and a 401 to `LOGOUT_URL` changes nothing: the logout
+    carries the token of the session it ends, and the session saved by then may be a newer login's (#246).
+- **Logout** ("ИЗХОД" in the NavBar, both menus) ends the session at once, then on the server (#246):
+  - `logout` in `AuthContext` removes the saved session, empties the React Query cache (`queryClient.clear()`: no query
+    key names its collector, so the next one to log in on the tab would see the last one's lists), and only then sends
+    `POST /api/auth/logout` with the session's token (`authApi.logout(token)`). It does not wait for the answer, and a
+    failure changes nothing;
+  - the server rotates the collector's security stamp, so every token of theirs stops working, on every device;
+  - the NavBar then opens `/login` without reloading the page.
+  - The request used to read the token from storage after it was removed: it went without one, got 401, revoked
+    nothing, and the 401 reloaded `/login`. `e2e/auth.spec.ts` checks that the old token answers 401.
 - The `user` object includes `isAdmin: boolean` — set from the JWT claim emitted by `AuthService`.
 
 ## API layer, data fetching and types

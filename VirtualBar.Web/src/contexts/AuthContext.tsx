@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import type { AuthContextValue, EmailLanguage, RegisterOutcome, User } from '../types'
 import * as authApi from '../api/authApi'
 import { TOKEN_KEY, USER_KEY } from '../api/client'
@@ -22,6 +23,7 @@ function readStoredSession(): { token: string; user: User } | null {
 }
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const queryClient = useQueryClient()
   const [storedSession] = useState(readStoredSession)
   const [user, setUser] = useState<User | null>(storedSession?.user ?? null)
   const [token, setToken] = useState<string | null>(storedSession?.token ?? null)
@@ -57,14 +59,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return 'signedIn'
   }
 
+  // Ends the session here at once, then on the server with the session's own token, which the server revokes (#246);
+  // the request used to read the token from storage after it was removed, so it revoked nothing. Every cached list
+  // goes with the session: no query key names its collector, so the next one to log in on this tab would see them.
   const logout = () => {
+    const ending = token
     localStorage.removeItem(TOKEN_KEY)
     localStorage.removeItem(USER_KEY)
     setToken(null)
     setUser(null)
-    authApi.logout().catch(() => {
-      // Ignore logout errors
-    })
+    queryClient.clear()
+    if (ending) {
+      authApi.logout(ending).catch(() => {
+        // The session has ended here whatever the server answers; a token it did not revoke expires on its own.
+      })
+    }
   }
 
   const updateUser = (patch: Partial<User>) => {

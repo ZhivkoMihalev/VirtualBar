@@ -356,10 +356,35 @@ test.describe('VirtualBar Auth Flow', () => {
     await page.getByRole('menuitem', { name: BG.nav.logout }).click()
 
     await expect(page).toHaveURL('/login')
-    // Requests the dashboard still had in flight come back 401 without a token, and the axios interceptor
-    // reloads /login once more; the poll rides out that reload (see readSessionWhileReloading).
+    // A request the dashboard still had in flight can come back 401 once the logout has revoked its token, and the
+    // axios interceptor then reloads /login once more; the poll rides out that reload (see readSessionWhileReloading).
     await expect.poll(() => readSessionWhileReloading(page)).toEqual({ token: null, user: null })
     await expect(page.getByRole('button', { name: BG.login.submit, exact: true })).toBeVisible()
+  })
+
+  /**
+   * "ИЗХОД" sent the logout request without the token, so the API answered 401, never rotated the security stamp, and
+   * the token the browser held kept working for a day (#246).
+   */
+  test('5. Logout Flow - revokes the token the browser held (#246)', async ({ page }) => {
+    const email = uniqueEmail('logout-revoke')
+    const displayName = 'Logout Revoke'
+    await registerViaApi(email, displayName)
+
+    await page.goto('/login')
+    await submitLogin(page, email, PASSWORD)
+    await expect(userMenu(page, displayName)).toBeVisible()
+    const { token } = await readSession(page)
+    expect(token).not.toBeNull()
+
+    const logoutAnswer = page.waitForResponse(response => response.url().endsWith('/api/auth/logout'))
+    await userMenu(page, displayName).click()
+    await page.getByRole('menuitem', { name: BG.nav.logout }).click()
+
+    expect((await logoutAnswer).status(), 'the logout request reaches the API with the token').toBe(200)
+    await expect(page).toHaveURL('/login')
+    const withOldToken = await fetch(`${API}/notifications`, { headers: { Authorization: `Bearer ${token}` } })
+    expect(withOldToken.status, 'the token the browser held no longer works').toBe(401)
   })
 
   test('6. Protected Route - accessing dashboard without token redirects to login', async ({ page }) => {

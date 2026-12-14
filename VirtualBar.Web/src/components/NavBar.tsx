@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Menu } from 'lucide-react'
 import { useAuth } from '../contexts/useAuth'
@@ -27,6 +27,14 @@ export default function NavBar() {
   const { t } = useTranslation()
   const { user, isAuthenticated, logout } = useAuth()
   const { toggleInbox } = useChat()
+  const navigate = useNavigate()
+
+  // "ИЗХОД" ends the session and opens the login page. That page used to come from a full reload, which a refused
+  // logout request set off by accident (#246).
+  const logOut = () => {
+    logout()
+    navigate('/login')
+  }
 
   return (
     <div className="sticky top-0 z-40">
@@ -102,7 +110,7 @@ export default function NavBar() {
                   <DropdownMenuItem asChild>
                     <Link to="/profile">{user?.displayName}</Link>
                   </DropdownMenuItem>
-                  <DropdownMenuItem onSelect={logout}>{t('nav.logout')}</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={logOut}>{t('nav.logout')}</DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             </>
@@ -216,7 +224,7 @@ export default function NavBar() {
                     <Button
                       variant="outline"
                       className="justify-start"
-                      onClick={logout}
+                      onClick={logOut}
                     >
                       {t('nav.logout')}
                     </Button>

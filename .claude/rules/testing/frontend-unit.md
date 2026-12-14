@@ -27,6 +27,10 @@ paths:
 - The one other mock is the camera, which jsdom lacks: `unit/fakeCamera.ts` stands in for `@zxing/browser`
   (`vi.mock('@zxing/browser', async () => (await import('../fakeCamera')).zxingBrowserMock())`), and a test decides what
   it does with `cameraReads`, `cameraSeesNothing`, `cameraFails` and `setCameraSupported`.
+  - `cameraReads` hands the barcode over in a timer, outside React's `act()`: what the caller does with it (closing the
+    dialog, filling a field) shows on React's next render, a moment after a mock saw the barcode. Wait for it
+    (`vi.waitFor`, `findBy*`), never check it once right after; checked once, the closed dialog was sometimes still
+    open under load (#243).
   - A test file that opens the scanner also mocks `@zxing/library` the same way (`zxingLibraryMock()`, only the enums
     the scanner names). The real package took over a second to load in the first scan of a file (#140).
 - Assert translated text from the translation files (`bg.confirmEmail.invalidLink`, or `i18n.t(...)` for interpolated text), never a hard-coded string.

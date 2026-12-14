@@ -595,6 +595,7 @@
     "skipAddToBar": "Не, благодаря",
     "skippedHint": "Не я добави в бара си. Можеш да го направиш и сега.",
     "reminderAuctionFrom": "аукцион · спечелен на {{date}}",
+    "reminderAuctionBought": "аукцион · купен на {{date}}",
     "confirmAuctionReceipt": "Получих бутилките"
   },
   "reviews": {

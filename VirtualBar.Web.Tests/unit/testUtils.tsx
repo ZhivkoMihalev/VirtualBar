@@ -25,14 +25,15 @@ function LocationProbe({ onChange }: { onChange: (location: string) => void }) {
  * Renders a component inside the providers App.tsx gives it (auth, router, chat, tooltips) with a fresh query client
  * and the router opened at `route`. Queries do not retry unless the component asks to, and a retry it asks for
  * happens at once. i18n starts in Bulgarian, as on a first visit. Pass `path` (e.g. `/product/:id`) for a page that
- * reads route parameters. `location()` returns the current path and query string.
+ * reads route parameters. `location()` returns the current path and query string. Lists are stale at once unless
+ * `staleTime` says otherwise; App.tsx keeps them 30 s, which a test about a cached list passes here.
  */
 export function renderWithProviders(
   ui: ReactElement,
-  { route = '/', path }: { route?: string; path?: string } = {},
+  { route = '/', path, staleTime = 0 }: { route?: string; path?: string; staleTime?: number } = {},
 ) {
   const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false, retryDelay: 0 }, mutations: { retry: false } },
+    defaultOptions: { queries: { retry: false, retryDelay: 0, staleTime }, mutations: { retry: false } },
   })
   let current = route
 

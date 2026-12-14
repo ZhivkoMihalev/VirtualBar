@@ -13,7 +13,7 @@ import type { PublicWishListItem } from '@/types'
 import { bottle, bottlePhoto } from '../fixtures/bottles'
 import { catalogProduct, productCard } from '../fixtures/products'
 import { publicWishListItem, wishListItem } from '../fixtures/wishList'
-import { fill, renderWithProviders, setBrowserLocale, signIn } from '../testUtils'
+import { fill, NBSP, renderWithProviders, setBrowserLocale, signIn } from '../testUtils'
 
 vi.mock('@/api/bottlesApi')
 vi.mock('@/api/distilleriesApi')
@@ -103,7 +103,9 @@ describe('MarketplacePage', () => {
     renderWithProviders(<MarketplacePage />, { route: '/marketplace' })
 
     // Testing Library reads the no-break space Bulgarian groups thousands with as a plain space.
-    expect(await screen.findByText('EUR 12 345,5')).toBeInTheDocument()
+    const price = await screen.findByText('EUR 12 345,5')
+    // A no-break space also joins the currency and the amount, so the price never breaks between them (#241).
+    expect(price.textContent).toBe(`EUR${NBSP}12${NBSP}345,5`)
     expect(screen.getByText('46,3% ABV')).toBeInTheDocument()
   })
 

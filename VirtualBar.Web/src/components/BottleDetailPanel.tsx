@@ -41,7 +41,7 @@ import { CURRENCIES, DEFAULT_CURRENCY, formCurrency } from '../lib/currencies'
 import { NOTE_FIELDS, formatRelativeTime, hasAnyNote } from '../lib/reviewFormat'
 import type { NoteField } from '../lib/reviewFormat'
 import { toBarcode } from '@/lib/barcode'
-import { formatNumber } from '@/lib/localeFormat'
+import { formatMoney, formatNumber } from '@/lib/localeFormat'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -859,8 +859,9 @@ function SaleSection({ bottle, userId }: { bottle: Bottle; userId: string }) {
         <div>
           <div className="flex flex-wrap items-center justify-between gap-3">
             <span className="font-heading text-xl font-semibold text-success">
-              {bottle.currency ?? DEFAULT_CURRENCY}{' '}
-              {bottle.askingPrice != null ? formatNumber(bottle.askingPrice, i18n.language) : '—'}
+              {bottle.askingPrice != null
+                ? formatMoney(bottle.askingPrice, bottle.currency ?? DEFAULT_CURRENCY, i18n.language)
+                : '—'}
               {isStack && (
                 <span className="ml-1.5 text-sm font-normal text-muted-foreground">
                   {t('bottle.perBottle')}
@@ -1229,7 +1230,7 @@ function ListingSection({ bottle }: { bottle: Bottle }) {
         <span className="text-xs uppercase tracking-wide text-success">{t('bottle.askingPrice')}</span>
         {isAuthenticated && bottle.askingPrice != null ? (
           <span className="font-heading text-xl font-semibold text-success">
-            {bottle.currency ?? DEFAULT_CURRENCY} {formatNumber(bottle.askingPrice, i18n.language)}
+            {formatMoney(bottle.askingPrice, bottle.currency ?? DEFAULT_CURRENCY, i18n.language)}
             {bottle.forSaleQuantity > 1 && (
               <span className="ml-1.5 text-sm font-normal text-success/70">{t('bottle.perBottle')}</span>
             )}

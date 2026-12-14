@@ -4,7 +4,7 @@ import AuctionCardView from '@/components/auctions/AuctionCardView'
 import i18n from '@/i18n'
 import bg from '@/i18n/bg.json'
 import { auctionCard } from '../../fixtures/auctions'
-import { renderWithProviders } from '../../testUtils'
+import { NBSP, renderWithProviders } from '../../testUtils'
 
 /** The tests' "now": a day before the fixture's auctions end. */
 const NOW = new Date('2026-12-13T12:00:00Z')
@@ -28,7 +28,8 @@ describe('AuctionCardView (#215)', () => {
     expect(screen.getByText(i18n.t('auctions.bottles', { count: 2 }))).toBeInTheDocument()
     expect(screen.getByText(bg.auctions.startingPrice)).toBeInTheDocument()
     expect(screen.queryByText(bg.auctions.currentPrice)).not.toBeInTheDocument()
-    expect(screen.getByText('EUR 100')).toBeInTheDocument()
+    // A no-break space keeps "EUR" and the amount on one line (#241).
+    expect(screen.getByText('EUR 100').textContent).toBe(`EUR${NBSP}100`)
     expect(screen.getByText(i18n.t('auctions.bidsCount', { count: 0 }))).toBeInTheDocument()
     expect(
       screen.getByText(i18n.t('auctions.endsIn', { time: i18n.t('auctions.countdownDays', { days: 1, time: '00:00:00' }) })),

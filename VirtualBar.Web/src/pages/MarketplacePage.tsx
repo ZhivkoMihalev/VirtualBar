@@ -22,7 +22,7 @@ import type { Bottle, SpiritCategory, PublicWishListItem } from '../types'
 import { BottleSvg } from '../components/BarShelf'
 import { CATEGORY_COLORS } from '../lib/bottlePalette'
 import { orderedPhotos } from '../lib/bottlePhotos'
-import { formatDate, formatNumber } from '@/lib/localeFormat'
+import { formatDate, formatMoney, formatNumber } from '@/lib/localeFormat'
 import BottleDetailPanel from '../components/BottleDetailPanel'
 import DistillerySelect from '../components/DistillerySelect'
 import ProductSelect from '../components/ProductSelect'
@@ -192,7 +192,7 @@ function MarketplaceCard({ bottle, onView }: { bottle: Bottle; onView: () => voi
         <div className="mt-auto pt-4">
           <div className="mb-2 font-heading text-lg font-semibold text-primary">
             {bottle.askingPrice != null
-              ? `${bottle.currency ?? ''} ${formatNumber(bottle.askingPrice, i18n.language)}`.trim()
+              ? formatMoney(bottle.askingPrice, bottle.currency, i18n.language)
               : t('marketplace.priceOnRequest')}
           </div>
 

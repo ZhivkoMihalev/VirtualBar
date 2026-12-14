@@ -10,7 +10,7 @@ import bg from '@/i18n/bg.json'
 import HomePage from '@/pages/HomePage'
 import type { FeedItem } from '@/types'
 import { forSaleItem, reviewedItem } from '../fixtures/feed'
-import { fill, renderWithProviders, setBrowserLocale, signedInUser, signIn } from '../testUtils'
+import { fill, NBSP, renderWithProviders, setBrowserLocale, signedInUser, signIn } from '../testUtils'
 
 vi.mock('@/api/distilleriesApi')
 vi.mock('@/api/feedApi')
@@ -342,7 +342,9 @@ describe('HomePage — a followed collector listed a bottle for sale', () => {
     renderFeed(forSaleItem({ bottleName: 'Springbank 15', askingPrice: 12345.5, currency: 'EUR' }))
 
     // Testing Library reads the no-break space Bulgarian groups thousands with as a plain space.
-    expect(await screen.findByText('EUR 12 345,50')).toBeInTheDocument()
+    const price = await screen.findByText('EUR 12 345,50')
+    // A no-break space also joins the currency and the amount, so the price never breaks between them (#241).
+    expect(price.textContent).toBe(`EUR${NBSP}12${NBSP}345,50`)
   })
 })
 

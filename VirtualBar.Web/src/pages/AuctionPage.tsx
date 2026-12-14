@@ -33,11 +33,10 @@ import {
   bidProblem,
   clockOffset,
   formatMoment,
-  formatMoney,
   parseAmount,
   remainingMs,
 } from '@/lib/auctions'
-import { formatNumber } from '@/lib/localeFormat'
+import { formatMoney, formatNumber } from '@/lib/localeFormat'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'

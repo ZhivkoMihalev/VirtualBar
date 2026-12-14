@@ -19,7 +19,7 @@ import bg from '@/i18n/bg.json'
 import type { Bottle } from '@/types'
 import { cameraReads, setCameraSupported } from '../fakeCamera'
 import { bottle, bottlePhoto, noReviews } from '../fixtures/bottles'
-import { apiError, fill, renderWithProviders, signedInUser, signIn } from '../testUtils'
+import { apiError, fill, NBSP, renderWithProviders, signedInUser, signIn } from '../testUtils'
 
 vi.mock('@/api/bottlesApi')
 vi.mock('@/api/notificationsApi')
@@ -100,10 +100,48 @@ describe('BottleDetailPanel', () => {
       signedInUser.id,
     )
 
-    expect(await screen.findByText(/GBP 150/)).toBeInTheDocument()
+    // A no-break space keeps "GBP" and the amount on one line (#241).
+    expect((await screen.findByText(/GBP 150/)).textContent).toContain(`GBP${NBSP}150`)
     expect(screen.getByText(bg.bottle.perBottle)).toBeInTheDocument()
     expect(screen.getByText(i18n.t('bottle.availableForSale', { count: 2 }))).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: bg.bottle.loginToSeePrice })).not.toBeInTheDocument()
+  })
+
+  /** "EUR" and the amount were joined by a plain space, so a narrow line could break between them (#241). */
+  it("keeps the currency and the amount of the owner's asking price on one line (#241)", async () => {
+    signInCollector()
+    renderPanel(
+      bottle({
+        userId: signedInUser.id,
+        isForSale: true,
+        forSaleQuantity: 1,
+        askingPrice: 12345.5,
+        currency: 'EUR',
+        images: [bottlePhoto({ isPrimary: true })],
+      }),
+      signedInUser.id,
+    )
+
+    expect((await screen.findByText(/EUR 12 345,5/)).textContent).toContain(`EUR${NBSP}12${NBSP}345,5`)
+  })
+
+  /** The estimate's range, "EUR 80 – 120", was joined by a plain space after the currency as well (#241). */
+  it('keeps the currency and the low end of the price estimate on one line (#241)', async () => {
+    signInCollector()
+    vi.mocked(getBottleEstimate).mockResolvedValue({
+      estimatedPrice: 100,
+      lowEstimate: 80,
+      highEstimate: 120,
+      currency: 'EUR',
+      sampleSize: 3,
+      source: 'Internal',
+      confidence: 'Medium',
+      asOf: '2026-12-14T12:00:00Z',
+      sources: [],
+    })
+    renderPanel(bottle(), signedInUser.id)
+
+    expect((await screen.findByText('EUR 80 – 120')).textContent).toBe(`EUR${NBSP}80 – 120`)
   })
 
   it("shows a logged-in collector the seller's deal ratings in short next to the price (#128)", async () => {

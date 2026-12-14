@@ -11,7 +11,7 @@ import { addWishListItem, getWishList } from '../api/wishListApi'
 import { useAuth } from '../contexts/useAuth'
 import type { ProductDetail, ProductListing } from '../types'
 import { CATEGORY_COLORS } from '../lib/bottlePalette'
-import { formatNumber } from '@/lib/localeFormat'
+import { formatMoney, formatNumber } from '@/lib/localeFormat'
 import { brandToShow } from '@/lib/productName'
 import NavBar from '../components/NavBar'
 import Avatar from '../components/Avatar'
@@ -268,7 +268,7 @@ function ListingRow({
       <div className="ml-auto flex items-center gap-3">
         <span className="font-heading text-base font-semibold text-primary">
           {listing.askingPrice != null
-            ? `${listing.currency ?? ''} ${formatNumber(listing.askingPrice, i18n.language)}`.trim()
+            ? formatMoney(listing.askingPrice, listing.currency, i18n.language)
             : t('marketplace.priceOnRequest')}
           {listing.askingPrice != null && listing.forSaleQuantity > 1 && (
             <span className="ml-1 text-xs font-normal text-muted-foreground">{t('bottle.perBottle')}</span>

@@ -343,7 +343,7 @@
     "estimateLabel": "Indicative market value",
     "loading": "Loading estimate…",
     "noEstimate": "No estimate yet",
-    "range": "{{currency}} {{low}} – {{high}}",
+    "range": "{{currency}}\u00a0{{low}} – {{high}}",
     "confidenceLabel": "Confidence",
     "confidenceLow": "Low",
     "confidenceMedium": "Medium",

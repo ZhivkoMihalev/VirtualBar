@@ -29,6 +29,9 @@ import { Card, CardContent } from '@/components/ui/card'
  * confirms receipt, answers a lot offered to them, adds the lot to their bar; the seller decides after a buyer backed
  * out; either side cancels a deal awaiting receipt and rates one that ended. Every step returns the auction's page,
  * which `onChanged` takes; a refused step reloads it, since the deal moved on.
+ *
+ * A next bidder did not win the lot: they bought it at their own highest bid, after the winner backed out. A deal the
+ * seller offered (`offeredAt`) says so to both sides (#247).
  */
 export default function AuctionDealBox({
   auction,
@@ -108,7 +111,7 @@ function BuyerDeal({ auction, deal, run, pending }: { auction: AuctionDetail; de
   switch (deal.status) {
     case 'AwaitingReceipt':
       return (
-        <Step text={t('auctions.buyerAwaiting', { price })}>
+        <Step text={t(deal.offeredAt ? 'auctions.buyerAwaitingBought' : 'auctions.buyerAwaiting', { price })}>
           <Button size="sm" onClick={() => run(() => confirmAuctionReceipt(deal.id))} disabled={pending}>
             <PackageCheck className="size-3.5" />
             {t('offers.confirmAuctionReceipt')}
@@ -185,7 +188,7 @@ function SellerDeal({ deal, run, pending }: { deal: AuctionDeal; run: Run; pendi
   switch (deal.status) {
     case 'AwaitingReceipt':
       return (
-        <Step text={t('auctions.sellerAwaiting', { name, price })}>
+        <Step text={t(deal.offeredAt ? 'auctions.sellerAwaitingBought' : 'auctions.sellerAwaiting', { name, price })}>
           <ConfirmAction
             label={t('auctions.cancelDeal')}
             icon={<Ban className="size-3.5" />}

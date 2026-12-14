@@ -23,7 +23,7 @@ import i18n from '@/i18n'
 import bg from '@/i18n/bg.json'
 import AuctionPage from '@/pages/AuctionPage'
 import LoginPage from '@/pages/LoginPage'
-import type { AuctionDetail, BidRefusal } from '@/types'
+import type { AuctionDeal, AuctionDetail, BidRefusal } from '@/types'
 import { auctionBid, auctionDeal, auctionDetail, auctionItem } from '../fixtures/auctions'
 import { dealRating } from '../fixtures/offers'
 import { apiError, fill, NBSP, renderWithProviders, signedInUser, signIn } from '../testUtils'
@@ -425,6 +425,48 @@ describe('AuctionPage (#215)', () => {
       await userEvent.click(within(dialog).getByRole('button', { name: bg.ratings.save }))
 
       await waitFor(() => expect(rateAuctionDeal).toHaveBeenCalledExactlyOnceWith(deal.id, { stars: 5, comment: undefined }))
+    })
+
+    /**
+     * A next bidder who accepted the lot the winner backed out of bought it at their own highest bid: neither they nor
+     * the seller read that they won it (#247). The winner still does.
+     */
+    describe('a lot a next bidder bought (#247)', () => {
+      const boughtByNextBidder = (overrides: Partial<AuctionDeal> = {}) =>
+        auctionDeal({
+          status: 'AwaitingReceipt',
+          price: 110,
+          buyerDisplayName: 'Petar',
+          offeredAt: '2026-12-15T12:00:00Z',
+          acceptedAt: '2026-12-15T13:00:00Z',
+          ...overrides,
+        })
+
+      it('tells the next bidder they bought it, not that they won it', async () => {
+        signIn()
+        openAuction(sold({ deal: boughtByNextBidder() }))
+
+        await screen.findByRole('heading', { name: bg.auctions.dealTitle })
+        expect(screen.queryAllByText(/спечели/i)).toHaveLength(0)
+        expect(screen.getByText(i18n.t('auctions.buyerAwaitingBought', { price: 'EUR 110' }))).toBeInTheDocument()
+        expect(screen.getByRole('button', { name: bg.offers.confirmAuctionReceipt })).toBeInTheDocument()
+      })
+
+      it('tells the seller the next bidder bought it, not that they won it', async () => {
+        signIn()
+        openAuction(sold({ ...asSeller(), status: 'Sold', deal: boughtByNextBidder() }))
+
+        await screen.findByRole('heading', { name: bg.auctions.dealTitle })
+        expect(screen.queryAllByText(/спечели/i)).toHaveLength(0)
+        expect(screen.getByText(i18n.t('auctions.sellerAwaitingBought', { name: 'Petar', price: 'EUR 110' }))).toBeInTheDocument()
+      })
+
+      it('still tells the seller that the winner won it', async () => {
+        signIn()
+        openAuction(sold({ ...asSeller(), status: 'Sold', deal: boughtByNextBidder({ offeredAt: null, buyerDisplayName: 'Ivan', price: 120 }) }))
+
+        expect(await screen.findByText(i18n.t('auctions.sellerAwaiting', { name: 'Ivan', price: 'EUR 120' }))).toBeInTheDocument()
+      })
     })
 
     it('offers the next bidder the lot the winner backed out of', async () => {

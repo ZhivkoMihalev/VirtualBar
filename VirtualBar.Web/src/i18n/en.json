@@ -595,6 +595,7 @@
     "skipAddToBar": "No, thanks",
     "skippedHint": "You did not add it to your bar. You can still do it now.",
     "reminderAuctionFrom": "auction · won on {{date}}",
+    "reminderAuctionBought": "auction · bought on {{date}}",
     "confirmAuctionReceipt": "I received the bottles"
   },
   "reviews": {

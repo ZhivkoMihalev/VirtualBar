@@ -11,6 +11,8 @@ paths:
 - Mock only the **API layer** (`vi.mock('@/api/authApi')`), never React Query, the router or i18n: components render with the real providers through `renderWithProviders` in `unit/testUtils.tsx`:
   - the same providers as `App.tsx` (`AuthProvider`, `MemoryRouter` at `route`, `ChatProvider`, `TooltipProvider`) and real i18n in Bulgarian;
   - a fresh `QueryClient` that does not retry, and retries at once when a query asks to (so `ProductPage`'s "retry anything but a 404" rule is checked by counting calls);
+  - its lists are stale at once; `staleTime` keeps them as `App.tsx` does (30 s), for a test about a list read a moment
+    ago (`ReceiptReminder.test.tsx` reads them afresh at a new login, #235);
   - `path` (e.g. `/product/:id`) for a page that reads route parameters, and `location()` for the path and query string the page wrote;
   - `signIn()` before rendering saves a session, so the page renders logged in. A logged-in NavBar polls `@/api/notificationsApi`, so mock that too.
   - `apiError(status, body)` / `networkError()` build real `AxiosError`s, so `isAxiosError` and the `reason` handling run as in production; `deferred()` holds a request pending to check loading states.

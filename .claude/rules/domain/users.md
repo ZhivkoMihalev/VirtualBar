@@ -34,6 +34,8 @@ Every action is rate-limited by the `auth` policy (`[EnableRateLimiting("auth")]
     account before it looks at the password, so the decorator checks the password and the lockout itself
     (`CheckUnconfirmedPasswordAsync`, #95).
 - `POST /api/auth/logout` — `[Authorize]`; revokes the user's existing tokens by rotating the security stamp
+  - Known gap: #246. The app's "ИЗХОД" removes the token before it sends this request, so the request goes without
+    one and gets `401`: the token stays valid until it expires, and the `401` reloads `/login`.
 - `POST /api/auth/confirm-email` — `[AllowAnonymous]`; `400` for an invalid or expired link
 - `POST /api/auth/resend-confirmation` — `[AllowAnonymous]`; always a generic answer
 - `POST /api/auth/forgot-password` and `POST /api/auth/reset-password` — see Password reset below

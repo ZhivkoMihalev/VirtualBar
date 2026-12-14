@@ -261,6 +261,8 @@ an `AuctionErrorReasons` value: `NoBottleLeft`, `BidTooLow`, `AuctionEnded`, `To
     seller's steps of the deal (confirm receipt, cancel, accept or decline a lot offered to them, add the lot to the
     bar with `AddToBarChoice`, rate with `DealRatingSection`), and the seller's decision after a buyer backed out
     (offer to the next bidder, or release the bottles).
+    - Known gap: #247. A next bidder who bought the lot reads "Спечели лота за …" (`auctions.buyerAwaiting`), as the
+      winner does.
   - The price box comes first in the page, so a phone shows it above the lot: the price, the bids, whether the reserve
     is met (the seller also sees their reserve), the countdown (`AuctionCountdown`, corrected by `ServerNow`), the end
     and the increment, "Водиш" / "Някой те надмина".
@@ -280,7 +282,7 @@ an `AuctionErrorReasons` value: `NoBottleLeft`, `BidTooLow`, `AuctionEnded`, `To
 - **Elsewhere:** the NavBar's "АУКЦИОНИ"; the bar's gavel mark and the bottle panel's "На аукцион" link for a bottle in a
   running auction (`.claude/rules/domain/bottles.md`); the product page's running auctions
   (`.claude/rules/domain/catalog.md`); the bell's texts for the 16 auction notifications and its choice to add a won lot
-  to the bar; the receipt reminder for won lots (`.claude/rules/frontend/shared-components.md`).
+  to the bar; the receipt reminder for won and bought lots, once a session (`.claude/rules/frontend/shared-components.md`).
 - Texts: the `auctions` namespace.
 
 ## The E2E endpoint

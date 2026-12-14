@@ -134,7 +134,8 @@ already has joins that entry.
 - The deal's rating ("Оцени") is `DealRatingSection`, shared with the auction page
   (`.claude/rules/domain/deal-ratings.md`).
 - **The receipt reminder** (`ReceiptReminder`, `.claude/rules/frontend/shared-components.md`): after login, and when the
-  app opens with a saved session, a buyer with offers `AwaitingReceipt` is asked "Получи ли бутилката?".
+  app opens with a saved session, a buyer with offers `AwaitingReceipt` is asked "Получи ли бутилката?", about those
+  waiting then: an offer accepted later in the session waits for the next one (#235).
 
 ## Related rules
 - `OfferService` sends `OfferReceived`, `OfferAccepted`, `OfferDeclined`, `SaleCompleted`, `DealCancelled`,

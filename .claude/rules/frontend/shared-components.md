@@ -144,11 +144,18 @@ paths:
 - `src/components/ReceiptReminder.tsx` — mounted once in `App.tsx` (#130). For a logged-in buyer with offers
   `AwaitingReceipt` (it reads `GET /api/offers/sent`, query key `['offers', 'sent']`) it opens a dialog "Получи ли
   бутилката?" with "Получих бутилката" per purchase and "Още не".
-  - Won auction lots awaiting receipt are listed too (#215, from `['auctions', 'bidding']`): the lot's title linked to
-    its auction, "аукцион · спечелен на …" and "Получих бутилките".
+  - Auction lots awaiting receipt are listed too (#215, from `['auctions', 'bidding']`): the lot's title linked to its
+    auction, "аукцион · спечелен на …" for a won lot or "аукцион · купен на …" for one the seller offered to a next
+    bidder (`offeredAt`, #235), and "Получих бутилките".
+  - "Към офертите" links to `/offers` only while an offer is listed: that page lists no lots (#235).
+  - **When it asks (#235):** once a session, when it starts: after a login, and when the app opens with a saved
+    session. Keyed by the token, it reads both lists afresh then (`refetchOnMount: 'always'`, though another page read
+    them a moment ago), and asks only about the purchases waiting in that first read. One that starts waiting later
+    in the session (the buyer accepts a lot, a seller accepts their offer, the buyer wins an auction) waits for the
+    next session; it opened the dialog over the page a second after the buyer's own click.
   - "Още не" stores the session's token in `sessionStorage` (`vbar_receipt_reminder_dismissed`), so it asks again after
     the next login and in a new tab or browser session; storage errors are ignored.
-  - It renders nothing for a visitor or when no purchase waits.
+  - It renders nothing for a visitor or when nothing waited as the session started.
 - `src/components/ChatWidget.tsx` — floating Facebook Messenger-style chat.
   - `position: fixed; bottom: 0; right: 20px; zIndex: 1000`. Renders only for authenticated users.
   - Layout right-to-left: gold circular toggle button (52px, unread badge) → inbox panel (300×480px) → active

@@ -128,7 +128,10 @@ No `BaseEntity`: composite PK `(AuctionId, UserId)`, index on `UserId`. Unwatchi
   price rounded up to a whole number, at least 1 (`AuctionPricing.AutomaticIncrement`). No proxy bidding: the amount is
   the new price.
 - The decorator: unknown auction `404`; the seller `403`; not running or past `EndsAt` `409` `AuctionEnded`; over
-  `Auctions:MaxAmount` or not whole cents `400`; below the minimum `400` `BidTooLow`.
+  `Auctions:MaxAmount` or not whole cents `400`; below the minimum `BidTooLow`:
+  - `400` while the auction has no bid (below the starting price);
+  - `409` once it has one (#234), as a bid that lost the race, and the endpoint adds the auction as it stands: the
+    page's form never sends less than the minimum it shows, so such a bid comes from a page another bid made stale.
 - **The database decides:** one conditional update sets the price, the leader and `BidsCount + 1` only if the auction
   runs and the amount clears the minimum against the price the row holds when it runs. It locks the row, so parallel
   bids go one after another, two can never pass the same minimum, and a bid that clears it is never refused.
@@ -263,8 +266,8 @@ an `AuctionErrorReasons` value: `NoBottleLeft`, `BidTooLow`, `AuctionEnded`, `To
     and the increment, "Водиш" / "Някой те надмина".
   - The bid form (a logged-in collector who is not the seller): a button for the minimum ("Наддай EUR 100" before the
     first bid, "Наддай +10" after) and a field for an amount of one's own. A `409` carries the auction as it stands,
-    which the page takes at once; `BidTooLow` then says the new price and minimum (`auctions.outbidBy`). "Следи"
-    watches the auction.
+    which the page takes at once; `BidTooLow` then says the new price and minimum (`auctions.outbidBy`), for a bid
+    sent from a page another bid made stale too (#234). "Следи" watches the auction.
   - A visitor gets "Влез, за да наддаваш", a link to `/login` that comes back to the auction after the login
     (`.claude/rules/frontend/routing.md`).
   - The lot's photos (`LotPhotos`, #237): every photo of every bottle, in the lot's order, one large with thumbnails

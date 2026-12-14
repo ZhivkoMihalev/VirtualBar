@@ -131,9 +131,11 @@ codes, JWT validation and the startup guards. They are not a place for branch co
   ratings; deals racing each other; an auction from the first bid to the rating, and parallel bids)
 - `Auctions/`: the auction endpoints (#215, `AuctionApiTests`): a start answers `201` with its page (each item's
   `imageUrls` and `coverImageUrl`, and the auction's `coverImageUrl`, #237), `400` without the legal notice and `409`
-  `PhotoRequired` with a bottle without a photo; a bid answers the new price, `400` `BidTooLow` below the minimum, `403` for the seller, and `409`
-  `{ error, reason: "AuctionEnded", auction }` once ended; a visitor sees no reserve and no bidder names; the list by
-  category; `auctionId` on the public bar and `auctions` on the product page for a visitor; watching is idempotent.
+  `PhotoRequired` with a bottle without a photo; a bid answers the new price, `400` `BidTooLow` below the starting
+  price, `409` `{ error, reason: "BidTooLow", auction }` from a page another bid made stale (#234), `403` for the
+  seller, and `409` `{ error, reason: "AuctionEnded", auction }` once ended; a visitor sees no reserve and no bidder
+  names; the list by category; `auctionId` on the public bar and `auctions` on the product page for a visitor;
+  watching is idempotent.
   The seller's and the buyer's steps by anyone else are in `Access/OwnershipTests.cs`, the admin cancel in
   `Access/AdminTests.cs`, the settings in `Startup/StartupGuardTests.cs`.
   - `E2eEndpointTests`: on the `E2eEnabled` host the E2E suite's `POST /api/e2e/auctions/{id}/end` sells the lot to the

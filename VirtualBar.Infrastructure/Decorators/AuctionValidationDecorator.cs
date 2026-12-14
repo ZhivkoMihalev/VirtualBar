@@ -184,6 +184,11 @@ public sealed class AuctionValidationDecorator(
 
         var minimum = AuctionPricing.NextMinimumBid(auction.StartingPrice, auction.CurrentPrice, auction.MinIncrement, Options.DefaultIncrementPercent);
 
+        // Once a bid is in, a bid below the minimum comes from a page that bid made stale: refuse it as the database
+        // refuses a bid that lost the race, so the endpoint sends the auction as it now stands (#234).
+        if (request.Amount < minimum && auction.BidsCount > 0)
+            return Result<AuctionDetailDto>.Conflict($"Another bid came first: bid at least {minimum:0.##}.", AuctionErrorReasons.BidTooLow);
+
         if (request.Amount < minimum)
             return Result<AuctionDetailDto>.Fail($"Bid at least {minimum:0.##}.", AuctionErrorReasons.BidTooLow);
 

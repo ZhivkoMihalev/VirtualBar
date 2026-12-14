@@ -132,10 +132,10 @@ public sealed class AuctionsController(
     /// <param name="request">The amount, in the auction's currency.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <response code="200">Bid placed; returns the auction's page.</response>
-    /// <response code="400">An amount below the next minimum (<c>BidTooLow</c>), above the limit or not in whole cents.</response>
+    /// <response code="400">An amount below the starting price of an auction without a bid (<c>BidTooLow</c>), above the limit or not in whole cents.</response>
     /// <response code="403">The auction is the current collector's own.</response>
     /// <response code="404">The auction does not exist.</response>
-    /// <response code="409">Another bid came first (<c>BidTooLow</c>) or the auction has ended (<c>AuctionEnded</c>); the body carries the fresh page as <c>auction</c>.</response>
+    /// <response code="409">An amount below the next minimum once the auction has a bid, or another bid came first (<c>BidTooLow</c>), or the auction has ended (<c>AuctionEnded</c>); the body carries the fresh page as <c>auction</c>.</response>
     [HttpPost("{id:guid}/bids")]
     public async Task<IActionResult> PlaceBid(Guid id, [FromBody] PlaceBidRequest request, CancellationToken cancellationToken)
     {

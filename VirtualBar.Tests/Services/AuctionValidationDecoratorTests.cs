@@ -416,20 +416,40 @@ public sealed class AuctionValidationDecoratorTests
     }
 
     [Fact]
-    public async Task PlaceBidAsync_BelowTheMinimum_Answers400BidTooLow()
+    public async Task PlaceBidAsync_WhenBelowTheStartingPriceWithoutABid_Answers400BidTooLow()
     {
         await using var db = CreateDbContext();
         var seller = SeedUser(db, "Seller");
         var bidder = SeedUser(db, "Bidder");
         var bottle = SeedBottle(db, seller.Id);
         var fresh = SeedAuction(db, seller.Id, [(bottle.Id, 1)]);
+
+        var result = await CreateDecorator(db, bidder.Id).PlaceBidAsync(fresh.Id, new PlaceBidRequest { Amount = 99m }, CancellationToken.None);
+
+        AssertRefused(result, ErrorCode.Validation, AuctionErrorReasons.BidTooLow);
+        Assert.Contains("100", result.Error);
+        inner.VerifyNoOtherCalls();
+    }
+
+    /// <summary>
+    /// A bid below the minimum once the auction has a bid comes from a page another bid made stale, so it is refused as
+    /// the database refuses a bid that lost the race: a 409, which the endpoint sends with the auction as it now stands
+    /// and the page shows as "someone outbid you" (#234).
+    /// </summary>
+    [Fact]
+    public async Task PlaceBidAsync_WhenBelowTheMinimumAfterABid_Answers409BidTooLow()
+    {
+        await using var db = CreateDbContext();
+        var seller = SeedUser(db, "Seller");
+        var bidder = SeedUser(db, "Bidder");
+        var bottle = SeedBottle(db, seller.Id);
         var withBid = SeedAuction(db, seller.Id, [(bottle.Id, 1)], currentPrice: 200m, bidsCount: 1, minIncrement: 10m);
 
-        var belowStart = await CreateDecorator(db, bidder.Id).PlaceBidAsync(fresh.Id, new PlaceBidRequest { Amount = 99m }, CancellationToken.None);
+        var stale = await CreateDecorator(db, bidder.Id).PlaceBidAsync(withBid.Id, new PlaceBidRequest { Amount = 200m }, CancellationToken.None);
         var belowIncrement = await CreateDecorator(db, bidder.Id).PlaceBidAsync(withBid.Id, new PlaceBidRequest { Amount = 209.99m }, CancellationToken.None);
 
-        AssertRefused(belowStart, ErrorCode.Validation, AuctionErrorReasons.BidTooLow);
-        AssertRefused(belowIncrement, ErrorCode.Validation, AuctionErrorReasons.BidTooLow);
+        AssertRefused(stale, ErrorCode.Conflict, AuctionErrorReasons.BidTooLow);
+        AssertRefused(belowIncrement, ErrorCode.Conflict, AuctionErrorReasons.BidTooLow);
         Assert.Contains("210", belowIncrement.Error);
         inner.VerifyNoOtherCalls();
     }

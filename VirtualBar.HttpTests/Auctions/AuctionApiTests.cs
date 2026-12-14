@@ -116,6 +116,33 @@ public sealed class AuctionApiTests(ApiHosts hosts)
         await AuthApi.AssertErrorAsync(response, HttpStatusCode.BadRequest, "BidTooLow");
     }
 
+    /// <summary>
+    /// A bid sent from a page loaded before another collector's bid answers 409 with the auction as it now stands, so
+    /// the page says who outbid whom at what price, as when two bids race (#234).
+    /// </summary>
+    [SqlServerFact]
+    public async Task PlaceBid_WhenAnotherBidMadeThePageStale_Returns409WithTheReasonAndTheAuction()
+    {
+        var seller = await Collector.RegisterAsync(Api, "seller");
+        var first = await Collector.RegisterAsync(Api, "first");
+        var second = await Collector.RegisterAsync(Api, "second");
+        var auctionId = await seller.StartAuctionAsync(await seller.AddBottleAsync());
+        await first.BidAsync(auctionId, 100m);
+
+        var response = await second.Client.PostAsJsonAsync($"/api/auctions/{auctionId}/bids", new { amount = 100m });
+
+        Assert.Equal(HttpStatusCode.Conflict, response.StatusCode);
+        var body = await response.JsonAsync();
+        Assert.Contains("105", body.GetProperty("error").GetString());
+        Assert.Equal("BidTooLow", body.GetProperty("reason").GetString());
+        var auction = body.GetProperty("auction");
+        Assert.Equal(auctionId, auction.GetProperty("id").GetGuid());
+        Assert.Equal(1, auction.GetProperty("bidsCount").GetInt32());
+        Assert.Equal(100m, auction.GetProperty("currentPrice").GetDecimal());
+        Assert.Equal(105m, auction.GetProperty("nextMinimumBid").GetDecimal());
+        Assert.False(auction.GetProperty("isLeading").GetBoolean());
+    }
+
     /// <summary>The 409 of a bid carries the auction as it stands, so the page shows the new state without a second request.</summary>
     [SqlServerFact]
     public async Task PlaceBid_WhenTheAuctionHasEnded_Returns409WithTheReasonAndTheAuction()

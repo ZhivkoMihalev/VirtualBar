@@ -48,7 +48,9 @@ describe('BarcodeScannerDialog', () => {
 
     await vi.waitFor(() => expect(onDetected).toHaveBeenCalledWith(BARCODE))
     expect(camera.stop).toHaveBeenCalled()
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
+    // The camera reads outside React's act(), so the dialog closes on React's next render, a moment after the barcode
+    // reached `onDetected`. Checked once, it was sometimes still open on a busy machine (#243).
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
   it('asks the browser for the rear camera, with no sound', async () => {

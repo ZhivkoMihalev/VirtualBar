@@ -11,8 +11,8 @@ import { Card } from '@/components/ui/card'
 
 /**
  * An auction on a card, linked to its page (#215): the lot's cover, title and size, the price (the starting price
- * before the first bid, so labelled), the bids and the time left. An ended auction shows its status instead of the
- * countdown. `footer` holds what the Selling and Bidding lists add: the deal's next step.
+ * before the first bid, so labelled), the bids and, under them, the time left. An ended auction shows its status
+ * instead of the countdown. `footer` holds what the Selling and Bidding lists add: the deal's next step.
  */
 export default function AuctionCardView({ auction, footer }: { auction: AuctionCard; footer?: ReactNode }) {
   const { t, i18n } = useTranslation()
@@ -51,7 +51,9 @@ export default function AuctionCardView({ auction, footer }: { auction: AuctionC
             <div className="font-heading text-xl font-semibold text-primary">
               {formatMoney(auction.currentPrice, auction.currency, i18n.language)}
             </div>
-            <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 text-xs text-muted-foreground">
+            {/* The bids and the time left, one under the other: side by side, they wrapped or not with the width of the
+                time left, so the price above jumped (#239). */}
+            <div className="mt-1 flex flex-col gap-0.5 text-xs text-muted-foreground">
               <span>{t('auctions.bidsCount', { count: auction.bidsCount })}</span>
               {active && <AuctionCountdown endsAt={auction.endsAt} className="font-medium text-foreground" />}
             </div>

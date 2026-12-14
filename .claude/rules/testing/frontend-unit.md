@@ -26,6 +26,9 @@ paths:
     (`EUR${NBSP}12${NBSP}345,5`). A role query's `name` keeps it: a button named with a price is found with `NBSP` in
     the name.
   - Test data comes from builders in `unit/fixtures/` (`productCard`, `productDetail`, `review`, …): a valid default, and the test overrides only what it is about.
+- A test of the API layer itself (`unit/api/`) keeps the real `client` with its interceptors and replaces only the
+  network under it (`client.defaults.adapter`), restoring it after each test: `authApi.test.ts` checks the header the
+  logout sends and what a 401 to it does (#246).
 - The one other mock is the camera, which jsdom lacks: `unit/fakeCamera.ts` stands in for `@zxing/browser`
   (`vi.mock('@zxing/browser', async () => (await import('../fakeCamera')).zxingBrowserMock())`), and a test decides what
   it does with `cameraReads`, `cameraSeesNothing`, `cameraFails` and `setCameraSupported`.

@@ -1,4 +1,4 @@
-import { client } from './client'
+import { client, LOGOUT_URL } from './client'
 import type { AuthResponse, EmailLanguage, RegisterResponse } from '../types'
 
 export async function login(email: string, password: string): Promise<AuthResponse> {
@@ -21,8 +21,12 @@ export async function register(
   return response.data
 }
 
-export async function logout(): Promise<void> {
-  await client.post('/auth/logout')
+/**
+ * Ends a session on the server, which rotates the user's security stamp, so every token issued until now stops working.
+ * It carries the token of the session it ends: the caller has removed that token from storage by then (#246).
+ */
+export async function logout(token: string): Promise<void> {
+  await client.post(LOGOUT_URL, null, { headers: { Authorization: `Bearer ${token}` } })
 }
 
 export async function forgotPassword(email: string, language: EmailLanguage): Promise<void> {

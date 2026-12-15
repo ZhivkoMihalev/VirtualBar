@@ -1,6 +1,6 @@
 {
   "nav": {
-    "brand": "VirtualBar",
+    "brand": "caskly.bar",
     "home": "HOME",
     "browse": "BROWSE",
     "catalog": "CATALOG",
@@ -388,7 +388,7 @@
     "about": "About",
     "privacy": "Privacy Policy",
     "terms": "Terms of Use",
-    "rights": "© 2026 VirtualBar. All rights reserved."
+    "rights": "© 2026 caskly.bar. All rights reserved."
   },
   "hero": {
     "vol": "VOL. I · THE SPIRITS DISPATCH",
@@ -1045,7 +1045,7 @@
     "durationLabel": "Duration",
     "durationDays_one": "{{count}} day",
     "durationDays_other": "{{count}} days",
-    "legalNotice": "I understand that VirtualBar only connects seller and buyer: payment and handover happen outside the platform, between us. I am responsible for the bottles being mine and for the sale being lawful where the buyer and I live, including the rules on selling alcohol. Bids are binding: once someone has bid, I cannot cancel the auction.",
+    "legalNotice": "I understand that caskly.bar only connects seller and buyer: payment and handover happen outside the platform, between us. I am responsible for the bottles being mine and for the sale being lawful where the buyer and I live, including the rules on selling alcohol. Bids are binding: once someone has bid, I cannot cancel the auction.",
     "legalRequired": "Tick the notice to start the auction.",
     "priceInvalid": "Enter an amount above 0, with at most two decimals.",
     "priceTooHigh": "The amount is at most {{max}}.",

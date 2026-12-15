@@ -121,6 +121,24 @@ Current translation namespaces:
   - Text: `stone-100` / `stone-300`
   - Cards/surfaces: dark semi-transparent with amber borders
   - Fonts: Playfair Display (headings), Cormorant Garamond, Cinzel (labels/nav)
+- **The brand (#251):** the site's public name is caskly.bar; the code, the repository and its internal names stay
+  VirtualBar.
+  - The logo files are in `VirtualBar.Web/public/brand/`: eight SVGs (`caskly-full.svg` with the tagline,
+    `caskly-horizontal.svg`, `caskly-mark.svg`, `caskly-wordmark.svg`, `caskly-favicon.svg`, `caskly-app-icon.svg`,
+    `caskly-monochrome.svg`, `caskly-monochrome-white.svg`) and their exports (`favicon-32.png`, `apple-touch-icon.png`,
+    `og-image.jpg` at 1200×630, `caskly-email-logo.png` for the emails, `.claude/rules/domain/users.md`).
+  - They are built, not drawn by hand: the scripts, the fonts and the owner's original pack are in `docs/brand/`, whose
+    `README.md` says how to rebuild them after a change (another tagline, a size, a colour).
+  - Components take the paths from `src/lib/brand.ts`: the menu shows `BRAND_HORIZONTAL`; the footer, the login,
+    register, password and email confirmation pages (`AuthLayout`) and the home page's hero for a visitor show
+    `BRAND_FULL`; the bar's plaque shows `BRAND_MARK`.
+  - The logo's `alt` is `nav.brand`, "caskly.bar" in both languages. The tagline "COLLECT • TRADE • ENJOY" is part of
+    the image, in English in both languages (the owner's decision in #251).
+  - `index.html` holds the title, the tab icons, `theme-color`, the description and the share tags (Open Graph and
+    Twitter). Their `og:url` and `og:image` are absolute on `https://caskly.bar/`, so a shared link shows the picture
+    once the site runs there.
+  - No text says "VirtualBar" (`translations.test.ts` checks every value); the feature's name "Виртуален Бар" /
+    "Virtual Bar" stays.
 - **Two generations coexist:** newer files use the shadcn/ui components in `src/components/ui/` with the Tailwind theme
   tokens (`text-primary` is the gold accent, `cn()` for conditional classes); older ones use module-level
   `CSSProperties` constants. Match the file being edited.

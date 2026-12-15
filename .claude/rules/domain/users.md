@@ -5,6 +5,7 @@ paths:
   - "**/*Auth*"
   - "**/*auth*"
   - "**/usersApi*"
+  - "**/Email*"
 ---
 
 # AppUser (extends IdentityUser\<Guid\>)
@@ -54,6 +55,19 @@ Every action is rate-limited by the `auth` policy (`[EnableRateLimiting("auth")]
     they are reachable only with a real link.
 - Frontend: `/forgot-password` (`ForgotPasswordPage`) and `/reset-password` (`ResetPasswordPage`, which reads `email`
   and `token` from the query string), both public.
+
+## The emails
+- `EmailService` sends two: the confirmation and the password reset, each from its template in
+  `VirtualBar.Infrastructure/EmailTemplates` (`confirm-email.<lang>.html`, `reset-password.<lang>.html`, `bg` or `en`).
+- They carry the public name caskly.bar (#251): in the subjects ("caskly.bar — Потвърди имейла си", "caskly.bar —
+  Password Reset"), the titles, the texts and the footers. The sender's name is `Email:FromName`, `caskly.bar` in
+  `appsettings.json`.
+- The logo at the top is an `<img>` of `EmailService.LogoUrl`: `Email:FrontendBaseUrl` with `EmailService.LogoPath`
+  (`/brand/caskly-email-logo.png`), a PNG, since mail clients do not show SVG.
+  - So it shows only while the site answers at that address. A client that blocks images shows its `alt`,
+    "caskly.bar", in gold.
+  - `EmailServiceTests` pins the logo's address in all four templates and that no "VirtualBar" is left.
+- `Email:PickupDirectory` writes them to files instead, in development only (`.claude/rules/ci/e2e.md`).
 
 ## The keys that sign the email links
 - Identity signs the confirmation and reset tokens with the ASP.NET Core Data Protection keys.

@@ -90,7 +90,6 @@ export default function RegisterPage() {
 
   return (
     <AuthLayout
-      title="VirtualBar"
       subtitle={t('register.subtitle')}
       footer={
         <>

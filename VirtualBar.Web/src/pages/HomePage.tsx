@@ -21,6 +21,7 @@ import type { CreateNewsPostPayload, DistilleryLink, FeedItem, NewsPost } from '
 import { feedItemKey, uniqueFeedItems } from '../lib/feedItems'
 import { formatDate, formatMoney, LONG_DATE, TWO_DECIMALS } from '@/lib/localeFormat'
 import { brandToShow, withBrand } from '@/lib/productName'
+import { BRAND_FULL } from '@/lib/brand'
 import NavBar from '../components/NavBar'
 import Avatar from '../components/Avatar'
 import DistillerySelect from '../components/DistillerySelect'
@@ -99,8 +100,11 @@ function initialToValues(initial?: NewsPost): Values {
 
 function Hero() {
   const { t } = useTranslation()
+  const { isAuthenticated } = useAuth()
   return (
     <header className="px-6 pb-8 pt-12 text-center sm:pt-16">
+      {/* A visitor meets the site's full logo first; a logged-in collector has it in the menu (#251) */}
+      {!isAuthenticated && <img src={BRAND_FULL} alt={t('nav.brand')} className="mx-auto mb-10 w-64 sm:w-80" />}
       <div className="mb-4 text-xs uppercase tracking-[0.35em] text-muted-foreground">{t('hero.vol')}</div>
       <h1 className="font-heading text-4xl font-bold tracking-wide text-primary sm:text-5xl">
         {t('hero.title')}

@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next'
 import { Link } from 'react-router-dom'
 import { Diamond } from 'lucide-react'
 import { useAuth } from '../contexts/useAuth'
+import { BRAND_FULL } from '@/lib/brand'
 import { Separator } from '@/components/ui/separator'
 
 export default function Footer() {
@@ -24,14 +25,7 @@ export default function Footer() {
         <div className="grid grid-cols-1 gap-12 md:grid-cols-[2fr_1fr_1fr]">
           {/* Brand */}
           <div>
-            <div className="mb-5 flex items-center gap-3">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-primary text-xs font-semibold text-primary">
-                VB
-              </div>
-              <span className="text-base font-semibold tracking-[0.25em] text-primary">
-                VIRTUALBAR
-              </span>
-            </div>
+            <img src={BRAND_FULL} alt={t('nav.brand')} className="mb-5 w-52" />
             <p className="max-w-[260px] text-sm leading-relaxed italic text-muted-foreground">
               {t('footer.tagline')}
             </p>

@@ -9,6 +9,8 @@ paths:
 # Shared components
 
 - `src/components/NavBar.tsx` — imported by every page.
+  - On the left the horizontal logo (`BRAND_HORIZONTAL`, `.claude/rules/frontend/conventions.md`, The brand), linked
+    to `/` (#251).
   - Contains `<NotificationBell />` and `<LanguageSwitcher />` in the right slot (authenticated only).
   - The "СЪОБЩЕНИЯ" nav item is a button that calls `toggleInbox()` from `ChatContext` — not a route link.
 - `src/components/Avatar.tsx` — props: `displayName`, `avatarUrl?`, `size`. Renders `<img>` when avatarUrl present,
@@ -30,7 +32,11 @@ paths:
   (`barChoice`), the two requests (`add`, `skip`) and the question, so one component serves the bell, the Offers page
   and the auction page; it renders nothing once added. Answering invalidates the offers, auctions, bottles, collection
   value, badges and notifications.
-- `src/components/Footer.tsx` — mounted once in `App.tsx`; fully opaque `#07030A` background.
+- `src/components/Footer.tsx` — mounted once in `App.tsx`; fully opaque `#07030A` background. The full logo
+  (`BRAND_FULL`) above `footer.tagline` (#251).
+- `src/components/AuthLayout.tsx` — the login, register, password and email confirmation pages: the language switch, the full logo linked
+  to `/` (#251), and the page's card, with an optional `title` above the form (the login and register pages give none,
+  the logo names the site).
 - `src/components/BottleDetailPanel.tsx` — full-screen overlay for bottle details.
   - Shows `SaleSection` + `DeleteSection` for the owner.
   - Shows `MakeOfferSection` for non-owners (any authenticated user, regardless of `IsForSale`).
@@ -71,6 +77,8 @@ paths:
     across every shelf; dropped on a shelf's empty space it goes last.
   - The bottles rise in one after another: the first 16 staggered, the rest together with the 16th.
   - A bottle in a running auction carries a small gavel (`role="img"`, "На аукцион", #215).
+  - The brass plaque under the shelves shows the mark (`BRAND_MARK`, a decoration with an empty `alt`) before
+    "EST. MMXXVI" (#251).
   - Its `BottleSvg` also draws the bottle in the add form, the bottle panel, `ProductCardView`, the marketplace and the
     product page.
 - `src/components/PhotoLightbox.tsx` — a photo at full size in a dialog, with previous and next (round the ends), the

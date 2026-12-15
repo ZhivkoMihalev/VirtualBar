@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 800" role="img" aria-label="caskly.bar logo">
+<defs/>
+
+<g transform="translate(250 35) scale(1.0)">
+<g id="caskly-emblem" stroke-linecap="round" stroke-linejoin="round">
+  <!-- sculpted C -->
+  <path d="M470 105
+           C410 42 310 25 225 55
+           C125 90 65 185 65 285
+           C65 390 135 475 238 505
+           C320 530 410 505 470 445
+           L430 395
+           C382 438 322 455 262 435
+           C184 410 135 352 135 285
+           C135 210 184 145 258 123
+           C319 105 380 122 425 163 Z"
+        fill="currentColor" stroke="currentColor" stroke-width="4"/>
+  <path d="M445 135 C400 95 345 82 292 93"
+        fill="none" stroke="#FFF0C3" stroke-width="3" opacity=".8"/>
+  <!-- barrel -->
+  <g transform="translate(205 142)">
+    <path d="M40 22 Q105 -2 170 22 L182 290 Q108 318 28 290 Z"
+          fill="currentColor" stroke="currentColor" stroke-width="5"/>
+    <path d="M40 22 Q108 47 170 22 M28 290 Q105 264 182 290"
+          fill="none" stroke="currentColor" stroke-width="7"/>
+    <path d="M34 65 Q105 88 176 65 M31 245 Q105 221 179 245"
+          fill="none" stroke="currentColor" stroke-width="7"/>
+    <path d="M53 30 L45 282 M78 37 L73 274 M105 41 L105 269 M132 37 L137 274 M158 30 L166 282"
+          fill="none" stroke="currentColor" stroke-width="5" opacity=".9"/>
+    <path d="M43 23 Q105 42 168 23 M31 289 Q105 270 179 289"
+          fill="none" stroke="currentColor" stroke-width="2" opacity=".9"/>
+  </g>
+  <!-- tasting glass in front -->
+  <g transform="translate(305 190)">
+    <path d="M15 0 L145 0 L130 142
+             Q126 183 105 205 L98 235
+             L125 246 L125 262 L35 262 L35 246
+             L62 235 L55 205 Q30 180 27 142 Z"
+          fill="none" fill-opacity=".72" stroke="currentColor" stroke-width="6"/>
+    <path d="M29 112 Q80 126 132 112 L126 151
+             Q121 182 99 199 L64 199 Q42 180 37 151 Z"
+          fill="currentColor" opacity=".95"/>
+    <path d="M29 112 Q80 126 132 112"
+          fill="none" stroke="currentColor" stroke-width="7"/>
+    <path d="M22 13 L137 13 M42 246 L117 246"
+          fill="none" stroke="currentColor" stroke-width="3" opacity=".85"/>
+  </g>
+</g>
+</g>
+<text x="500" y="630" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif"
+      font-size="112" letter-spacing="2" fill="currentColor">caskly.bar</text>
+<path d="M185 690 H420 M580 690 H815" stroke="currentColor" stroke-width="3"/>
+<text x="500" y="752" text-anchor="middle" font-family="Georgia, 'Times New Roman', serif"
+      font-size="27" letter-spacing="10" fill="currentColor">COLLECT  •  TRADE  •  ENJOY</text>
+
+</svg>

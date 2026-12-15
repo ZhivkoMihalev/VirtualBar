@@ -6,6 +6,7 @@ import { useChat } from '../contexts/useChat'
 import LanguageSwitcher from './LanguageSwitcher'
 import NotificationBell from './NotificationBell'
 import Avatar from './Avatar'
+import { BRAND_HORIZONTAL } from '@/lib/brand'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import {
@@ -39,12 +40,9 @@ export default function NavBar() {
   return (
     <div className="sticky top-0 z-40">
       <nav className="flex h-16 items-center justify-between gap-4 border-b border-border bg-background/95 px-6 backdrop-blur">
-        {/* Logo */}
-        <Link to="/" className="flex shrink-0 items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-full border border-primary text-xs text-primary">
-            VB
-          </div>
-          <span className="text-lg font-semibold tracking-[0.1em] text-primary">VIRTUALBAR</span>
+        {/* Logo: the emblem and the name side by side (#251) */}
+        <Link to="/" className="flex shrink-0 items-center">
+          <img src={BRAND_HORIZONTAL} alt={t('nav.brand')} className="h-9 w-auto sm:h-11" />
         </Link>
 
         {/* Desktop center links */}

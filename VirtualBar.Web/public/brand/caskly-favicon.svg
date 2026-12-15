@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="caskly.bar">
+<title>caskly.bar</title>
+<rect width="64" height="64" rx="14" fill="#120D0A"/>
+<g transform="translate(4.02 2.96) scale(0.1)">
+  <path d="M470 105
+           C410 42 310 25 225 55
+           C125 90 65 185 65 285
+           C65 390 135 475 238 505
+           C320 530 410 505 470 445
+           L430 395
+           C382 438 322 455 262 435
+           C184 410 135 352 135 285
+           C135 210 184 145 258 123
+           C319 105 380 122 425 163 Z" fill="#E4B862"/>
+  <path transform="translate(305 190)" d="M15 0 L145 0 L130 142
+             Q126 183 105 205 L98 235
+             L125 246 L125 262 L35 262 L35 246
+             L62 235 L55 205 Q30 180 27 142 Z" fill="#120D0A" stroke="#F3DFAE" stroke-width="16" stroke-linejoin="round"/>
+  <path transform="translate(305 190)" d="M29 112 Q80 126 132 112 L126 151
+             Q121 182 99 199 L64 199 Q42 180 37 151 Z" fill="#F0A93A"/>
+</g>
+</svg>

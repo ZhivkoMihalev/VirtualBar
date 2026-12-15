@@ -381,7 +381,8 @@ describe('DistilleryPage — the profile (#142)', () => {
     await waitFor(() => expect(getDistilleryNews).toHaveBeenCalled())
     for (const title of [bg.distillery.about, bg.distillery.photos, bg.distillery.news])
       expect(screen.queryByRole('heading', { level: 2, name: title })).not.toBeInTheDocument()
-    expect(screen.queryByRole('img')).not.toBeInTheDocument()
+    // The page's own content: the menu above it shows the site's logo (#251).
+    expect(within(screen.getByRole('main')).queryByRole('img')).not.toBeInTheDocument()
     expect(screen.queryByRole('link', { name: bg.distillery.website })).not.toBeInTheDocument()
   })
 

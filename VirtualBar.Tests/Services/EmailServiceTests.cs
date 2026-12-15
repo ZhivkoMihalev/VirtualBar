@@ -16,13 +16,14 @@ public sealed class EmailServiceTests : IDisposable
             Directory.Delete(_pickupDirectory, recursive: true);
     }
 
-    private static EmailService CreateEmailService(string pickupDirectory) =>
+    private static EmailService CreateEmailService(string pickupDirectory, string frontendBaseUrl = "http://localhost:5173") =>
         new(Options.Create(new EmailSettings
         {
             SmtpHost = "127.0.0.1",
             SmtpPort = 1,
             FromAddress = "noreply@virtualbar.test",
-            FromName = "VirtualBar",
+            FromName = "caskly.bar",
+            FrontendBaseUrl = frontendBaseUrl,
             PickupDirectory = pickupDirectory
         }));
 
@@ -52,7 +53,7 @@ public sealed class EmailServiceTests : IDisposable
     {
         var subject = EmailService.GetSubject("en");
 
-        Assert.Equal("VirtualBar — Password Reset", subject);
+        Assert.Equal("caskly.bar — Password Reset", subject);
     }
 
     [Fact]
@@ -60,7 +61,7 @@ public sealed class EmailServiceTests : IDisposable
     {
         var subject = EmailService.GetSubject("bg");
 
-        Assert.Equal("VirtualBar — Нулиране на парола", subject);
+        Assert.Equal("caskly.bar — Нулиране на парола", subject);
     }
 
     [Fact]
@@ -68,7 +69,7 @@ public sealed class EmailServiceTests : IDisposable
     {
         var subject = EmailService.GetConfirmationSubject("en");
 
-        Assert.Equal("VirtualBar — Confirm your email", subject);
+        Assert.Equal("caskly.bar — Confirm your email", subject);
     }
 
     [Fact]
@@ -76,7 +77,7 @@ public sealed class EmailServiceTests : IDisposable
     {
         var subject = EmailService.GetConfirmationSubject("bg");
 
-        Assert.Equal("VirtualBar — Потвърди имейла си", subject);
+        Assert.Equal("caskly.bar — Потвърди имейла си", subject);
     }
 
     [Theory]
@@ -104,7 +105,7 @@ public sealed class EmailServiceTests : IDisposable
         var message = await LoadOnlyEmailAsync();
         Assert.Equal("new@example.com", Assert.Single(message.To.Mailboxes).Address);
         Assert.Equal("noreply@virtualbar.test", Assert.Single(message.From.Mailboxes).Address);
-        Assert.Equal("VirtualBar — Confirm your email", message.Subject);
+        Assert.Equal("caskly.bar — Confirm your email", message.Subject);
         Assert.Contains($"href=\"{link}\"", message.HtmlBody);
     }
 
@@ -118,8 +119,42 @@ public sealed class EmailServiceTests : IDisposable
 
         var message = await LoadOnlyEmailAsync();
         Assert.Equal("user@example.com", Assert.Single(message.To.Mailboxes).Address);
-        Assert.Equal("VirtualBar — Нулиране на парола", message.Subject);
+        Assert.Equal("caskly.bar — Нулиране на парола", message.Subject);
         Assert.Contains(link, message.HtmlBody);
+    }
+
+    /// <summary>
+    /// Every email shows the caskly.bar logo, loaded from the site, and no longer names VirtualBar (#251). A mail
+    /// client cannot resolve a relative address, so the logo's is absolute, built from <c>Email:FrontendBaseUrl</c>.
+    /// </summary>
+    [Theory]
+    [InlineData("confirm", "bg")]
+    [InlineData("confirm", "en")]
+    [InlineData("reset", "bg")]
+    [InlineData("reset", "en")]
+    public async Task EveryEmail_ShowsTheCasklyLogoFromTheSite_AndNoOldBrand(string email, string language)
+    {
+        var service = CreateEmailService(_pickupDirectory, frontendBaseUrl: "https://caskly.bar/");
+
+        if (email == "confirm")
+            await service.SendEmailConfirmationAsync("a@example.com", "https://caskly.bar/c", language, CancellationToken.None);
+        else
+            await service.SendPasswordResetAsync("a@example.com", "https://caskly.bar/r", language, CancellationToken.None);
+
+        var message = await LoadOnlyEmailAsync();
+        Assert.Contains("<img src=\"https://caskly.bar/brand/caskly-email-logo.png\"", message.HtmlBody);
+        Assert.Contains("alt=\"caskly.bar\"", message.HtmlBody);
+        Assert.Contains("caskly.bar", message.Subject);
+        Assert.DoesNotContain("{{", message.HtmlBody);
+        Assert.DoesNotContain("virtualbar", message.HtmlBody, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("virtualbar", message.Subject, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void LogoUrl_IsTheSitesAddressAndTheLogosPath()
+    {
+        Assert.Equal("https://caskly.bar/brand/caskly-email-logo.png", CreateEmailService("", "https://caskly.bar").LogoUrl);
+        Assert.Equal("https://caskly.bar/brand/caskly-email-logo.png", CreateEmailService("", "https://caskly.bar/").LogoUrl);
     }
 
     [Fact]

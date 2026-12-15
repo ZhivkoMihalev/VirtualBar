@@ -203,7 +203,7 @@ public sealed class ProductRequestValidationDecorator(
             // A product's image is the one address a bottle can take from the catalog (#131), so it must be a file
             // uploaded here, never an address of the admin's choice (#126).
             if (request.ImageUrl?.Trim() is { Length: > 0 } imageUrl && !IsUploadedImage(imageUrl))
-                return Result<ProductRequestDto>.Fail("The image must be an image uploaded to VirtualBar.");
+                return Result<ProductRequestDto>.Fail("The image must be an image uploaded to caskly.bar.");
 
             if (distilleryId is Guid effectiveDistilleryId)
             {

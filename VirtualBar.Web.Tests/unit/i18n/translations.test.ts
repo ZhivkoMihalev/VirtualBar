@@ -74,3 +74,19 @@ describe('translations', () => {
     expect(mismatched).toEqual([])
   })
 })
+
+// The public name is caskly.bar (#251). VirtualBar stays the code name, never a text the collector reads.
+describe('translations — the brand (#251)', () => {
+  it('names the site caskly.bar in both languages', () => {
+    expect(bg.nav.brand).toBe('caskly.bar')
+    expect(en.nav.brand).toBe('caskly.bar')
+    expect(bg.footer.rights).toContain('caskly.bar')
+    expect(en.footer.rights).toContain('caskly.bar')
+  })
+
+  // "Virtual Bar", with a space, is a collector's bar, a feature, and stays; the old brand was written in one word.
+  it('no text names the old brand VirtualBar', () => {
+    const old = [...bgEntries, ...enEntries].filter(([, text]) => /virtualbar/i.test(String(text)))
+    expect(old.map(([key, text]) => `${key}: ${text}`)).toEqual([])
+  })
+})

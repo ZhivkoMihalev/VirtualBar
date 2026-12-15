@@ -127,6 +127,8 @@ Current translation namespaces:
     `caskly-horizontal.svg`, `caskly-mark.svg`, `caskly-wordmark.svg`, `caskly-favicon.svg`, `caskly-app-icon.svg`,
     `caskly-monochrome.svg`, `caskly-monochrome-white.svg`) and their exports (`favicon-32.png`, `apple-touch-icon.png`,
     `og-image.jpg` at 1200×630, `caskly-email-logo.png` for the emails, `.claude/rules/domain/users.md`).
+  - They are built, not drawn by hand: the scripts, the fonts and the owner's original pack are in `docs/brand/`, whose
+    `README.md` says how to rebuild them after a change (another tagline, a size, a colour).
   - Components take the paths from `src/lib/brand.ts`: the menu shows `BRAND_HORIZONTAL`; the footer, the login,
     register, password and email confirmation pages (`AuthLayout`) and the home page's hero for a visitor show
     `BRAND_FULL`; the bar's plaque shows `BRAND_MARK`.

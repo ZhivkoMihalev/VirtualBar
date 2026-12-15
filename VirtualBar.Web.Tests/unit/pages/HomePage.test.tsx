@@ -377,13 +377,13 @@ describe('HomePage — the full logo for a visitor (#251)', () => {
     renderWithProviders(<HomePage />)
 
     await screen.findByText(bg.hero.title)
-    expect(logoSources()).toContain('/brand/caskly-full.svg')
+    expect(logoSources()).toContain('/brand/caskly-full.webp')
   })
 
   it('a logged-in collector has the logo only in the menu', async () => {
     renderFeed()
 
     await screen.findByText(bg.hero.title)
-    expect(logoSources()).toEqual(['/brand/caskly-horizontal.svg'])
+    expect(logoSources()).toEqual(['/brand/caskly-horizontal.webp'])
   })
 })

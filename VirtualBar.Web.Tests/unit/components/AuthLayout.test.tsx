@@ -9,7 +9,7 @@ import { renderWithProviders } from '../testUtils'
 /** The full logo above the card, linked to the home page: these pages have no menu. */
 function expectLogo() {
   const logo = screen.getByRole('img', { name: bg.nav.brand })
-  expect(logo).toHaveAttribute('src', '/brand/caskly-full.svg')
+  expect(logo).toHaveAttribute('src', '/brand/caskly-full.webp')
   expect(logo.closest('a')).toHaveAttribute('href', '/')
 }
 

@@ -9,7 +9,7 @@ describe('NavBar — the caskly.bar logo (#251)', () => {
     renderWithProviders(<NavBar />)
 
     const logo = screen.getByRole('img', { name: bg.nav.brand })
-    expect(logo).toHaveAttribute('src', '/brand/caskly-horizontal.svg')
+    expect(logo).toHaveAttribute('src', '/brand/caskly-horizontal.webp')
     expect(logo.closest('a')).toHaveAttribute('href', '/')
     expect(screen.queryByText(/VIRTUALBAR|^VB$/)).not.toBeInTheDocument()
   })

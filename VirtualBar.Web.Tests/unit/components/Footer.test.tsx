@@ -8,7 +8,7 @@ describe('Footer — the caskly.bar brand (#251)', () => {
   it('shows the full logo and the rights under the new name', () => {
     renderWithProviders(<Footer />)
 
-    expect(screen.getByRole('img', { name: bg.nav.brand })).toHaveAttribute('src', '/brand/caskly-full.svg')
+    expect(screen.getByRole('img', { name: bg.nav.brand })).toHaveAttribute('src', '/brand/caskly-full.webp')
     expect(screen.getByText(bg.footer.rights)).toBeInTheDocument()
     expect(screen.queryByText(/VirtualBar|VIRTUALBAR|^VB$/)).not.toBeInTheDocument()
   })

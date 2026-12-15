@@ -74,7 +74,7 @@ describe('VirtualBarScene — the brass plaque (#251)', () => {
   it('carries the caskly.bar emblem next to "EST. MMXXVI", as decoration', () => {
     const { container } = renderWithProviders(<VirtualBarScene bottles={barOf(3)} onSelect={vi.fn()} />)
 
-    const mark = container.querySelector('img[src="/brand/caskly-mark.svg"]')
+    const mark = container.querySelector('img[src="/brand/caskly-mark.webp"]')
     expect(mark).toBeInTheDocument()
     expect(mark).toHaveAttribute('alt', '')
     expect(screen.getByText('EST. MMXXVI')).toBeInTheDocument()

@@ -63,7 +63,7 @@ Every action is rate-limited by the `auth` policy (`[EnableRateLimiting("auth")]
   Password Reset"), the titles, the texts and the footers. The sender's name is `Email:FromName`, `caskly.bar` in
   `appsettings.json`.
 - The logo at the top is an `<img>` of `EmailService.LogoUrl`: `Email:FrontendBaseUrl` with `EmailService.LogoPath`
-  (`/brand/caskly-email-logo.png`), a PNG, since mail clients do not show SVG.
+  (`/brand/caskly-email-logo.png`), a PNG, since mail clients show neither SVG nor WebP.
   - So it shows only while the site answers at that address. A client that blocks images shows its `alt`,
     "caskly.bar", in gold.
   - `EmailServiceTests` pins the logo's address in all four templates and that no "VirtualBar" is left.

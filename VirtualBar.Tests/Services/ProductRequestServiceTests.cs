@@ -1711,7 +1711,7 @@ public sealed class ProductRequestServiceTests
             request.Id, new ResolveProductRequestRequest { ImageUrl = imageUrl }, CancellationToken.None);
 
         Assert.False(result.Success);
-        Assert.Equal("The image must be an image uploaded to VirtualBar.", result.Error);
+        Assert.Equal("The image must be an image uploaded to caskly.bar.", result.Error);
         Assert.Empty(await db.Products.ToListAsync());
     }
 

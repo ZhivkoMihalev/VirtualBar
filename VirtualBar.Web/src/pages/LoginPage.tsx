@@ -57,7 +57,6 @@ export default function LoginPage() {
 
   return (
     <AuthLayout
-      title="VirtualBar"
       subtitle={t('login.subtitle')}
       footer={
         <>

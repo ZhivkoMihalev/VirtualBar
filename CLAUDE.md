@@ -6,7 +6,7 @@ This file provides guidance to Claude Code when working with code in this reposi
 
 ## What is VirtualBar
 
-VirtualBar is a platform for collectors of premium spirits (whisky, rum, cognac, vodka and more).
+VirtualBar is a platform for collectors of premium spirits (whisky, rum, cognac, vodka and more), public name **caskly.bar** (#251; the code keeps VirtualBar).
 - Every user gets a **virtual bar** — a public profile showcasing their collection.
 - Others can browse collections, follow collectors, like and comment on bottles, leave **structured reviews** (0–100 score + tasting notes + flavor tags), send direct messages, and buy/sell limited editions through a built-in marketplace.
 - The home page (`/`) is a social news feed showing admin-authored articles and activity from followed users.

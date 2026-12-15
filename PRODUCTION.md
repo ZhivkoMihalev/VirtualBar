@@ -70,10 +70,13 @@ Fill in `appsettings.Production.json` (or environment variables):
   "Username": "your-gmail@gmail.com",
   "Password": "<Google App Password>",
   "FromAddress": "your-gmail@gmail.com",
-  "FromName": "VirtualBar",
-  "FrontendBaseUrl": "https://your-domain.com"
+  "FromName": "caskly.bar",
+  "FrontendBaseUrl": "https://caskly.bar"
 }
 ```
+
+`FrontendBaseUrl` is the site's public address: the links in the emails open it, and the emails load their logo from
+it (`/brand/caskly-email-logo.png`), so the logo shows only once the site answers there.
 
 **Google App Password:** Google Account → Security → 2-Step Verification → App passwords.
 

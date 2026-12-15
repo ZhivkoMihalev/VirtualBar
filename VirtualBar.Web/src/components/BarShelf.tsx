@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next'
 import { Gavel } from 'lucide-react'
 import type { Bottle, SpiritCategory, BottleCondition } from '../types'
 import { CAP_COLOR, CATEGORY_COLORS, LIQUID_LEVEL } from '../lib/bottlePalette'
+import { BRAND_MARK } from '../lib/brand'
 
 type BottleShapeKey = 'shoulder' | 'decanter' | 'tall' | 'round' | 'crystal'
 
@@ -235,6 +236,14 @@ const plaqueStyle: CSSProperties = {
   background: 'linear-gradient(180deg, #8A6A28, #5C431A)',
   border: '0.5px solid rgba(232,200,112,0.5)',
   borderRadius: 3,
+}
+
+/** The emblem on the floor's brass plaque, next to "EST. MMXXVI" (#251). */
+const plaqueMarkStyle: CSSProperties = {
+  height: 26,
+  width: 'auto',
+  marginRight: 10,
+  opacity: 0.75,
 }
 
 const hoverCardStyle: CSSProperties = {
@@ -693,6 +702,8 @@ export function VirtualBarScene({
           justifyContent: 'center',
         }}
       >
+        {/* The site's emblem on the bar's brass plaque, dimmed, decoration only (#251) */}
+        <img src={BRAND_MARK} alt="" style={plaqueMarkStyle} />
         <span
           style={{
             fontSize: 9,

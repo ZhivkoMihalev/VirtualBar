@@ -368,3 +368,22 @@ describe('HomePage — a followed collector added or listed a catalog bottle (#2
     expect(await screen.findByRole('heading', { name: 'Springbank 15' })).toBeInTheDocument()
   })
 })
+
+describe('HomePage — the full logo for a visitor (#251)', () => {
+  const logoSources = () => screen.getAllByRole('img', { name: bg.nav.brand }).map(logo => logo.getAttribute('src'))
+
+  it('a visitor meets the full logo above the chronicle', async () => {
+    vi.mocked(getFeed).mockResolvedValue([])
+    renderWithProviders(<HomePage />)
+
+    await screen.findByText(bg.hero.title)
+    expect(logoSources()).toContain('/brand/caskly-full.svg')
+  })
+
+  it('a logged-in collector has the logo only in the menu', async () => {
+    renderFeed()
+
+    await screen.findByText(bg.hero.title)
+    expect(logoSources()).toEqual(['/brand/caskly-horizontal.svg'])
+  })
+})

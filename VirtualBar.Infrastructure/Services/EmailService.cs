@@ -15,11 +15,20 @@ public sealed class EmailService(IOptions<EmailSettings> options) : IEmailServic
     internal static string NormalizeLanguage(string? language) =>
         language == "en" ? "en" : "bg";
 
+    /// <summary>The logo every email shows at its top, served with the site's files (#251).</summary>
+    internal const string LogoPath = "/brand/caskly-email-logo.png";
+
     internal static string GetSubject(string lang) =>
-        lang == "en" ? "VirtualBar — Password Reset" : "VirtualBar — Нулиране на парола";
+        lang == "en" ? "caskly.bar — Password Reset" : "caskly.bar — Нулиране на парола";
 
     internal static string GetConfirmationSubject(string lang) =>
-        lang == "en" ? "VirtualBar — Confirm your email" : "VirtualBar — Потвърди имейла си";
+        lang == "en" ? "caskly.bar — Confirm your email" : "caskly.bar — Потвърди имейла си";
+
+    /// <summary>
+    /// The logo's absolute address: a mail client loads it from the site (<c>Email:FrontendBaseUrl</c>), and shows no
+    /// SVG, hence a PNG.
+    /// </summary>
+    internal string LogoUrl => _settings.FrontendBaseUrl.TrimEnd('/') + LogoPath;
 
     public async Task SendPasswordResetAsync(string toEmail, string resetLink, string language, CancellationToken cancellationToken)
     {
@@ -27,6 +36,7 @@ public sealed class EmailService(IOptions<EmailSettings> options) : IEmailServic
         var htmlBody = await RenderTemplateAsync(
             $"VirtualBar.Infrastructure.EmailTemplates.reset-password.{lang}.html",
             ("{{resetLink}}", resetLink),
+            LogoUrl,
             cancellationToken);
 
         await SendAsync(toEmail, GetSubject(lang), htmlBody, cancellationToken);
@@ -38,6 +48,7 @@ public sealed class EmailService(IOptions<EmailSettings> options) : IEmailServic
         var htmlBody = await RenderTemplateAsync(
             $"VirtualBar.Infrastructure.EmailTemplates.confirm-email.{lang}.html",
             ("{{confirmationLink}}", confirmationLink),
+            LogoUrl,
             cancellationToken);
 
         await SendAsync(toEmail, GetConfirmationSubject(lang), htmlBody, cancellationToken);
@@ -46,6 +57,7 @@ public sealed class EmailService(IOptions<EmailSettings> options) : IEmailServic
     private static async Task<string> RenderTemplateAsync(
         string resourceName,
         (string Placeholder, string Value) link,
+        string logoUrl,
         CancellationToken cancellationToken)
     {
         var assembly = typeof(EmailService).Assembly;
@@ -57,6 +69,7 @@ public sealed class EmailService(IOptions<EmailSettings> options) : IEmailServic
 
         return template
             .Replace(link.Placeholder, link.Value)
+            .Replace("{{logoUrl}}", logoUrl)
             .Replace("{{year}}", DateTime.UtcNow.Year.ToString());
     }
 

@@ -123,12 +123,15 @@ Current translation namespaces:
   - Fonts: Playfair Display (headings), Cormorant Garamond, Cinzel (labels/nav)
 - **The brand (#251):** the site's public name is caskly.bar; the code, the repository and its internal names stay
   VirtualBar.
-  - The logo files are in `VirtualBar.Web/public/brand/`: eight SVGs (`caskly-full.svg` with the tagline,
-    `caskly-horizontal.svg`, `caskly-mark.svg`, `caskly-wordmark.svg`, `caskly-favicon.svg`, `caskly-app-icon.svg`,
-    `caskly-monochrome.svg`, `caskly-monochrome-white.svg`) and their exports (`favicon-32.png`, `apple-touch-icon.png`,
-    `og-image.jpg` at 1200×630, `caskly-email-logo.png` for the emails, `.claude/rules/domain/users.md`).
-  - They are built, not drawn by hand: the scripts, the fonts and the owner's original pack are in `docs/brand/`, whose
-    `README.md` says how to rebuild them after a change (another tagline, a size, a colour).
+  - The logo is the owner's own image, photographic (a gold "C" with a barrel and a glass), never a redrawing of it.
+    `docs/brand/build/cut_logo.py` cuts every file from it (`docs/brand/source/caskly-logo.png`); `docs/brand/README.md`
+    says how and how to rerun it for a new image.
+  - The files are in `VirtualBar.Web/public/brand/`: `caskly-full.webp` with the tagline, `caskly-horizontal.webp`,
+    `caskly-mark.webp`, the tab icons `favicon-32.png` and `icon-192.png`, `apple-touch-icon.png`, `og-image.jpg` at
+    1200×630 and `caskly-email-logo.png` for the emails (`.claude/rules/domain/users.md`).
+  - They keep a soft plate of the image's dark under the logo, so they suit the site's dark surfaces and the photo of
+    the room; they are not made for a light background.
+  - `VirtualBar.Web.Tests/unit/lib/brand.test.ts` checks that every file `brand.ts` and `index.html` name exists.
   - Components take the paths from `src/lib/brand.ts`: the menu shows `BRAND_HORIZONTAL`; the footer, the login,
     register, password and email confirmation pages (`AuthLayout`) and the home page's hero for a visitor show
     `BRAND_FULL`; the bar's plaque shows `BRAND_MARK`.

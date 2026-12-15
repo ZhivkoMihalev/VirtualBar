@@ -26,8 +26,8 @@ How the repository's documentation is organised and written. It holds whenever d
   names the rule file describing the code, and the rule file wins where they differ. Specs are not rewritten to match
   the code.
 - Documents about the whole project (`PRODUCTION.md`) stay in the repo root.
-- **`docs/brand/`** holds the logo's sources: the scripts that draw the files in `VirtualBar.Web/public/brand/`, the
-  fonts and the original pack, with how to rebuild them in its `README.md` (#251).
+- **`docs/brand/`** holds the logo's source: the owner's image and the script that cuts the files in
+  `VirtualBar.Web/public/brand/` from it, with how to rerun it in its `README.md` (#251).
 
 ## Always loaded or `paths`
 - A rule is always loaded (no frontmatter) only when it is needed with no code file open: planning, writing an issue,

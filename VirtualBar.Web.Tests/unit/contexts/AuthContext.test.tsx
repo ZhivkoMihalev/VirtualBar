@@ -4,15 +4,18 @@ import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
 import * as authApi from '@/api/authApi'
+import { getBottlesByUser } from '@/api/bottlesApi'
 import { TOKEN_KEY, USER_KEY } from '@/api/client'
 import { getSentOffers } from '@/api/offersApi'
 import { AuthProvider } from '@/contexts/AuthContext'
 import { useAuth } from '@/contexts/useAuth'
 import type { RegisterOutcome, User } from '@/types'
+import { bottle } from '../fixtures/bottles'
 import { offer } from '../fixtures/offers'
 import { networkError, renderWithProviders, signIn } from '../testUtils'
 
 vi.mock('@/api/authApi')
+vi.mock('@/api/bottlesApi')
 vi.mock('@/api/offersApi')
 
 const user: User = {
@@ -125,6 +128,44 @@ function SentOffers() {
     </>
   )
 }
+
+/** A public bar, which a visitor sees without the prices, with the login form's login and the registration. */
+function PublicBar() {
+  const { login, register } = useAuth()
+  const { data: bottles = [] } = useQuery({ queryKey: ['bottles', 'owner'], queryFn: () => getBottlesByUser('owner') })
+
+  return (
+    <>
+      <ul>
+        {bottles.map(b => (
+          <li key={b.id}>{b.askingPrice ?? 'no price'}</li>
+        ))}
+      </ul>
+      <button onClick={() => login(user.email, 'password')}>log in</button>
+      <button onClick={() => register(user.email, 'password', user.displayName, 'en')}>register</button>
+    </>
+  )
+}
+
+/**
+ * An answer is kept 30 s and its key does not say who asked, so a page seen just before logging in went on showing what a
+ * visitor sees: a bar without its prices, the home page without the bottles of the collectors one follows (#282).
+ */
+describe('AuthContext after a visitor signs in (#282)', () => {
+  it.each(['log in', 'register'])('reads again what the visitor saw: %s', async way => {
+    vi.mocked(authApi.login).mockResolvedValue({ token: 'jwt-token', user })
+    vi.mocked(authApi.register).mockResolvedValue({ token: 'jwt-token', user, requiresEmailConfirmation: false })
+    vi.mocked(getBottlesByUser).mockResolvedValue([bottle({ askingPrice: undefined })])
+    renderWithProviders(<PublicBar />, { staleTime: 30_000 })
+    expect(await screen.findByText('no price')).toBeInTheDocument()
+
+    vi.mocked(getBottlesByUser).mockResolvedValue([bottle({ askingPrice: 120 })])
+    await userEvent.click(screen.getByRole('button', { name: way }))
+
+    expect(await screen.findByText('120')).toBeInTheDocument()
+    expect(screen.queryByText('no price')).not.toBeInTheDocument()
+  })
+})
 
 describe('AuthContext.logout', () => {
   /**

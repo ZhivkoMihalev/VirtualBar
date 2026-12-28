@@ -74,7 +74,8 @@ paths:
 - When the buyer already has the same bottle, the copy joins that entry and stays hidden (#220): the entry keeps its
   own `AcquiredFromOfferId` (none for a bottle added by hand), so this purchase gives it no "Купена от".
 - `BottleDto` returns the seller as `AcquiredFromUserId` / `AcquiredFromDisplayName` (null for a bottle added by hand);
-  the bottle panel shows "Купена от <seller>" with a link to their bar.
+  the bottle panel shows "Купена от <seller>" with a link to their bar. A visitor gets neither (see What a visitor does
+  not see below).
 
 ### AcquiredFromAuctionDealId (#215)
 - The same for a lot won at an auction: set on each of the buyer's copies when they confirm receipt, saved hidden, and
@@ -149,10 +150,12 @@ paths:
 - `BottleDto` additionally carries `AverageScore` (1 decimal, null when no reviews) + `ReviewsCount` — **computed in
   queries, never denormalized** (projected the same way `LikesCount`/`CommentsCount` are in `BottleService`).
 
-### Asking price for visitors
-- The asking price is for logged-in collectors only, like the marketplace (#103).
+### What a visitor does not see
 - `GET /api/bottles?userId=` and `GET /api/bottles/{id}` stay `[AllowAnonymous]` (public bars), but for a caller who is
-  not logged in `BottleService.ForViewer` sets `AskingPrice` and `Currency` to null.
+  not logged in `BottleService.ForViewer` sets to null what is for logged-in collectors only:
+  - `AskingPrice` and `Currency`, like the marketplace (#103);
+  - `AcquiredFromUserId` and `AcquiredFromDisplayName`, so nobody without an account reads who bought from whom (#261).
+    Any logged-in collector sees them, on anyone's bar.
 - A visitor still gets `IsForSale` and `ForSaleQuantity`: the owner decided a visitor may see **that** a bottle is for
   sale, only not its price.
 - The other endpoints that return a price need no such step: the marketplace is `[Authorize]`, the home feed sends
@@ -162,8 +165,8 @@ paths:
 `BottlesController` is `[Authorize]`, except the two public-bar reads. Every refusal below comes from
 `BottleValidationDecorator`; a change to another collector's bottle answers `403` (pinned in `OwnershipTests`).
 - `GET /api/bottles?userId=` — `[AllowAnonymous]`; a collector's bar: the non-deleted bottles by `DisplayOrder`, then
-  newest. `400` empty `userId`. A visitor gets no price (see above).
-- `GET /api/bottles/{id}` — `[AllowAnonymous]`; one bottle. `404` missing or deleted. A visitor gets no price.
+  newest. `400` empty `userId`. A visitor gets no price and no seller (see above).
+- `GET /api/bottles/{id}` — `[AllowAnonymous]`; one bottle. `404` missing or deleted. A visitor gets no price and no seller.
 - `GET /api/bottles/marketplace?search=&category=&sort=` — `[Authorize]` (#100); every listed bottle (`MarketplaceQuery`).
   - Each bottle carries `OwnerRating`, its owner's shown deal ratings in short, or null (#128,
     `.claude/rules/domain/deal-ratings.md`); no other bottle endpoint fills it.

@@ -64,7 +64,8 @@ paths:
   - Bottles reserved for buyers (#130, `reservedQuantity`): `QuantitySection` cannot go below the listed plus reserved
     count and says how many are reserved; `SaleSection` offers only the free bottles (`bottle.allReserved` when none);
     `DeleteSection` shows `bottle.removeReserved` instead of the remove button.
-  - A bottle that came through a deal shows "Купена от" (`bottle.acquiredFrom`) with the seller linked to their bar.
+  - A bottle that came through a deal shows "Купена от" (`bottle.acquiredFrom`) with the seller linked to their bar. The
+    API sends the seller only to a logged-in collector (#261), so a visitor sees no such line.
   - The sale and offer forms offer only `CURRENCIES` from `src/lib/currencies.ts`, EUR by default
     (`.claude/rules/domain/currencies.md`).
   - The owner gets `BarcodeSection`: the bottle's barcode, typed or scanned, saved through an update that echoes the

@@ -394,8 +394,8 @@ public sealed class BottleService(
     }
 
     /// <summary>
-    /// The asking price is for logged-in collectors only, like the marketplace (#103). A visitor still sees that the
-    /// bottle is for sale and how many, but not its price or currency.
+    /// The asking price is for logged-in collectors only, like the marketplace (#103), and so is the seller a bottle was
+    /// bought from (#261). A visitor still sees that the bottle is for sale and how many, but not its price or currency.
     /// </summary>
     private BottleDto ForViewer(BottleDto bottle)
     {
@@ -403,6 +403,8 @@ public sealed class BottleService(
         {
             bottle.AskingPrice = null;
             bottle.Currency = null;
+            bottle.AcquiredFromUserId = null;
+            bottle.AcquiredFromDisplayName = null;
         }
 
         return bottle;

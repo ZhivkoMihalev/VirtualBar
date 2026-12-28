@@ -11,11 +11,13 @@ title therefore starts with the number of its issue (the owner's decision, 2026-
 
 ## Rules
 - The number is always the **issue's**, never the PR's own.
-- After it comes a short title in English: the problem for a bug, what changes for a PR.
+- After the number, or the numbers, always comes a short description in English: the problem for a bug, what changes for
+  a PR. Never the prefix alone, also when naming a PR to the user.
 - An issue with both `bug` and `documentation` is a `BUG`.
 - GitHub gives an issue its number only when it is created. So create it with the plain title and add the prefix right
   after: `gh api -X PATCH repos/{owner}/{repo}/issues/{number} -f title='BUG-{number}: …'`.
-- A PR for several issues names each number: `PR-BUG-270-272: …`. If their kinds differ, it takes the kind of the main one.
+- A PR for several issues names each number, and its description covers them all: `PR-BUG-292-294: Check the login limit
+  at startup, and add a rule for issue names`. If their kinds differ, it takes the kind of the main one.
 - The prefix is no link in GitHub. The PR's description still says `Part of #N` (`issue-status.md`), and a commit's title
   still ends with `(#N)`.
 

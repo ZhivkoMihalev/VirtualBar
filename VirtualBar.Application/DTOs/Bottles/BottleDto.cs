@@ -89,8 +89,9 @@ public sealed class BottleDto
 
     /// <summary>
     /// The brand of the catalog product the bottle is linked to, falling back to the product's non-deleted distillery,
-    /// as the catalog shows it (#205). On the marketplace only, whose card names the bottle with it; null elsewhere, for
-    /// an unlinked bottle and for a deleted product.
+    /// as the catalog shows it. The marketplace's card names the bottle with it (#205), and so does the form that starts
+    /// an auction (#259). Filled by the reads of bottles; null in the answer to adding or editing one, for an unlinked
+    /// bottle and for a deleted product.
     /// </summary>
     public string? ProductBrand { get; set; }
 }

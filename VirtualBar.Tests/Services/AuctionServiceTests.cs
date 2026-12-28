@@ -115,6 +115,74 @@ public sealed class AuctionServiceTests
         Assert.Equal(AuctionLimits.MaxTitleLength, result.Data!.Title.Length);
     }
 
+    /// <summary>
+    /// The catalog's names often leave the brand out, so an untitled auction of a bottle picked from it was called "16
+    /// Year Old", on its card and in every notification about it (#259). It is named with the product's brand.
+    /// </summary>
+    [Fact]
+    public async Task StartAsync_WhenAnUntitledLotsBottleHasABrandedProduct_NamesItWithTheBrand() =>
+        Assert.Equal("Lagavulin · 16 Year Old", await UntitledLotOfAsync(db => SeedProduct(db, "16 Year Old", "Lagavulin")));
+
+    /// <summary>A product with no brand of its own is named by its live distillery, as in the catalog (#259).</summary>
+    [Fact]
+    public async Task StartAsync_WhenAnUntitledLotsProductHasNoBrand_NamesItWithTheDistillery() =>
+        Assert.Equal(
+            "Lagavulin · 16 Year Old",
+            await UntitledLotOfAsync(db => SeedProduct(db, "16 Year Old", distillery: new Distillery { Name = "Lagavulin" })));
+
+    /// <summary>With no brand and no live distillery there is nothing to add: the bottle's own name stays (#259).</summary>
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task StartAsync_WhenAnUntitledLotsProductHasNothingToNameItWith_TakesTheBottlesName(bool withDeletedDistillery) =>
+        Assert.Equal(
+            "16 Year Old",
+            await UntitledLotOfAsync(db => SeedProduct(
+                db, "16 Year Old", distillery: withDeletedDistillery ? new Distillery { Name = "Closed", IsDeleted = true } : null)));
+
+    /// <summary>
+    /// A name that already starts with the brand does not say it twice (#259), also when spaces were typed around it.
+    /// </summary>
+    [Theory]
+    [InlineData("Roku Gin")]
+    [InlineData("  Roku Gin  ")]
+    public async Task StartAsync_WhenAnUntitledLotsNameStartsWithTheBrand_DoesNotRepeatIt(string bottleName) =>
+        Assert.Equal("Roku Gin", await UntitledLotOfAsync(db => SeedProduct(db, "Roku Gin", "roku"), bottleName));
+
+    /// <summary>The brand counts towards the title's limit too (#259).</summary>
+    [Fact]
+    public async Task StartAsync_WhenTheNameWithItsBrandIsLongerThanATitle_CutsItToTheLimit()
+    {
+        var title = await UntitledLotOfAsync(
+            db => SeedProduct(db, "Long", "Lagavulin"), new string('x', AuctionLimits.MaxTitleLength));
+
+        Assert.StartsWith("Lagavulin · xxx", title);
+        Assert.Equal(AuctionLimits.MaxTitleLength, title.Length);
+    }
+
+    /// <summary>The seller's own title is never changed (#259).</summary>
+    [Fact]
+    public async Task StartAsync_WhenTheSellerGaveATitle_AddsNoBrandToIt() =>
+        Assert.Equal(
+            "From my shelf",
+            await UntitledLotOfAsync(db => SeedProduct(db, "16 Year Old", "Lagavulin"), title: "From my shelf"));
+
+    /// <summary>The title of a started auction of one bottle, linked to the product <paramref name="seedProduct"/> seeds.</summary>
+    private static async Task<string> UntitledLotOfAsync(
+        Func<AppDbContext, Product> seedProduct, string bottleName = "16 Year Old", string? title = null)
+    {
+        await using var db = CreateSqliteDbContext();
+        var seller = SeedUser(db, "Seller");
+        var bottle = SeedBottle(db, seller.Id, name: bottleName, productId: seedProduct(db).Id);
+        var request = StartRequest((bottle.Id, 1));
+        request.Title = title;
+
+        var result = await CreateService(db, seller.Id).StartAsync(request, CancellationToken.None);
+
+        Assert.Equal((await OtherContext(db).Auctions.SingleAsync()).Title, result.Data!.Title);
+        return result.Data!.Title;
+    }
+
     [Fact]
     public async Task StartAsync_TrimsTheTextsAndKeepsThePricesAndTheLotsOrder()
     {
@@ -239,6 +307,38 @@ public sealed class AuctionServiceTests
             NotificationType.AuctionStarted, result.Data!.Id, "Lagavulin 16", CancellationToken.None), Times.Once);
     }
 
+    /// <summary>
+    /// A follower and a collector with a matching wish were told about an auction of "16 Year Old", with no brand, while a
+    /// sale listing of the same bottle names it with one (#259).
+    /// </summary>
+    [Fact]
+    public async Task StartAsync_WhenAnUntitledLotsBottleHasABrandedProduct_TellsOthersItsNameWithTheBrand()
+    {
+        await using var db = CreateSqliteDbContext();
+        var seller = SeedUser(db, "Seller");
+        var follower = SeedUser(db, "Follower");
+        var wisher = SeedUser(db, "Wisher");
+        SeedFollow(db, follower.Id, seller.Id);
+        var product = SeedProduct(db, "16 Year Old", "Lagavulin");
+        SeedWish(db, wisher.Id, productId: product.Id);
+        var bottle = SeedBottle(db, seller.Id, name: "16 Year Old", productId: product.Id);
+        var notifications = new Mock<INotificationService>();
+
+        var result = await CreateService(db, seller.Id, notificationService: notifications.Object)
+            .StartAsync(StartRequest((bottle.Id, 1)), CancellationToken.None);
+
+        foreach (var (userId, type) in new[]
+        {
+            (follower.Id, NotificationType.AuctionStarted),
+            (wisher.Id, NotificationType.AuctionWishListMatch),
+        })
+        {
+            notifications.Verify(n => n.CreateBulkAsync(
+                It.Is<IEnumerable<Guid>>(ids => Same(ids, userId)),
+                type, result.Data!.Id, "Lagavulin · 16 Year Old", CancellationToken.None), Times.Once);
+        }
+    }
+
     private static void SeedWish(
         AppDbContext db, Guid userId, Guid? productId = null, SpiritCategory? category = null, bool isDeleted = false)
     {
@@ -350,6 +450,22 @@ public sealed class AuctionServiceTests
             auction.Id, new EditAuctionRequest { Title = null, StartingPrice = 100m }, CancellationToken.None);
 
         Assert.Equal("Brora 30", result.Data!.Title);
+    }
+
+    /// <summary>Emptying the title names the auction as an untitled start does, with the brand (#259).</summary>
+    [Fact]
+    public async Task EditAsync_WhenTheTitleIsBlankAndTheBottleHasABrandedProduct_NamesItWithTheBrand()
+    {
+        await using var db = CreateSqliteDbContext();
+        var seller = SeedUser(db, "Seller");
+        var product = SeedProduct(db, "16 Year Old", "Lagavulin");
+        var bottle = SeedBottle(db, seller.Id, name: "16 Year Old", reservedQuantity: 1, productId: product.Id);
+        var auction = SeedAuction(db, seller.Id, [(bottle.Id, 1)], title: "Old title");
+
+        var result = await CreateService(db, seller.Id).EditAsync(
+            auction.Id, new EditAuctionRequest { Title = " ", StartingPrice = 100m }, CancellationToken.None);
+
+        Assert.Equal("Lagavulin · 16 Year Old", result.Data!.Title);
     }
 
     /// <summary>A bid placed after the decorator looked: the edit changes nothing (the spec's "edit loses to a bid").</summary>

@@ -305,7 +305,7 @@ public sealed class AuctionValidationDecorator(
         return null;
     }
 
-    /// <summary>A title is needed for a lot of more than one entry; a single entry's lot takes its bottle's name.</summary>
+    /// <summary>A title is needed for a lot of more than one entry; a single entry's lot is named after its bottle.</summary>
     private static string? TextError(string? title, string? description, int entries)
     {
         var trimmedTitle = title?.Trim();

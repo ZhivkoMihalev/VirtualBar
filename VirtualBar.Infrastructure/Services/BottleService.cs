@@ -33,6 +33,7 @@ public sealed class BottleService(
             .Include(b => b.Distillery)
             .Include(b => b.AcquiredFromOffer!).ThenInclude(o => o.Seller)
             .Include(b => b.AcquiredFromAuctionDeal!).ThenInclude(d => d.Auction).ThenInclude(a => a.Seller)
+            .Include(b => b.Product!).ThenInclude(p => p.Distillery)
             .OrderBy(b => b.DisplayOrder)
             .ThenByDescending(b => b.CreatedAt)
             .ToListAsync(cancellationToken);
@@ -59,6 +60,7 @@ public sealed class BottleService(
             .Include(b => b.Distillery)
             .Include(b => b.AcquiredFromOffer!).ThenInclude(o => o.Seller)
             .Include(b => b.AcquiredFromAuctionDeal!).ThenInclude(d => d.Auction).ThenInclude(a => a.Seller)
+            .Include(b => b.Product!).ThenInclude(p => p.Distillery)
             .FirstOrDefaultAsync(b => b.Id == bottleId && !b.IsDeleted, cancellationToken);
 
         if (bottle is null)
@@ -361,10 +363,6 @@ public sealed class BottleService(
                     b.Reviews.Count,
                     b.User.DisplayName);
                 dto.OwnerRating = ratings.GetValueOrDefault(b.UserId);
-                // A catalog name often leaves the brand out ("16 Year Old"), so the card names the bottle with it (#205).
-                dto.ProductBrand = b.Product is { IsDeleted: false } product
-                    ? product.Brand ?? (product.Distillery is { IsDeleted: false } ? product.Distillery.Name : null)
-                    : null;
                 return dto;
             })
             .ToList(),
@@ -425,6 +423,10 @@ public sealed class BottleService(
         DistilleryId = bottle.DistilleryId,
         DistilleryName = bottle.Distillery is { IsDeleted: false } ? bottle.Distillery.Name : null,
         ProductId = bottle.ProductId,
+        // A catalog name often leaves the brand out ("16 Year Old"), so whoever names the bottle needs it (#205, #259).
+        ProductBrand = bottle.Product is { IsDeleted: false } product
+            ? product.Brand ?? (product.Distillery is { IsDeleted: false } ? product.Distillery.Name : null)
+            : null,
         Region = bottle.Region,
         Country = bottle.Country,
         Category = bottle.Category,

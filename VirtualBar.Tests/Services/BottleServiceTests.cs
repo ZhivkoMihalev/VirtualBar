@@ -2212,6 +2212,37 @@ public sealed class BottleServiceTests
         Assert.Null(await MarketplaceBrandOfAsync(db, productId: null));
     }
 
+    /// <summary>
+    /// The owner's bar and the bottle itself carry the brand too: the form that starts an auction shows with it the title
+    /// an untitled lot will get (#259).
+    /// </summary>
+    [Fact]
+    public async Task GetBottlesByUserAsync_WhenBottleLinkedToProductWithBrand_MapsTheBrand()
+    {
+        var db = CreateDbContext();
+        var user = SeedUser(db);
+        SeedBottle(db, user.Id, productId: SeedProduct(db, "16 Year Old", producerName: "Lagavulin").Id);
+        db.ChangeTracker.Clear();
+
+        var result = await CreateBottleService(db, user.Id).GetBottlesByUserAsync(user.Id, CancellationToken.None);
+
+        Assert.Equal("Lagavulin", Assert.Single(result.Data!).ProductBrand);
+    }
+
+    [Fact]
+    public async Task GetBottleByIdAsync_WhenProductHasNoBrand_MapsItsDistilleryAsTheBrand()
+    {
+        var db = CreateDbContext();
+        var user = SeedUser(db);
+        var product = SeedProduct(db, "16 Year Old", distilleryId: SeedDistillery(db, "Lagavulin").Id);
+        var bottle = SeedBottle(db, user.Id, productId: product.Id);
+        db.ChangeTracker.Clear();
+
+        var result = await CreateBottleService(db, user.Id).GetBottleByIdAsync(bottle.Id, CancellationToken.None);
+
+        Assert.Equal("Lagavulin", result.Data!.ProductBrand);
+    }
+
     /// <summary>The brand the marketplace gives the only listed bottle, linked to the product.</summary>
     private static async Task<string?> MarketplaceBrandOfAsync(AppDbContext db, Guid? productId)
     {

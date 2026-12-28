@@ -3,7 +3,10 @@ namespace VirtualBar.Application.DTOs.Auctions;
 /// <summary>A collector starts an auction for a lot of free bottles of their own bar (#215).</summary>
 public sealed class StartAuctionRequest
 {
-    /// <summary>Required for a lot of more than one bottle; a single bottle's lot is titled by its name when blank.</summary>
+    /// <summary>
+    /// Required for a lot of more than one bottle; a single bottle's lot is titled by its name when blank, with the brand
+    /// for a bottle from the catalog (#259).
+    /// </summary>
     public string? Title { get; set; }
 
     public string? Description { get; set; }

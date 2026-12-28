@@ -27,9 +27,14 @@ paths:
   - `/confirm-email` (`ConfirmEmailPage`);
   - `/forgot-password` and `/reset-password`, the password reset pages (`.claude/rules/domain/users.md`).
 - `/login` and `/register` send a logged-in user to `/`. Login and register redirect to `/` after success.
+- **The login takes no place in the browser's history (#285):** both forms go on with `replace`, and the links between
+  them use `replace` too. So one press of back after a login or a registration shows the page it started from. Left in the
+  history, the form led forward again, and the first press seemed to do nothing. `App.test.tsx` checks it on the real
+  routes.
 - **Back to the page that asked for the login (#215):** a link to `/login` may carry `state: { from: '<path>' }`, as the
-  auction page's "Влез, за да наддаваш" does. A successful login then goes to that path, and so does `/login` for a
-  logged-in user. `returnPath` in `src/lib/returnPath.ts` reads it: only a path of this app counts (one leading `/`,
+  auction page's "Влез, за да наддаваш" does. A successful login then goes one step back in the history, to that page, and
+  `/login` sends a logged-in user to the path. So `from` must be the page the link stands on, and the link itself must not
+  use `replace`. `returnPath` in `src/lib/returnPath.ts` reads it: only a path of this app counts (one leading `/`,
   not `//` or `/\`), so a state holding another site's address is ignored and the login goes on as without one.
 - **Protected:** `/dashboard` (the user's own virtual bar), `/offers` (the Offers page: the two-step deal of
   `.claude/rules/domain/offers.md`), `/profile`.

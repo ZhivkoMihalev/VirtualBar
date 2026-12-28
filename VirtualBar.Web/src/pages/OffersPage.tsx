@@ -138,7 +138,8 @@ function OfferCard({
           <div className="text-xs text-muted-foreground">{formatDate(offer.createdAt, i18n.language)}</div>
         </div>
 
-        <div className="flex flex-col items-end gap-3">
+        {/* On a phone a wide block goes under the text; the margin keeps it at the card's right edge there (#288). */}
+        <div className="ml-auto flex flex-col items-end gap-3">
           <span className="whitespace-nowrap font-heading text-xl font-semibold text-success">
             {formatMoney(offer.offeredPrice, offer.currency, i18n.language)}
           </span>

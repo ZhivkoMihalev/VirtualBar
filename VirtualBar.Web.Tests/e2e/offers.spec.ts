@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test'
 import {
   api,
   test,
@@ -6,11 +7,13 @@ import {
   bg,
   card,
   createBottle,
+  en,
   fill,
   notification,
   openBottlePanel,
   openNotifications,
   registerCollector,
+  switchToEnglish,
   uniqueName,
 } from './support'
 
@@ -151,5 +154,60 @@ test.describe('Offers', () => {
     await sellerPage.reload()
     await expect(card(sellerPage, withdrawnName)).toContainText(bg.offers.statusWithdrawn)
     await expect(card(sellerPage, withdrawnName).getByRole('button')).toHaveCount(0)
+  })
+
+  /**
+   * On a phone the price and buttons of an offer awaiting receipt went under its text and stood in the middle of the
+   * card, short of the edge the other cards' prices stand at (#288).
+   */
+  test('on a phone the price and buttons of every offer stand at the right edge of its card (#288)', async ({ openAs }) => {
+    const [seller, buyer] = await Promise.all([registerCollector('seller'), registerCollector('buyer')])
+    const [pending, awaiting, completed] = [uniqueName('Pending'), uniqueName('Awaiting'), uniqueName('Completed')]
+    const [, awaitingOffer, completedOffer] = await Promise.all(
+      [pending, awaiting, completed].map(async name => {
+        const bottle = await createBottle(seller, { name })
+        return api<{ id: string }>(buyer, 'POST', '/offers', { bottleId: bottle.id, offeredPrice: 80, currency: 'EUR' })
+      }),
+    )
+    await api(seller, 'PATCH', `/offers/${awaitingOffer.id}/accept`)
+    await api(seller, 'PATCH', `/offers/${completedOffer.id}/accept`)
+    await api(buyer, 'PATCH', `/offers/${completedOffer.id}/confirm-receipt`)
+
+    const right = async (locator: Locator) => {
+      const box = (await locator.boundingBox())!
+      return box.x + box.width
+    }
+
+    const [sellerPage, buyerPage] = await Promise.all([openAs(seller), openAs(buyer)])
+    for (const [page, tab] of [[sellerPage, 'tabReceived'], [buyerPage, 'tabSent']] as const) {
+      await page.goto('/offers')
+      if (page === buyerPage) {
+        await page
+          .getByRole('dialog', { name: bg.offers.reminderTitle })
+          .getByRole('button', { name: bg.offers.reminderLater })
+          .click()
+      }
+
+      for (const [language, texts] of [['bg', bg], ['en', en]] as const) {
+        // The language switcher stands in the NavBar's row, which a phone does not show.
+        await page.setViewportSize({ width: 1280, height: 844 })
+        if (language === 'en') await switchToEnglish(page)
+        await page.getByRole('tab', { name: texts.offers[tab] }).click()
+        for (const width of [360, 390, 430]) {
+          await test.step(`${tab}, ${language}, ${width} px`, async () => {
+            await page.setViewportSize({ width, height: 844 })
+            for (const name of [pending, awaiting, completed]) {
+              // The card's own padding on the right is the same as on the left, where the bottle's name starts.
+              const offer = (await card(page, name).boundingBox())!
+              const padding = (await card(page, name).getByText(name).boundingBox())!.x - offer.x
+              const edge = offer.x + offer.width - padding
+              expect(Math.abs((await right(card(page, name).getByText('EUR 80'))) - edge), `price of ${name}`).toBeLessThan(2)
+              const button = card(page, name).getByRole('button').last()
+              expect(Math.abs((await right(button)) - edge), `last button of ${name}`).toBeLessThan(2)
+            }
+          })
+        }
+      }
+    }
   })
 })

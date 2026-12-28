@@ -71,6 +71,17 @@ describe('StartAuctionDialog (#215)', () => {
     await waitFor(() => expect(location()).toBe(`/auction/${started.id}`))
   })
 
+  /** The API names an untitled auction of a catalog bottle with its brand, once, so the field shows that name (#259). */
+  it.each([
+    ['16 Year Old', 'Lagavulin', 'Lagavulin · 16 Year Old'],
+    ['Roku Gin', 'Roku', 'Roku Gin'],
+    ['Springbank 15', null, 'Springbank 15'],
+  ])('shows the title an untitled auction of %s (%s) gets', (name, productBrand, title) => {
+    openForm(own({ name, productBrand }))
+
+    expect(screen.getByLabelText(bg.auctions.titleLabel)).toHaveAttribute('placeholder', title)
+  })
+
   it('does not start without the legal notice ticked', async () => {
     openForm(own())
     await fill(screen.getByLabelText(bg.auctions.startingPriceLabel), '100')

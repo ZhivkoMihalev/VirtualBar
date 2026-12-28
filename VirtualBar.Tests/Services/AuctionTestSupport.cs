@@ -118,11 +118,14 @@ internal static class AuctionTestSupport
         return bottle;
     }
 
-    public static Product SeedProduct(AppDbContext db, string name = "Lagavulin 16")
+    public static Product SeedProduct(
+        AppDbContext db, string name = "Lagavulin 16", string? brand = null, Distillery? distillery = null)
     {
         var product = new Product
         {
             Name = name,
+            Brand = brand,
+            Distillery = distillery,
             CanonicalKey = $"{name}-{Guid.NewGuid()}",
             Category = SpiritCategory.Whisky,
         };

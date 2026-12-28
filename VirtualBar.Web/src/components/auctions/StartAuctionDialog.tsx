@@ -9,6 +9,7 @@ import { startAuction } from '../../api/auctionsApi'
 import type { Bottle } from '../../types'
 import { CURRENCIES, formCurrency } from '@/lib/currencies'
 import { formatNumber } from '@/lib/localeFormat'
+import { withBrand } from '@/lib/productName'
 import {
   AUCTION_DURATIONS,
   DEFAULT_AUCTION_DURATION,
@@ -46,7 +47,8 @@ interface LotRow {
 /**
  * Starts an auction (#215), opened by "Пусни на аукцион" in the owner's bottle panel. The lot starts with that bottle;
  * "+ Добави бутилка" adds more of the owner's free bottles, up to 50 bottles in all. A lot of one entry may go without
- * a title (the API names it after the bottle, which the field shows as its placeholder); a larger one needs one.
+ * a title (the API names it after the bottle, with the brand of a catalog one, which the field shows as its placeholder,
+ * #259); a larger one needs one.
  * Starting requires the legal notice. On success the auction's page opens.
  */
 export default function StartAuctionDialog({
@@ -240,7 +242,7 @@ function StartAuctionForm({ bottle, onCancel }: { bottle: Bottle; onCancel: () =
           value={title}
           onChange={event => setTitle(event.target.value)}
           maxLength={MAX_AUCTION_TITLE}
-          placeholder={rows.length === 1 ? rows[0].bottle.name : undefined}
+          placeholder={rows.length === 1 ? withBrand(rows[0].bottle.name, rows[0].bottle.productBrand ?? null) : undefined}
         />
         {rows.length > 1 && <span className="text-xs text-muted-foreground">{t('auctions.titleHint')}</span>}
       </div>

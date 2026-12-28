@@ -422,8 +422,8 @@ public sealed class AuctionService(
     }
 
     /// <summary>
-    /// The title given, or without one its first bottle's name: the decorator lets a lot go without a title only when it
-    /// holds one entry.
+    /// The title given, or without one its first bottle's name, with the brand when the bottle comes from the catalog
+    /// (#259): the decorator lets a lot go without a title only when it holds one entry.
     /// </summary>
     private async Task<string> TitleAsync(string? title, Guid firstBottleId, CancellationToken cancellationToken)
     {
@@ -431,10 +431,11 @@ public sealed class AuctionService(
         if (trimmed is not null)
             return trimmed;
 
-        var name = (await db.Bottles
+        var bottle = await db.Bottles
             .Where(b => b.Id == firstBottleId)
-            .Select(b => b.Name)
-            .FirstAsync(cancellationToken)).Trim();
+            .Select(b => new { b.Name, b.ProductId })
+            .FirstAsync(cancellationToken);
+        var name = await BottleNotificationName.OfAsync(db, bottle.Name.Trim(), bottle.ProductId, cancellationToken);
 
         // A bottle's name has no limit of its own, and the title has.
         return name.Length > AuctionLimits.MaxTitleLength ? name[..AuctionLimits.MaxTitleLength] : name;

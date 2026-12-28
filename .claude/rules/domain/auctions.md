@@ -34,6 +34,9 @@ owner's decisions (2026-12-11) are in the spec. The backend came with PR 1, the 
 | `TermsAcceptedAt` | `DateTime` | When the seller ticked the legal notice |
 
 - A lot of one entry may go without a title: it takes its bottle's name, cut to 150 characters. A larger lot needs one.
+  - A bottle linked to the catalog is named with its brand, once, as in a sale's notification: "Lagavulin · 16 Year Old"
+    (#259, `BottleNotificationName`, `.claude/rules/domain/notifications.md`). A title the seller typed is never changed.
+  - The title is stored, so an auction started before #259 keeps the name it got.
 - `Sold` means ended with a winner; what happens to the lot after that is the deals' story.
 - Indexes: `(Status, EndsAt)` for the job and the list; `(SellerId, Status)` for the running limit and "Selling".
 
@@ -251,6 +254,7 @@ an `AuctionErrorReasons` value: `NoBottleLeft`, `BidTooLow`, `AuctionEnded`, `To
   increment (empty: the automatic 5 %), hidden reserve, duration, and the legal notice (`auctions.legalNotice`), which
   must be ticked. The form checks the API's bounds before sending (`startAuctionProblem`) and opens the new auction's
   page.
+  - With one entry the title's placeholder is the name an untitled lot gets, brand included (`withBrand`, #259).
   - The legal notice is a draft the owner approved for PR 2 of #215: it is not legal advice, and a lawyer should read
     it before the platform goes public.
 - **`/auction/:id`** (`AuctionPage`, public, lazy-loaded; `['auctions', 'detail', id]`, `auctionQueryKey`):

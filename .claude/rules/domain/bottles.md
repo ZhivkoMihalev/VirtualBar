@@ -149,6 +149,10 @@ paths:
 - One `Bottle` → many `BottleImage`, `BottleLike`, `BottleComment`, `BottleReview`.
 - `BottleDto` additionally carries `AverageScore` (1 decimal, null when no reviews) + `ReviewsCount` — **computed in
   queries, never denormalized** (projected the same way `LikesCount`/`CommentsCount` are in `BottleService`).
+- `BottleDto.ProductBrand` is the brand of the bottle's non-deleted catalog product, falling back to the product's
+  non-deleted distillery, or null. The three reads (a bar, one bottle, the marketplace) fill it; the answers to adding
+  and editing a bottle do not. The marketplace card (#205) and the form that starts an auction (#259) name the bottle
+  with it.
 
 ### What a visitor does not see
 - `GET /api/bottles?userId=` and `GET /api/bottles/{id}` stay `[AllowAnonymous]` (public bars), but for a caller who is
@@ -170,9 +174,8 @@ paths:
 - `GET /api/bottles/marketplace?search=&category=&sort=` — `[Authorize]` (#100); every listed bottle (`MarketplaceQuery`).
   - Each bottle carries `OwnerRating`, its owner's shown deal ratings in short, or null (#128,
     `.claude/rules/domain/deal-ratings.md`); no other bottle endpoint fills it.
-  - Each bottle also carries `ProductBrand`, the brand of its non-deleted catalog product, falling back to the
-    product's non-deleted distillery, or null (#205); no other bottle endpoint fills it. The marketplace card titles
-    the bottle with it, "Lagavulin · 16 Year Old", once (`withBrand` in `src/lib/productName.ts`).
+  - The card titles the bottle with its `ProductBrand`, "Lagavulin · 16 Year Old", once (#205, `withBrand` in
+    `src/lib/productName.ts`).
   - `search` (trimmed, blank = none) matches the bottle name or its distillery's name; `category` filters.
   - `sort` is `price_asc`, `price_desc` or `newest`; any other value, or none, is `newest` (`CreatedAt` ↓).
 - `POST /api/bottles` — add (`AddBottleRequest`) → `201` with the bottle.

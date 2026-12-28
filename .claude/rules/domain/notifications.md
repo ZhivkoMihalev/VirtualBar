@@ -20,6 +20,8 @@ Both FK relations use `DeleteBehavior.Restrict`. Composite index on `(UserId, Is
 ## A bottle's name with its brand (#179)
 - `NewBottleFromFollowing`, `BottleListedForSale` and `WishListMatch` tell other collectors about someone's bottle.
   They name it through `BottleNotificationName.OfAsync`.
+- An auction's notifications carry its title. One started without a title takes the same name (#259,
+  `.claude/rules/domain/auctions.md`), so they name the bottle with its brand too.
 - A bottle linked to a live product is named with the product's brand: "Lagavulin · 16 Year Old". The catalog's names
   often leave the brand out, and a bottle picked from the catalog takes the product's name.
   - The brand falls back to the live distillery's name, as `ProductMapping` does.

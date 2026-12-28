@@ -28,16 +28,22 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<User | null>(storedSession?.user ?? null)
   const [token, setToken] = useState<string | null>(storedSession?.token ?? null)
 
+  // Whatever was read before belongs to a visitor: a bar without its prices, a feed without the collectors one follows. No
+  // query key says who asked, so without this it would be shown to the collector for up to 30 s (#282). Only the queries
+  // go, not the whole cache as on logout: the login form's own request is still running.
+  const startSession = (newToken: string, newUser: User) => {
+    localStorage.setItem(TOKEN_KEY, newToken)
+    localStorage.setItem(USER_KEY, JSON.stringify(newUser))
+    queryClient.removeQueries()
+    setToken(newToken)
+    setUser(newUser)
+  }
+
   // login and register deliberately set no app-wide loading state: the routes would swap to a spinner,
   // unmount the form, and lose the error a failed attempt sets on it. The forms show their own pending state.
   const login = async (email: string, password: string) => {
     const { token: newToken, user: newUser } = await authApi.login(email, password)
-
-    localStorage.setItem(TOKEN_KEY, newToken)
-    localStorage.setItem(USER_KEY, JSON.stringify(newUser))
-
-    setToken(newToken)
-    setUser(newUser)
+    startSession(newToken, newUser)
   }
 
   // With email confirmation on, the API creates the account but issues no token: nothing is stored, and the
@@ -51,11 +57,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const response = await authApi.register(email, password, displayName, language)
     if (response.requiresEmailConfirmation) return 'emailConfirmationRequired'
 
-    localStorage.setItem(TOKEN_KEY, response.token)
-    localStorage.setItem(USER_KEY, JSON.stringify(response.user))
-
-    setToken(response.token)
-    setUser(response.user)
+    startSession(response.token, response.user)
     return 'signedIn'
   }
 

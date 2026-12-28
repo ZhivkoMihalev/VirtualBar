@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using VirtualBar.Application.Common;
 using VirtualBar.Application.DTOs.Users;
@@ -48,14 +49,9 @@ public sealed class UserFollowService(
     {
         var followers = await db.UserFollows
             .Where(f => f.FollowedId == userId)
-            .Include(f => f.Follower)
             .OrderByDescending(f => f.FollowedAt)
-            .Select(f => new UserSummaryDto
-            {
-                Id = f.Follower.Id,
-                DisplayName = f.Follower.DisplayName,
-                AvatarUrl = f.Follower.AvatarUrl
-            })
+            .Select(f => f.Follower)
+            .Select(ToSummary)
             .ToListAsync(cancellationToken);
 
         return Result<List<UserSummaryDto>>.Ok(followers);
@@ -65,16 +61,19 @@ public sealed class UserFollowService(
     {
         var following = await db.UserFollows
             .Where(f => f.FollowerId == userId)
-            .Include(f => f.Followed)
             .OrderByDescending(f => f.FollowedAt)
-            .Select(f => new UserSummaryDto
-            {
-                Id = f.Followed.Id,
-                DisplayName = f.Followed.DisplayName,
-                AvatarUrl = f.Followed.AvatarUrl
-            })
+            .Select(f => f.Followed)
+            .Select(ToSummary)
             .ToListAsync(cancellationToken);
 
         return Result<List<UserSummaryDto>>.Ok(following);
     }
+
+    /// <summary>A collector as both follow lists show them. An expression, so EF translates it to SQL.</summary>
+    private static readonly Expression<Func<AppUser, UserSummaryDto>> ToSummary = u => new UserSummaryDto
+    {
+        Id = u.Id,
+        DisplayName = u.DisplayName,
+        AvatarUrl = u.AvatarUrl
+    };
 }

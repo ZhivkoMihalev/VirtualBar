@@ -46,7 +46,7 @@ public sealed class BottleImageService(
         db.BottleImages.Add(image);
         await db.SaveChangesAsync(cancellationToken);
 
-        return Result<BottleImageDto>.Ok(MapToDto(image));
+        return Result<BottleImageDto>.Ok(BottleImageMapping.ToDto(image));
     }
 
     public async Task<Result<bool>> DeleteImageAsync(Guid bottleId, Guid imageId, CancellationToken cancellationToken)
@@ -124,14 +124,6 @@ public sealed class BottleImageService(
         db.BottleImages.Add(image);
         await db.SaveChangesAsync(cancellationToken);
 
-        return Result<BottleImageDto>.Ok(MapToDto(image));
+        return Result<BottleImageDto>.Ok(BottleImageMapping.ToDto(image));
     }
-
-    private static BottleImageDto MapToDto(BottleImage image) => new()
-    {
-        Id = image.Id,
-        Url = image.Url,
-        IsPrimary = image.IsPrimary,
-        SortOrder = image.SortOrder
-    };
 }

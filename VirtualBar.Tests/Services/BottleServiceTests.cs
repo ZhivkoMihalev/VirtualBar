@@ -341,6 +341,27 @@ public sealed class BottleServiceTests
         Assert.Equal(1, result.Data.CommentsCount);
     }
 
+    /// <summary>A bottle's photo carries every field, as the answer to its upload does (#256).</summary>
+    [Fact]
+    public async Task GetBottleByIdAsync_WhenTheBottleHasPhotos_ReturnsEveryFieldOfEachPhoto()
+    {
+        var db = CreateDbContext();
+        var user = SeedUser(db, "Collector");
+        var bottle = SeedBottle(db, user.Id, "Ardbeg 10");
+        var cover = new BottleImage { BottleId = bottle.Id, Url = "/uploads/bottles/cover.jpg", IsPrimary = true, SortOrder = 1 };
+        var other = new BottleImage { BottleId = bottle.Id, Url = "/uploads/bottles/other.jpg", IsPrimary = false, SortOrder = 2 };
+        db.BottleImages.AddRange(cover, other);
+        db.SaveChanges();
+        db.ChangeTracker.Clear();
+
+        var result = await CreateBottleService(db, user.Id).GetBottleByIdAsync(bottle.Id, CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.Equal(2, result.Data!.Images.Count);
+        Assert.Equivalent(new { cover.Id, cover.Url, IsPrimary = true, SortOrder = 1 }, result.Data.Images.Single(i => i.Id == cover.Id), strict: true);
+        Assert.Equivalent(new { other.Id, other.Url, IsPrimary = false, SortOrder = 2 }, result.Data.Images.Single(i => i.Id == other.Id), strict: true);
+    }
+
     [Fact]
     public async Task GetBottleByIdAsync_WithCancelledToken_Throws()
     {

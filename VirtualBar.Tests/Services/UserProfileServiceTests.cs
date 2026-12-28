@@ -343,6 +343,26 @@ public sealed class UserProfileServiceTests
         Assert.Equal("Sofia", result.Data.City);
     }
 
+    /// <summary>The answer carries the whole profile, the avatar the request does not change included (#256).</summary>
+    [Fact]
+    public async Task UpdateProfileAsync_WhenTheUserHasAnAvatar_ReturnsEveryField()
+    {
+        var db = CreateDbContext();
+        var user = SeedUser(db);
+        user.AvatarUrl = "/uploads/avatars/me.jpg";
+        await db.SaveChangesAsync();
+        var service = CreateService(db, user.Id);
+        var request = new UpdateProfileRequest { DisplayName = "New Name", Bio = "My bio", Country = "Bulgaria", City = "Sofia" };
+
+        var result = await service.UpdateProfileAsync(request, CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.Equivalent(
+            new { DisplayName = "New Name", Bio = "My bio", AvatarUrl = "/uploads/avatars/me.jpg", Country = "Bulgaria", City = "Sofia" },
+            result.Data,
+            strict: true);
+    }
+
     [Fact]
     public async Task UpdateProfileAsync_WhenCountryAndCityNull_SetsThemNull()
     {
@@ -435,6 +455,29 @@ public sealed class UserProfileServiceTests
         Assert.True(result.Success);
         Assert.NotNull(result.Data!.AvatarUrl);
         Assert.StartsWith("/uploads/avatars/", result.Data.AvatarUrl);
+    }
+
+    /// <summary>The answer carries the whole profile, not only the new avatar (#256).</summary>
+    [Fact]
+    public async Task UploadAvatarAsync_WhenTheProfileIsFilledIn_ReturnsEveryField()
+    {
+        var db = CreateDbContext();
+        var user = SeedUser(db, "Collector");
+        user.Bio = "My bio";
+        user.Country = "Bulgaria";
+        user.City = "Sofia";
+        await db.SaveChangesAsync();
+        var service = CreateService(db, user.Id);
+
+        var result = await service.UploadAvatarAsync(CreateFormFile(length: 100), CancellationToken.None);
+
+        Assert.True(result.Success);
+        var stored = await db.Users.AsNoTracking().SingleAsync(u => u.Id == user.Id);
+        Assert.StartsWith("/uploads/avatars/", stored.AvatarUrl);
+        Assert.Equivalent(
+            new { DisplayName = "Collector", Bio = "My bio", stored.AvatarUrl, Country = "Bulgaria", City = "Sofia" },
+            result.Data,
+            strict: true);
     }
 
     [Fact]

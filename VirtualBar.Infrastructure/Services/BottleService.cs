@@ -447,13 +447,7 @@ public sealed class BottleService(
         AverageScore = averageScore,
         ReviewsCount = reviewsCount,
         CreatedAt = bottle.CreatedAt,
-        Images = bottle.Images.Select(i => new BottleImageDto
-        {
-            Id = i.Id,
-            Url = i.Url,
-            IsPrimary = i.IsPrimary,
-            SortOrder = i.SortOrder
-        }).ToList(),
+        Images = bottle.Images.Select(BottleImageMapping.ToDto).ToList(),
         // Bought through an offer or won at an auction (#215): either way, from that seller.
         AcquiredFromUserId = bottle.AcquiredFromOffer?.SellerId ?? bottle.AcquiredFromAuctionDeal?.Auction.SellerId,
         AcquiredFromDisplayName = bottle.AcquiredFromOffer?.Seller.DisplayName ?? bottle.AcquiredFromAuctionDeal?.Auction.Seller.DisplayName

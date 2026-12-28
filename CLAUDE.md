@@ -180,7 +180,7 @@ Current rules. **Always loaded:** the first five, `backend/result-pattern.md` an
 - `issue-status.md`: the `status: …` labels, what each status means, and `Part of #N` (never `Closes #N`) in a PR.
 - `e2e-label.md`: a PR that touches a page or component an E2E spec covers carries the `e2e` label.
 - `documentation.md`: where documentation goes, `paths`, how a rule file is written; the `document-repository` skill applies it.
-- `backend/`: `result-pattern.md`, `validation-decorators.md`, `conventions.md` (ownership check, DI, registration, `CancellationToken`, naming, code style, XML docs, admin), `middleware.md`, `startup.md`.
+- `backend/`: `result-pattern.md`, `validation-decorators.md`, `conventions.md` (ownership check, DI, registration, `CancellationToken`, naming, code style, XML docs, admin), `mapping.md` (entities to DTOs, by hand), `middleware.md`, `startup.md`.
 - `database/`: `app-db-context.md` (global delete behaviour and UTC rules, the DbSets).
 - `domain/`: one file per feature: `users.md`, `bottles.md`, `reviews.md`, `follows.md`, `messages.md`, `news.md`, `notifications.md`, `distilleries.md`, `wish-list.md`, `offers.md`, `deal-ratings.md`, `auctions.md`, `pricing.md` (with Collection Value), `currencies.md`, `badges.md`, `catalog.md`.
 - `frontend/`: `conventions.md` (auth, API layer, data, types, contexts, i18n, app shell and theme), `routing.md`, `shared-components.md`.

@@ -10,7 +10,8 @@ namespace VirtualBar.Infrastructure.Services;
 /// <summary>
 /// Reads the deal ratings (#128) for the ratings themselves, the offers lists, the auction pages and the listings, so all
 /// of them agree on when a rating shows: once the other side has rated the deal too, or once its rating window has
-/// closed. A deal is an offer or an auction's lot (#215); a summary counts both.
+/// closed. A deal is an offer or an auction's lot (#215); a summary counts both. The caller says what time it is, so a
+/// page never decides by two clocks (#265).
 /// </summary>
 public static class DealRatingQueries
 {
@@ -97,11 +98,11 @@ public static class DealRatingQueries
 
     /// <summary>The shown ratings' summary of each collector who has any; a collector with none is left out.</summary>
     public static async Task<Dictionary<Guid, RatingSummaryDto>> SummariesAsync(
-        AppDbContext db, List<Guid> userIds, TimeSpan window, CancellationToken cancellationToken)
+        AppDbContext db, List<Guid> userIds, DateTime now, TimeSpan window, CancellationToken cancellationToken)
     {
         var stars = await Rows(db)
             .Where(r => userIds.Contains(r.RatedUserId))
-            .Where(IsShown(DateTime.UtcNow, window))
+            .Where(IsShown(now, window))
             .Select(r => new { r.RatedUserId, r.Stars })
             .ToListAsync(cancellationToken);
 
@@ -114,24 +115,24 @@ public static class DealRatingQueries
 
     /// <summary>The ratings <paramref name="raterId"/> gave the deals of <paramref name="offerIds"/>, by offer.</summary>
     public static async Task<Dictionary<Guid, DealRatingDto>> OwnRatingsAsync(
-        AppDbContext db, Guid raterId, List<Guid> offerIds, TimeSpan window, CancellationToken cancellationToken)
+        AppDbContext db, Guid raterId, List<Guid> offerIds, DateTime now, TimeSpan window, CancellationToken cancellationToken)
     {
         var rows = await Rows(db)
             .Where(r => r.RaterId == raterId && r.OfferId != null && offerIds.Contains(r.OfferId.Value))
             .ToListAsync(cancellationToken);
 
-        return ToDtos(rows, r => r.OfferId!.Value, window);
+        return ToDtos(rows, r => r.OfferId!.Value, now, window);
     }
 
     /// <summary>The ratings <paramref name="raterId"/> gave the auction deals of <paramref name="dealIds"/>, by deal (#215).</summary>
     public static async Task<Dictionary<Guid, DealRatingDto>> OwnAuctionRatingsAsync(
-        AppDbContext db, Guid raterId, List<Guid> dealIds, TimeSpan window, CancellationToken cancellationToken)
+        AppDbContext db, Guid raterId, List<Guid> dealIds, DateTime now, TimeSpan window, CancellationToken cancellationToken)
     {
         var rows = await Rows(db)
             .Where(r => r.RaterId == raterId && r.AuctionDealId != null && dealIds.Contains(r.AuctionDealId.Value))
             .ToListAsync(cancellationToken);
 
-        return ToDtos(rows, r => r.AuctionDealId!.Value, window);
+        return ToDtos(rows, r => r.AuctionDealId!.Value, now, window);
     }
 
     public static DealRatingDto ToDto(Row row, bool isShown) => new()
@@ -154,9 +155,9 @@ public static class DealRatingQueries
         CreatedAt = row.CreatedAt,
     };
 
-    private static Dictionary<Guid, DealRatingDto> ToDtos(List<Row> rows, Func<Row, Guid> dealIdOf, TimeSpan window)
+    private static Dictionary<Guid, DealRatingDto> ToDtos(List<Row> rows, Func<Row, Guid> dealIdOf, DateTime now, TimeSpan window)
     {
-        var isShown = IsShown(DateTime.UtcNow, window).Compile();
+        var isShown = IsShown(now, window).Compile();
         return rows.ToDictionary(dealIdOf, r => ToDto(r, isShown(r)));
     }
 }

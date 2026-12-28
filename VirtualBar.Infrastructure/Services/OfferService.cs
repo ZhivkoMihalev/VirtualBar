@@ -110,7 +110,7 @@ public sealed class OfferService(
     private async Task<List<OfferDto>> WithOwnRatingsAsync(List<Offer> offers, CancellationToken cancellationToken)
     {
         var ratings = await DealRatingQueries.OwnRatingsAsync(
-            db, currentUser.UserId, offers.Select(o => o.Id).ToList(), dealRatingOptions.Value.RatingWindow, cancellationToken);
+            db, currentUser.UserId, offers.Select(o => o.Id).ToList(), DateTime.UtcNow, dealRatingOptions.Value.RatingWindow, cancellationToken);
 
         return offers
             .Select(o =>

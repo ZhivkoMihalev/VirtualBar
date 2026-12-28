@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useIsMutating, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
 import { MessageCircle, X } from 'lucide-react'
 import { useAuth } from '../contexts/useAuth'
 import { useChat } from '../contexts/useChat'
 import { getInbox, getConversation, sendMessage, markRead } from '../api/messagesApi'
-import type { ConversationSummary, Message } from '../types'
+import type { ChatDraft, ConversationSummary, Message } from '../types'
 import { formatDate, formatTime } from '@/lib/localeFormat'
 import { cn } from '@/lib/utils'
 import Avatar from './Avatar'
@@ -16,6 +16,14 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 
 /** "15 дек" / "15 Dec": the day of a message sent before today. */
 const DAY_AND_MONTH: Intl.DateTimeFormatOptions = { day: '2-digit', month: 'short' }
+
+const EMPTY_DRAFT: ChatDraft = { text: '', notSent: false }
+
+/** What stays in the field once `sent` went out: nothing, or what was typed after it while it was on its way (#257). */
+function withoutSent(text: string, sent: string): string {
+  const typed = text.trimStart()
+  return typed.startsWith(sent) ? typed.slice(sent.length).trimStart() : text
+}
 
 /** When a message was sent, in the interface's language (#152): the time for today's, the day for older ones. */
 function formatSentAt(iso: string, language: string): string {
@@ -168,11 +176,24 @@ function InboxPanel({
   )
 }
 
-function ChatWindow({ userId, onClose }: { userId: string; onClose: () => void }) {
+/**
+ * One conversation. Its draft lives in the widget, not here: the window goes away when another conversation opens, and
+ * neither the text nor a failure to send it may be lost with it or show up in the other one (#257).
+ */
+function ChatWindow({
+  userId,
+  draft,
+  onDraftChange,
+  onClose,
+}: {
+  userId: string
+  draft: ChatDraft
+  onDraftChange: (change: (draft: ChatDraft) => ChatDraft) => void
+  onClose: () => void
+}) {
   const { t } = useTranslation()
   const { user } = useAuth()
   const queryClient = useQueryClient()
-  const [draft, setDraft] = useState('')
   const endRef = useRef<HTMLDivElement>(null)
 
   const inbox = queryClient.getQueryData<ConversationSummary[]>(['inbox'])
@@ -194,13 +215,22 @@ function ChatWindow({ userId, onClose }: { userId: string; onClose: () => void }
     },
   })
 
+  // The text stays in the field until the server accepts it, so a failure loses nothing (#257).
+  const sendKey = ['sendMessage', userId]
   const sendMutation = useMutation({
+    mutationKey: sendKey,
     mutationFn: (content: string) => sendMessage(userId, content),
-    onSuccess: () => {
+    onMutate: () => onDraftChange(current => ({ ...current, notSent: false })),
+    onError: () => onDraftChange(current => ({ ...current, notSent: true })),
+    onSuccess: (_message, content) => {
+      onDraftChange(current => ({ ...current, text: withoutSent(current.text, content) }))
       queryClient.invalidateQueries({ queryKey: ['inbox'] })
       queryClient.invalidateQueries({ queryKey: ['conversation', userId] })
     },
   })
+
+  // Read from the cache, not from the mutation above: a message may still be on its way from before the window closed.
+  const isSending = useIsMutating({ mutationKey: sendKey }) > 0
 
   const currentUserId = user?.id ?? ''
 
@@ -229,12 +259,12 @@ function ChatWindow({ userId, onClose }: { userId: string; onClose: () => void }
     ''
 
   const handleSend = () => {
-    const content = draft.trim()
-    if (!content || sendMutation.isPending) {
+    const content = draft.text.trim()
+    // Asked at this moment, not taken from the last render: a second Enter can come before the page is drawn again.
+    if (!content || queryClient.isMutating({ mutationKey: sendKey }) > 0) {
       return
     }
     sendMutation.mutate(content)
-    setDraft('')
   }
 
   return (
@@ -273,36 +303,53 @@ function ChatWindow({ userId, onClose }: { userId: string; onClose: () => void }
         </div>
       </ScrollArea>
 
-      <div className="flex shrink-0 items-end gap-2 border-t border-border px-3.5 py-3">
-        <Textarea
-          value={draft}
-          onChange={e => setDraft(e.target.value)}
-          onKeyDown={e => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault()
-              handleSend()
-            }
-          }}
-          placeholder={t('messages.inputPlaceholder')}
-          rows={1}
-          className="max-h-24 min-h-9 flex-1 resize-none"
-        />
-        <Button
-          size="sm"
-          onClick={handleSend}
-          disabled={!draft.trim() || sendMutation.isPending}
-          className="h-9 shrink-0"
-        >
-          {sendMutation.isPending ? t('messages.sending') : t('messages.send')}
-        </Button>
+      <div className="shrink-0 border-t border-border px-3.5 py-3">
+        {draft.notSent && (
+          <p role="alert" className="mb-2 text-sm text-destructive">
+            {t('messages.notSent')}
+          </p>
+        )}
+        <div className="flex items-end gap-2">
+          <Textarea
+            value={draft.text}
+            onChange={e => {
+              const text = e.target.value
+              onDraftChange(current => ({ ...current, text }))
+            }}
+            onKeyDown={e => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault()
+                handleSend()
+              }
+            }}
+            placeholder={t('messages.inputPlaceholder')}
+            rows={1}
+            className="max-h-24 min-h-9 flex-1 resize-none"
+          />
+          <Button
+            size="sm"
+            onClick={handleSend}
+            disabled={!draft.text.trim() || isSending}
+            className="h-9 shrink-0"
+          >
+            {isSending ? t('messages.sending') : t('messages.send')}
+          </Button>
+        </div>
       </div>
     </div>
   )
 }
 
 export default function ChatWidget() {
+  const { user } = useAuth()
+
+  // Keyed by the collector, so the drafts go with their session and the next one on the tab sees none of them (#257).
+  return user ? <CollectorChat key={user.id} /> : null
+}
+
+function CollectorChat() {
   const { t } = useTranslation()
-  const { isAuthenticated } = useAuth()
+  const [drafts, setDrafts] = useState<Record<string, ChatDraft>>({})
   const { inboxOpen, toggleInbox, closeInbox, activeUserId, openChat, closeChat } = useChat()
 
   const { data: inbox = [] } = useQuery({
@@ -310,18 +357,23 @@ export default function ChatWidget() {
     queryFn: getInbox,
     staleTime: 30_000,
     refetchInterval: 30_000,
-    enabled: isAuthenticated,
   })
-
-  if (!isAuthenticated) {
-    return null
-  }
 
   const totalUnread = inbox.reduce((sum, c) => sum + c.unreadCount, 0)
 
   return (
     <div className="pointer-events-none fixed right-5 bottom-0 z-[1000] flex items-end gap-3">
-      {inboxOpen && activeUserId && <ChatWindow userId={activeUserId} onClose={closeChat} />}
+      {inboxOpen && activeUserId && (
+        <ChatWindow
+          key={activeUserId}
+          userId={activeUserId}
+          draft={drafts[activeUserId] ?? EMPTY_DRAFT}
+          onDraftChange={change =>
+            setDrafts(current => ({ ...current, [activeUserId]: change(current[activeUserId] ?? EMPTY_DRAFT) }))
+          }
+          onClose={closeChat}
+        />
+      )}
 
       {inboxOpen && (
         <InboxPanel onSelect={openChat} onClose={closeInbox} selectedUserId={activeUserId} />

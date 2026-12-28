@@ -26,7 +26,7 @@ import LoginPage from '@/pages/LoginPage'
 import type { AuctionDeal, AuctionDetail, BidRefusal } from '@/types'
 import { auctionBid, auctionDeal, auctionDetail, auctionItem } from '../fixtures/auctions'
 import { dealRating } from '../fixtures/offers'
-import { apiError, fill, NBSP, renderWithProviders, signedInUser, signIn } from '../testUtils'
+import { apiError, fill, NBSP, networkError, renderWithProviders, signedInUser, signIn } from '../testUtils'
 
 vi.mock('@/api/auctionsApi')
 vi.mock('@/api/authApi')
@@ -203,6 +203,23 @@ describe('AuctionPage (#215)', () => {
       expect(watching).toHaveAttribute('aria-pressed', 'true')
       await userEvent.click(watching)
       await waitFor(() => expect(unwatchAuction).toHaveBeenCalledWith(auction.id))
+    })
+
+    /** The star stayed as it was, with no word that nothing had happened (#257). */
+    it.each([
+      ['watching', false, bg.auctions.watch, watchAuction],
+      ['stopping to watch', true, bg.auctions.watching, unwatchAuction],
+    ])('says when %s failed, and forgets it once it works (#257)', async (_what, isWatching, button, request) => {
+      signIn()
+      vi.mocked(request).mockRejectedValueOnce(networkError()).mockResolvedValue(undefined)
+      openAuction(auctionDetail({ isWatching }))
+
+      await userEvent.click(await screen.findByRole('button', { name: button }))
+      expect(await screen.findByRole('alert')).toHaveTextContent(bg.auctions.errorGeneric)
+
+      await userEvent.click(screen.getByRole('button', { name: button }))
+      await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+      expect(request).toHaveBeenCalledTimes(2)
     })
   })
 

@@ -33,22 +33,29 @@ function FollowButton({ profile, userId }: { profile: UserProfile; userId: strin
   const following = profile.isFollowedByMe
 
   return (
-    <Button
-      variant={following ? 'outline' : 'default'}
-      onClick={() => mutation.mutate()}
-      disabled={mutation.isPending}
-      className="group/follow w-full min-w-28"
-    >
-      {mutation.isPending && <Loader2 className="size-3.5 animate-spin" />}
-      {following ? (
-        <>
-          <span className="group-hover/follow:hidden">{t('publicBar.following')}</span>
-          <span className="hidden group-hover/follow:inline">{t('publicBar.unfollow')}</span>
-        </>
-      ) : (
-        t('publicBar.follow')
+    <>
+      <Button
+        variant={following ? 'outline' : 'default'}
+        onClick={() => mutation.mutate()}
+        disabled={mutation.isPending}
+        className="group/follow w-full min-w-28"
+      >
+        {mutation.isPending && <Loader2 className="size-3.5 animate-spin" />}
+        {following ? (
+          <>
+            <span className="group-hover/follow:hidden">{t('publicBar.following')}</span>
+            <span className="hidden group-hover/follow:inline">{t('publicBar.unfollow')}</span>
+          </>
+        ) : (
+          t('publicBar.follow')
+        )}
+      </Button>
+      {mutation.isError && (
+        <p role="alert" className="text-sm text-destructive sm:max-w-40">
+          {t('publicBar.followFailed')}
+        </p>
       )}
-    </Button>
+    </>
   )
 }
 

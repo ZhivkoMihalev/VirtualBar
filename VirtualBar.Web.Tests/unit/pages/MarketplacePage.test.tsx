@@ -5,7 +5,7 @@ import { getMarketplace } from '@/api/bottlesApi'
 import { getDistilleries } from '@/api/distilleriesApi'
 import { getNotifications } from '@/api/notificationsApi'
 import { searchProducts } from '@/api/productsApi'
-import { addWishListItem, getAllWishListItems } from '@/api/wishListApi'
+import { addWishListItem, getAllWishListItems, removeWishListItem } from '@/api/wishListApi'
 import i18n from '@/i18n'
 import bg from '@/i18n/bg.json'
 import MarketplacePage from '@/pages/MarketplacePage'
@@ -13,7 +13,7 @@ import type { PublicWishListItem } from '@/types'
 import { bottle, bottlePhoto } from '../fixtures/bottles'
 import { catalogProduct, productCard } from '../fixtures/products'
 import { publicWishListItem, wishListItem } from '../fixtures/wishList'
-import { fill, NBSP, renderWithProviders, setBrowserLocale, signIn } from '../testUtils'
+import { fill, NBSP, networkError, renderWithProviders, setBrowserLocale, signedInUser, signIn } from '../testUtils'
 
 vi.mock('@/api/bottlesApi')
 vi.mock('@/api/distilleriesApi')
@@ -364,5 +364,25 @@ describe('MarketplacePage — wish list by product (#51)', () => {
       expect(await within(dialog).findByText(bg.wishList.atLeastOne)).toBeInTheDocument()
       expect(addWishListItem).not.toHaveBeenCalled()
     })
+  })
+})
+
+describe('MarketplacePage — removing a wish', () => {
+  /** The dialog stayed open without a reason (#257). */
+  it('says in the dialog when the wish was not removed, and not again when it is reopened (#257)', async () => {
+    vi.mocked(removeWishListItem).mockRejectedValue(networkError())
+    await openLookingFor([publicWishListItem({ userId: signedInUser.id, bottleName: 'A birthday dram' })])
+
+    await userEvent.click(await screen.findByRole('button', { name: bg.wishList.remove }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: bg.wishList.removeConfirm }))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(bg.wishList.removeFailed)
+    await userEvent.click(within(dialog).getByRole('button', { name: bg.wishList.contactCancel }))
+    expect(screen.getByText('A birthday dram')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: bg.wishList.remove }))
+    expect(within(await screen.findByRole('alertdialog')).queryByRole('alert')).not.toBeInTheDocument()
   })
 })

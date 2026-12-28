@@ -240,10 +240,11 @@ export function chatToggle(page: Page): Locator {
 
 /**
  * A message bubble in the open chat window. The inbox panel next to it previews the last message inside the
- * conversation's button, so the same text appears twice; a bubble is the copy outside any button.
+ * conversation's button, and the field keeps a text until the server accepts it (#257), so the same text can appear
+ * three times; a bubble is the copy outside any button and any field.
  */
 export function chatMessage(page: Page, text: string): Locator {
-  return page.getByText(text, { exact: true }).and(page.locator(':not(button *)'))
+  return page.getByText(text, { exact: true }).and(page.locator(':not(button *, textarea)'))
 }
 
 /** Types the marketplace search and waits for the debounced request for exactly that term. */

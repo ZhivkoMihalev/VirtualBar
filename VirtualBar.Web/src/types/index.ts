@@ -306,6 +306,13 @@ export interface FeedItem {
   productBrand?: string | null
 }
 
+/** What a collector is writing in one conversation of the chat widget (#257). */
+export interface ChatDraft {
+  text: string
+  /** The last attempt to send it failed. */
+  notSent: boolean
+}
+
 export interface ConversationSummary {
   otherUserId: string
   otherUserDisplayName: string

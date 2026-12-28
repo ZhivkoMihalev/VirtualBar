@@ -4,13 +4,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getUserBadges } from '@/api/badgesApi'
 import { getBottlesByUser } from '@/api/bottlesApi'
 import { getNotifications } from '@/api/notificationsApi'
-import { getUserProfile, getUserRatings } from '@/api/usersApi'
+import { followUser, getUserProfile, getUserRatings, unfollowUser } from '@/api/usersApi'
 import i18n from '@/i18n'
 import bg from '@/i18n/bg.json'
 import PublicBarPage from '@/pages/PublicBarPage'
 import type { UserProfile, UserRatings } from '@/types'
 import { dealRating } from '../fixtures/offers'
-import { renderWithProviders, signIn } from '../testUtils'
+import { networkError, renderWithProviders, signIn } from '../testUtils'
 
 vi.mock('@/api/badgesApi')
 vi.mock('@/api/bottlesApi')
@@ -113,5 +113,30 @@ describe('PublicBarPage — deal ratings (#128)', () => {
     await waitFor(() => expect(getBottlesByUser).toHaveBeenCalled())
     expect(getUserRatings).not.toHaveBeenCalled()
     expect(screen.queryByText(bg.ratings.noRatings)).not.toBeInTheDocument()
+  })
+})
+
+describe('PublicBarPage — following a collector', () => {
+  beforeEach(() => {
+    vi.mocked(getBottlesByUser).mockResolvedValue([])
+    vi.mocked(getUserBadges).mockResolvedValue([])
+    vi.mocked(getUserRatings).mockResolvedValue(ratings())
+  })
+
+  /** The button stayed as it was, with no word that nothing had happened (#257). */
+  it.each([
+    ['following', false, bg.publicBar.follow, followUser],
+    ['unfollowing', true, bg.publicBar.unfollow, unfollowUser],
+  ])('says when %s failed, and forgets it once it works (#257)', async (_what, isFollowedByMe, button, request) => {
+    vi.mocked(getUserProfile).mockResolvedValue({ ...COLLECTOR, isFollowedByMe })
+    vi.mocked(request).mockRejectedValueOnce(networkError()).mockResolvedValue(undefined)
+    renderBar()
+
+    await userEvent.click(await screen.findByRole('button', { name: new RegExp(button) }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(bg.publicBar.followFailed)
+
+    await userEvent.click(screen.getByRole('button', { name: new RegExp(button) }))
+    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument())
+    expect(request).toHaveBeenCalledTimes(2)
   })
 })

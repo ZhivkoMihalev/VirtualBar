@@ -3,14 +3,14 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getDistilleries } from '@/api/distilleriesApi'
 import { getFeed } from '@/api/feedApi'
-import { createNewsPost } from '@/api/newsApi'
+import { createNewsPost, deleteNewsPost } from '@/api/newsApi'
 import { getNotifications } from '@/api/notificationsApi'
 import i18n from '@/i18n'
 import bg from '@/i18n/bg.json'
 import HomePage from '@/pages/HomePage'
 import type { FeedItem } from '@/types'
 import { forSaleItem, reviewedItem } from '../fixtures/feed'
-import { fill, NBSP, renderWithProviders, setBrowserLocale, signedInUser, signIn } from '../testUtils'
+import { fill, NBSP, networkError, renderWithProviders, setBrowserLocale, signedInUser, signIn } from '../testUtils'
 
 vi.mock('@/api/distilleriesApi')
 vi.mock('@/api/feedApi')
@@ -385,5 +385,36 @@ describe('HomePage — the full logo for a visitor (#251)', () => {
 
     await screen.findByText(bg.hero.title)
     expect(logoSources()).toEqual(['/brand/caskly-horizontal.webp'])
+  })
+})
+
+describe('HomePage — an admin deletes a news post', () => {
+  const post: FeedItem = {
+    type: 'News',
+    timestamp: '2026-11-20T10:00:00Z',
+    postId: '00000000-0000-4000-b000-000000000001',
+    postTitle: 'Ardbeg Day',
+    postContent: 'A new release.',
+    postAuthorDisplayName: 'Barman',
+  }
+
+  /** The dialog stayed open without a reason (#257). */
+  it('says in the dialog when the post was not deleted, and not again when it is reopened (#257)', async () => {
+    signIn({ ...signedInUser, isAdmin: true })
+    vi.mocked(getNotifications).mockResolvedValue({ notifications: [], unreadCount: 0 })
+    vi.mocked(getFeed).mockResolvedValue([post])
+    vi.mocked(deleteNewsPost).mockRejectedValue(networkError())
+    renderWithProviders(<HomePage />)
+
+    await userEvent.click(await screen.findByRole('button', { name: bg.home.deleteBtn }))
+    const dialog = await screen.findByRole('alertdialog')
+    expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
+    await userEvent.click(within(dialog).getByRole('button', { name: bg.home.confirmDeleteBtn }))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(bg.home.deleteFailed)
+    await userEvent.click(within(dialog).getByRole('button', { name: bg.home.cancelBtn }))
+
+    await userEvent.click(screen.getByRole('button', { name: bg.home.deleteBtn }))
+    expect(within(await screen.findByRole('alertdialog')).queryByRole('alert')).not.toBeInTheDocument()
   })
 })

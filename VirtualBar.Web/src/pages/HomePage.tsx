@@ -593,6 +593,12 @@ export default function HomePage() {
     },
   })
 
+  function askToDelete(postId: string) {
+    // A failure belongs to the attempt that made it: a reopened dialog starts clean.
+    deleteMutation.reset()
+    setConfirmDelete(postId)
+  }
+
   const editorOpen = showCreatePanel || editingPost !== null
 
   return (
@@ -653,7 +659,7 @@ export default function HomePage() {
                     key={feedItemKey(item)}
                     post={post}
                     onEdit={isAdmin ? () => handleEditPost(item.postId!) : undefined}
-                    onDelete={isAdmin ? () => setConfirmDelete(item.postId!) : undefined}
+                    onDelete={isAdmin ? () => askToDelete(item.postId!) : undefined}
                   />
                 )
               }
@@ -726,6 +732,11 @@ export default function HomePage() {
             <AlertDialogTitle>{t('home.confirmDelete')}</AlertDialogTitle>
             <AlertDialogDescription className="sr-only">{t('home.confirmDelete')}</AlertDialogDescription>
           </AlertDialogHeader>
+          {deleteMutation.isError && (
+            <p role="alert" className="text-sm text-destructive">
+              {t('home.deleteFailed')}
+            </p>
+          )}
           <AlertDialogFooter>
             <AlertDialogCancel disabled={deleteMutation.isPending}>
               {t('home.cancelBtn')}

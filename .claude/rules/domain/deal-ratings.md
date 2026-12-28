@@ -57,6 +57,8 @@ One side's rating of the other. `BaseEntity` (soft delete).
 - **Computed on read**, with no stored flag and no background job: `DealRatingQueries.IsShown` is one expression the
   database filters by, and the same rule decides in memory once compiled, for the ratings, the offers lists and the
   listings alike.
+  - The caller passes the time (#265): a service with a `TimeProvider` passes its own, so the auction and product pages
+    decide by the same clock as the rest of the page and a test can move it; the others pass `DateTime.UtcNow`.
 - **Only its rater sees a hidden rating** (in the offers lists). It counts in no summary, and the rated collector does
   not see it either.
 - **It can be changed only while hidden**; once shown it is final. No rating is ever deleted.

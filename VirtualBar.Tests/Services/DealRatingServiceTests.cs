@@ -1246,7 +1246,7 @@ public sealed class DealRatingServiceTests
         var lot = SeedAuctionDeal(db, endedDaysAgo: 20, seller: seller);
         SeedAuctionRating(db, lot, lot.Buyer.Id, stars: 2);
 
-        var summaries = await DealRatingQueries.SummariesAsync(db, [seller.Id], TimeSpan.FromDays(14), CancellationToken.None);
+        var summaries = await DealRatingQueries.SummariesAsync(db, [seller.Id], DateTime.UtcNow, TimeSpan.FromDays(14), CancellationToken.None);
 
         Assert.Equal(2, summaries[seller.Id].Count);
         Assert.Equal(3.5, summaries[seller.Id].Average);
@@ -1262,8 +1262,8 @@ public sealed class DealRatingServiceTests
         var lot = SeedAuctionDeal(db, buyer: buyer);
         SeedAuctionRating(db, lot, buyer.Id, stars: 2);
 
-        var byOffer = await DealRatingQueries.OwnRatingsAsync(db, buyer.Id, [offer.Offer.Id], TimeSpan.FromDays(14), CancellationToken.None);
-        var byDeal = await DealRatingQueries.OwnAuctionRatingsAsync(db, buyer.Id, [lot.Deal.Id], TimeSpan.FromDays(14), CancellationToken.None);
+        var byOffer = await DealRatingQueries.OwnRatingsAsync(db, buyer.Id, [offer.Offer.Id], DateTime.UtcNow, TimeSpan.FromDays(14), CancellationToken.None);
+        var byDeal = await DealRatingQueries.OwnAuctionRatingsAsync(db, buyer.Id, [lot.Deal.Id], DateTime.UtcNow, TimeSpan.FromDays(14), CancellationToken.None);
 
         Assert.Equal(5, Assert.Single(byOffer).Value.Stars);
         Assert.Equal(2, Assert.Single(byDeal).Value.Stars);
@@ -1290,7 +1290,7 @@ public sealed class DealRatingServiceTests
         SeedRating(db, open.Offer, open.Buyer.Id, stars: 1);
 
         var summaries = await DealRatingQueries.SummariesAsync(
-            db, [rated.Id, hiddenOnly.Id, unrated.Id], TimeSpan.FromDays(14), CancellationToken.None);
+            db, [rated.Id, hiddenOnly.Id, unrated.Id], DateTime.UtcNow, TimeSpan.FromDays(14), CancellationToken.None);
 
         Assert.Equal(4.3, summaries[rated.Id].Average);
         Assert.Equal(3, summaries[rated.Id].Count);

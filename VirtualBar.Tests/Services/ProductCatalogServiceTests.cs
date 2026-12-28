@@ -26,13 +26,13 @@ public sealed class ProductCatalogServiceTests
         return new AppDbContext(options);
     }
 
-    private static IProductCatalogService CreateService(AppDbContext db, bool isAuthenticated = true)
+    private static IProductCatalogService CreateService(AppDbContext db, bool isAuthenticated = true, TimeProvider? clock = null)
     {
         var currentUser = new Mock<ICurrentUser>();
         currentUser.Setup(u => u.IsAuthenticated).Returns(isAuthenticated);
         currentUser.Setup(u => u.UserId).Returns(isAuthenticated ? Guid.NewGuid() : Guid.Empty);
         return new ProductCatalogValidationDecorator(
-            new ProductCatalogService(db, currentUser.Object, Options.Create(new DealRatingOptions()), Options.Create(new AuctionOptions()), TimeProvider.System), db);
+            new ProductCatalogService(db, currentUser.Object, Options.Create(new DealRatingOptions()), Options.Create(new AuctionOptions()), clock ?? TimeProvider.System), db);
     }
 
     private static Distillery SeedDistillery(AppDbContext db, string name = "Macallan", bool isDeleted = false)
@@ -1470,6 +1470,45 @@ public sealed class ProductCatalogServiceTests
         var rating = Assert.Single(result.Data!.Listings).SellerRating!;
         Assert.Equal(4, rating.Average);
         Assert.Equal(2, rating.Count);
+    }
+
+    /// <summary>A rating's window was measured by the machine's clock, not the service's (#265).</summary>
+    [Theory]
+    [InlineData(13, null)]
+    [InlineData(14, 1)]
+    public async Task GetProductAsync_Listings_DecideByTheServicesClockWhetherARatingShows(int daysAfterTheDeal, int? shownRatings)
+    {
+        var db = CreateDbContext();
+        var product = SeedProduct(db);
+        var seller = SeedUser(db, "Seller");
+        var buyer = SeedUser(db, "Buyer");
+        SeedLinkedBottle(db, product.Id, seller.Id, isForSale: true, forSaleQuantity: 1, forSaleAt: AuctionTestSupport.Start.UtcDateTime, askingPrice: 99m);
+        var offer = new Offer
+        {
+            BottleId = SeedLinkedBottle(db, null, seller.Id).Id,
+            BuyerId = buyer.Id,
+            SellerId = seller.Id,
+            OfferedPrice = 100m,
+            Currency = "EUR",
+            Status = OfferStatus.Accepted,
+            CompletedAt = AuctionTestSupport.Start.UtcDateTime,
+        };
+        db.Offers.Add(offer);
+        db.DealRatings.Add(new DealRating
+        {
+            OfferId = offer.Id,
+            RaterId = buyer.Id,
+            RatedUserId = seller.Id,
+            RatedAs = DealRole.Seller,
+            Stars = 5,
+        });
+        db.SaveChanges();
+        var clock = AuctionTestSupport.Clock();
+        clock.Advance(TimeSpan.FromDays(daysAfterTheDeal));
+
+        var result = await CreateService(db, clock: clock).GetProductAsync(product.Id, CancellationToken.None);
+
+        Assert.Equal(shownRatings, Assert.Single(result.Data!.Listings).SellerRating?.Count);
     }
 
     /// <summary>A visitor gets only the count of the listings, never the listings themselves (#102).</summary>

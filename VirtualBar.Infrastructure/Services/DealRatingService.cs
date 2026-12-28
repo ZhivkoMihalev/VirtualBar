@@ -150,7 +150,7 @@ public sealed class DealRatingService(
     private async Task<DealRatingDto> OwnRatingAsync(Guid offerId, CancellationToken cancellationToken)
     {
         var ratings = await DealRatingQueries.OwnRatingsAsync(
-            db, currentUser.UserId, [offerId], options.Value.RatingWindow, cancellationToken);
+            db, currentUser.UserId, [offerId], DateTime.UtcNow, options.Value.RatingWindow, cancellationToken);
         return ratings[offerId];
     }
 
@@ -158,7 +158,7 @@ public sealed class DealRatingService(
     private async Task<DealRatingDto> OwnAuctionRatingAsync(Guid dealId, CancellationToken cancellationToken)
     {
         var ratings = await DealRatingQueries.OwnAuctionRatingsAsync(
-            db, currentUser.UserId, [dealId], options.Value.RatingWindow, cancellationToken);
+            db, currentUser.UserId, [dealId], DateTime.UtcNow, options.Value.RatingWindow, cancellationToken);
         return ratings[dealId];
     }
 

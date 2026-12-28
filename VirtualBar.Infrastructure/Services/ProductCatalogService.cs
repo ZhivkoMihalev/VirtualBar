@@ -232,7 +232,11 @@ public sealed class ProductCatalogService(
             .ToListAsync(cancellationToken);
 
         var ratings = await DealRatingQueries.SummariesAsync(
-            db, listings.Select(l => l.SellerId).Distinct().ToList(), dealRatingOptions.Value.RatingWindow, cancellationToken);
+            db,
+            listings.Select(l => l.SellerId).Distinct().ToList(),
+            timeProvider.GetUtcNow().UtcDateTime,
+            dealRatingOptions.Value.RatingWindow,
+            cancellationToken);
 
         foreach (var listing in listings)
             listing.SellerRating = ratings.GetValueOrDefault(listing.SellerId);

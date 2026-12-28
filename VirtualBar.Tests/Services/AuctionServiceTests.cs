@@ -970,6 +970,32 @@ public sealed class AuctionServiceTests
         Assert.Null(Assert.Single(sellersPage.Deals).MyRating);
     }
 
+    /// <summary>
+    /// Whether a rating shows was decided by the machine's clock, not the service's (#265): the test above failed on
+    /// every run once 14 days had really passed since its deal.
+    /// </summary>
+    [Theory]
+    [InlineData(13, false)]
+    [InlineData(14, true)]
+    public async Task GetAsync_DecidesByTheServicesClockWhetherARatingShows(int daysAfterTheDeal, bool isShown)
+    {
+        await using var db = CreateSqliteDbContext();
+        var seller = SeedUser(db, "Seller");
+        var winner = SeedUser(db, "Winner");
+        var bottle = SeedBottle(db, seller.Id, isDeleted: true);
+        var auction = SeedAuction(db, seller.Id, [(bottle.Id, 1)], status: AuctionStatus.Sold, currentPrice: 200m, leadingBidderId: winner.Id, bidsCount: 1);
+        SeedBid(db, auction.Id, winner.Id, 200m);
+        var deal = SeedDeal(db, auction.Id, winner.Id, 200m, AuctionDealStatus.Completed, completedAt: Now);
+        SeedDealRating(db, deal, winner.Id, seller.Id, DealRole.Seller, 4);
+        var clock = Clock();
+        clock.Advance(TimeSpan.FromDays(daysAfterTheDeal));
+
+        var page = (await CreateService(db, winner.Id, clock).GetAsync(auction.Id, CancellationToken.None)).Data!;
+
+        Assert.Equal(isShown, page.Deal!.MyRating!.IsShown);
+        Assert.Equal(isShown ? 1 : null, page.Seller.Rating?.Count);
+    }
+
     [Fact]
     public async Task GetAsync_WhenBothSidesRated_ShowsTheSellerTheirRatingAsShownOnEveryDeal()
     {

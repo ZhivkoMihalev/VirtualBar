@@ -118,6 +118,63 @@ test.describe('Messages', () => {
     await expect(chatToggle(page)).toBeInViewport({ ratio: 1 })
   })
 
+  /**
+   * The lists grew with their longest line and the panel cut off the rest: the time and the unread count of the row,
+   * and every message of the reader's own (#267).
+   */
+  test('a long name, a long message and a long link stay inside the chat', async ({ openAs }) => {
+    const [reader, writer] = await Promise.all([registerCollector('reader'), registerCollector('writer')])
+    const link = `https://example.com/${'a'.repeat(90)}`
+    await api(writer, 'PUT', '/users/me', { displayName: `Constantine Alexander Montgomery ${writer.displayName}` })
+    await api(writer, 'POST', '/messages', { receiverId: reader.id, content: link })
+    await api(reader, 'POST', '/messages', { receiverId: writer.id, content: 'My own answer' })
+    const last = 'Is the bottle still for sale? I can come and see it tomorrow.'
+    await api(writer, 'POST', '/messages', { receiverId: reader.id, content: last })
+
+    const page = await openAs(reader)
+    await page.goto('/')
+    const row = page.getByRole('button', { name: new RegExp(writer.displayName) })
+    for (const [width, height] of [[1280, 720], [360, 640]]) {
+      await test.step(`the inbox at ${width} px`, async () => {
+        await page.setViewportSize({ width, height })
+        if (await row.isHidden()) await chatToggle(page).click()
+        await expect(row.locator('[data-slot="badge"]')).toHaveText('2')
+        for (const part of [row, row.locator('[data-slot="badge"]'), row.getByText(/\d:\d\d/)]) {
+          await expect(part).toBeInViewport({ ratio: 1 })
+        }
+      })
+    }
+
+    // Opening the conversation reads it, so the unread count is gone from here on.
+    await row.click()
+    for (const [width, height] of [[360, 640], [1280, 720]]) {
+      await test.step(`the conversation at ${width} px`, async () => {
+        await page.setViewportSize({ width, height })
+        for (const text of [link, 'My own answer', last]) {
+          await chatMessage(page, text).scrollIntoViewIfNeeded()
+          await expect(chatMessage(page, text)).toBeInViewport({ ratio: 1 })
+        }
+        // The link breaks inside its bubble instead of running over the edge of it.
+        expect(await chatMessage(page, link).evaluate(el => el.scrollWidth - el.clientWidth)).toBe(0)
+      })
+    }
+  })
+
+  /** The notifications use the same list as the chat (#267). */
+  test('a name without a space stays inside the notifications', async ({ openAs }) => {
+    const [reader, writer] = await Promise.all([registerCollector('reader'), registerCollector('writer')])
+    const name = writer.displayName.replace('-', '').padEnd(80, 'x')
+    await api(writer, 'PUT', '/users/me', { displayName: name })
+    await api(writer, 'POST', '/messages', { receiverId: reader.id, content: 'Hello' })
+
+    const page = await openAs(reader)
+    await page.goto('/')
+    await openNotifications(page)
+    const item = notification(page, name, bg.notifications.newMessage)
+    await expect(item).toBeInViewport({ ratio: 1 })
+    await expect(item.getByText(name)).toBeInViewport({ ratio: 1 })
+  })
+
   test('a seller answers a wish from the marketplace, and the notification opens the conversation', async ({
     openAs,
   }) => {

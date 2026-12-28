@@ -305,7 +305,7 @@ export default function NotificationBell() {
           </div>
         ) : (
           <ScrollArea className="[&>[data-slot=scroll-area-viewport]]:max-h-[420px]">
-            <div className="w-full">
+            <div className="w-full break-words">
             {notifications.map((item) => {
               const barChoice = barChoiceOf(item)
               return (

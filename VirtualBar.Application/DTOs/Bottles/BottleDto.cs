@@ -75,7 +75,7 @@ public sealed class BottleDto
 
     /// <summary>
     /// The seller of the completed deal this bottle came from: an accepted offer (#130) or a won auction (#215); null for a
-    /// bottle added by hand.
+    /// bottle added by hand, and for a caller who is not logged in (#261).
     /// </summary>
     public Guid? AcquiredFromUserId { get; set; }
 

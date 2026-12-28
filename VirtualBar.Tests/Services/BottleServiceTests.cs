@@ -2779,6 +2779,98 @@ public sealed class BottleServiceTests
 
     #endregion
 
+    #region The seller of a bought bottle, for visitors (#261)
+
+    /// <summary>A bottle in the buyer's bar that came through a completed deal: an accepted offer or a won auction.</summary>
+    private static Bottle SeedBoughtBottle(AppDbContext db, AppUser seller, AppUser buyer, bool atAuction)
+    {
+        var bought = SeedBottle(db, buyer.Id);
+        if (atAuction)
+        {
+            var auction = new Auction
+            {
+                SellerId = seller.Id, Title = "Lot", Currency = "EUR", StartingPrice = 100m, Status = AuctionStatus.Sold,
+                StartsAt = DateTime.UtcNow.AddDays(-8), EndsAt = DateTime.UtcNow.AddDays(-1), TermsAcceptedAt = DateTime.UtcNow.AddDays(-8),
+            };
+            var deal = new AuctionDeal { Auction = auction, BuyerId = buyer.Id, Price = 100m, Status = AuctionDealStatus.Completed };
+            db.AuctionDeals.Add(deal);
+            bought.AcquiredFromAuctionDealId = deal.Id;
+        }
+        else
+        {
+            var offer = new Offer
+            {
+                BottleId = SeedBottle(db, seller.Id).Id, BuyerId = buyer.Id, SellerId = seller.Id, OfferedPrice = 100m,
+                Currency = "EUR", Status = OfferStatus.Accepted
+            };
+            db.Offers.Add(offer);
+            bought.AcquiredFromOfferId = offer.Id;
+        }
+
+        db.SaveChanges();
+        db.ChangeTracker.Clear();
+        return bought;
+    }
+
+    /// <summary>Who bought from whom is for logged-in collectors only, like the prices: a visitor gets no seller (#261).</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetBottlesByUserAsync_WhenNotLoggedIn_HidesTheSellerOfABoughtBottle(bool atAuction)
+    {
+        var db = CreateDbContext();
+        var buyer = SeedUser(db, "Buyer");
+        var bought = SeedBoughtBottle(db, SeedUser(db, "Seller"), buyer, atAuction);
+        var service = CreateBottleService(db, Guid.Empty, isAuthenticated: false);
+
+        var result = await service.GetBottlesByUserAsync(buyer.Id, CancellationToken.None);
+
+        Assert.True(result.Success);
+        var bottle = Assert.Single(result.Data!);
+        Assert.Equal(bought.Id, bottle.Id);
+        Assert.Null(bottle.AcquiredFromUserId);
+        Assert.Null(bottle.AcquiredFromDisplayName);
+    }
+
+    /// <summary>The same for a visitor who opens the one bottle (#261).</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetBottleByIdAsync_WhenNotLoggedIn_HidesTheSellerOfABoughtBottle(bool atAuction)
+    {
+        var db = CreateDbContext();
+        var bought = SeedBoughtBottle(db, SeedUser(db, "Seller"), SeedUser(db, "Buyer"), atAuction);
+        var service = CreateBottleService(db, Guid.Empty, isAuthenticated: false);
+
+        var result = await service.GetBottleByIdAsync(bought.Id, CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.Equal(bought.Id, result.Data!.Id);
+        Assert.Null(result.Data.AcquiredFromUserId);
+        Assert.Null(result.Data.AcquiredFromDisplayName);
+    }
+
+    /// <summary>Any logged-in collector sees the seller, not only the bottle's owner (#261).</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task GetBottles_WhenAnotherCollectorIsLoggedIn_ReturnTheSellerOfABoughtBottle(bool atAuction)
+    {
+        var db = CreateDbContext();
+        var seller = SeedUser(db, "Seller");
+        var buyer = SeedUser(db, "Buyer");
+        var bought = SeedBoughtBottle(db, seller, buyer, atAuction);
+        var service = CreateBottleService(db, SeedUser(db, "Viewer").Id);
+
+        var onTheBar = Assert.Single((await service.GetBottlesByUserAsync(buyer.Id, CancellationToken.None)).Data!);
+        var opened = (await service.GetBottleByIdAsync(bought.Id, CancellationToken.None)).Data!;
+
+        Assert.Equal((seller.Id, "Seller"), (onTheBar.AcquiredFromUserId, onTheBar.AcquiredFromDisplayName));
+        Assert.Equal((seller.Id, "Seller"), (opened.AcquiredFromUserId, opened.AcquiredFromDisplayName));
+    }
+
+    #endregion
+
     #region AddBottleAsync — vintage (#59)
 
     /// <summary>A request-service mock that records what an unknown bottle files.</summary>

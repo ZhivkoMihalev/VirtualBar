@@ -23,6 +23,8 @@ paths:
   - the NavBar then opens `/login` without reloading the page.
   - The request used to read the token from storage after it was removed: it went without one, got 401, revoked
     nothing, and the 401 reloaded `/login`. `e2e/auth.spec.ts` checks that the old token answers 401.
+- Known gap: #282. `login` and `register` do not empty the cache, so a page seen just before them still shows what a
+  visitor sees, for up to 30 s.
 - The `user` object includes `isAdmin: boolean` — set from the JWT claim emitted by `AuthService`.
 
 ## API layer, data fetching and types

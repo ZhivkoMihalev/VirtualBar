@@ -118,7 +118,10 @@ export interface Bottle {
   askingPrice?: number
   currency?: string
   images: BottleImage[]
-  /** The seller of the completed deal (#130) or the won auction (#215) this bottle came from; null for one added by hand. */
+  /**
+   * The seller of the completed deal (#130) or the won auction (#215) this bottle came from; null for one added by hand,
+   * and for a visitor (#261).
+   */
   acquiredFromUserId?: string | null
   acquiredFromDisplayName?: string | null
   /** The running auction whose lot holds bottles of this entry (#215), shown to everyone; null when none does. */

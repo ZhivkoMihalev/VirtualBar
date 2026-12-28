@@ -38,12 +38,9 @@ paths:
   (`Quantity - ReservedQuantity >= 1`); otherwise `409` with reason `NoBottleLeft`. The decorator checks it as a fast
   path, and `CreateAsync` checks it again while it locks the bottle row (#151, see the accept below).
 - One pending offer per buyer per bottle — DB-enforced via a **filtered unique index** on `(BottleId, BuyerId)` where
-  `Status = Pending AND IsDeleted = 0`.
-  - The decorator's pre-check is only a friendly fast path.
-  - `OfferService.CreateAsync` maps the index violation to `Conflict` when a concurrent create loses the race.
-- Every state change is an **atomic conditional update** (`ExecuteUpdateAsync … WHERE Status = …`): the race loser gets
-  `Conflict` and fires no notification, so an offer can never be resolved twice.
-- Because of `ExecuteUpdateAsync`, `OfferServiceTests` for these paths use SQLite in-memory.
+  `Status = Pending AND IsDeleted = 0`; a create that loses the race gets `Conflict`.
+- Every state change is a conditional update on the `Status` (`.claude/rules/backend/concurrency.md`), so an offer can
+  never be resolved twice.
 - All FK relations `DeleteBehavior.Restrict`.
 
 ### A deal in two steps (#130)
@@ -106,8 +103,8 @@ already has joins that entry.
 `offers.errorNoBottleLeft` for it.
 
 ## API endpoints (`/api/offers`, all require `[Authorize]`)
-Every answer with an offer carries its bottle's `BottleName` and `ProductBrand`, the brand of the bottle's non-deleted
-catalog product, falling back to its non-deleted distillery, or null (#287, `ProductMapping.BrandOf`).
+Every answer with an offer carries its bottle's `BottleName` and `ProductBrand` (#287,
+`.claude/rules/domain/bottle-names.md`).
 - `POST /api/offers` — buyer creates offer; `409` a pending offer exists, or no bottle is free (`NoBottleLeft`)
 - `GET /api/offers/received` — seller views received offers
 - `GET /api/offers/sent` — buyer views sent offers (the receipt reminder reads it too)
@@ -129,8 +126,9 @@ catalog product, falling back to its non-deleted distillery, or null (#287, `Pro
 - **"ОФЕРТИ"** (`OffersPage`): received `Pending` offers have "Приеми" with what accepting does (`offers.acceptHint`)
   and "Откажи"; `AwaitingReceipt` shows "Откажи сделката" to the seller, and "Получих бутилката" plus "Откажи сделката"
   to the buyer. Each step refreshes the offers, the bars, the marketplace and the collection values.
-- The offers page and the receipt reminder name a catalog bottle with its brand, once: "Lagavulin · 16 Year Old" (#287,
-  `withBrand`). The notifications about an offer keep the plain name (`.claude/rules/domain/notifications.md`).
+- The offers page and the receipt reminder name a catalog bottle with its brand (#287,
+  `.claude/rules/domain/bottle-names.md`). The notifications about an offer keep the plain name
+  (`.claude/rules/domain/notifications.md`).
 - A completed purchase not yet in the bar shows `AddToBarChoice` to the buyer (#218): "Да добавя ли бутилката в бара
   ти?" with "Добави в бара" and "Не, благодаря"; after "No" only "Добави в бара" stays (`offers.skippedHint`). The
   notification bell offers the same choice (`.claude/rules/frontend/shared-components.md`), and the auction page uses

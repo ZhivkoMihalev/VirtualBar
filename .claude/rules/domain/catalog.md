@@ -182,10 +182,8 @@ Canonical catalog entry for a spirits product. Not user-owned.
       (`.claude/rules/domain/distilleries.md`);
     - `ListingsCount` (the same count as the catalog card's) for everyone, and every for-sale `Listings` entry
       (newest first) **only for a logged-in caller**: a visitor gets `listings: []`, since the listings (seller, price)
-      are for collectors, like the marketplace (#102). `ProductCatalogService` branches on `ICurrentUser.IsAuthenticated`
-      (viewer-dependent content, like `FeedService`; not a validation, so it is not in the decorator). Each listing
-      carries `SellerRating`, the seller's shown deal ratings in short, or null (#128,
-      `.claude/rules/domain/deal-ratings.md`);
+      are for collectors, like the marketplace (#102, `.claude/rules/backend/visibility.md`). Each listing carries
+      `SellerRating`, the seller's shown deal ratings in short, or null (#128, `.claude/rules/domain/deal-ratings.md`);
     - the 5 `LatestReviews`;
     - `VintageYear`, `ReleaseYear` and `OtherYears`: the other products of a dated product's line (see Years), oldest
       first, each as a `ProductYearDto` with its year, average score and listings count; empty for an undated product.
@@ -257,8 +255,8 @@ A canonical key a product had before an edit changed it. `BaseEntity`; index `(P
   - `CanonicalKey` is recomputed with the live distillery's name, else the brand. A changed key retires the old one
     (once per product and key).
   - Another live product with the new key → `409` with reason `ProductErrorReasons.DuplicateProduct`: the two are one
-    bottle, so the admin merges them instead. The decorator checks first; the service maps a lost race on the unique
-    index to the same answer.
+    bottle, so the admin merges them instead. A lost race on the unique index gets the same answer
+    (`.claude/rules/backend/concurrency.md`).
   - It sets `EditedAt`. Linked bottles keep their own fields; their price key follows the product's new key
     (`.claude/rules/domain/pricing.md`).
 - `GetForEditAsync` gives the stored fields as `ProductEditDto`, with `Brand` as stored (no distillery fallback), so the
@@ -267,8 +265,8 @@ A canonical key a product had before an edit changed it. `BaseEntity`; index `(P
 - Name, distillery and the rest of a bottle's own fields are never changed to match an edited product.
 
 ### Image
-- `SetImageAsync` saves the upload under `wwwroot/uploads/products/` (JPEG, PNG or WebP through `ImageUploadTypes`,
-  ≤ 10 MB, the extension from the checked content type) and makes it the product's `ImageUrl`.
+- `SetImageAsync` saves the upload under `wwwroot/uploads/products/` (at most 10 MB, `.claude/rules/backend/uploads.md`)
+  and makes it the product's `ImageUrl`.
 - `RemoveImageAsync` takes it off the product.
 - Neither removes the previous file: a bottle that linked the image shows the very same file.
 - An approval's explicit `ImageUrl` must be a file straight under `/uploads/bottles/` or `/uploads/products/`
@@ -318,9 +316,9 @@ A user's request to add a missing product to the catalog.
 | `RespondedAt` | `DateTime?` | Set on approve/reject |
 
 ### Design
-- **The `Offer` index pattern:** the decorator's dedupe pre-checks (existing product / existing pending request with the
-  same key) are a friendly fast path; `ProductRequestService` maps the `DbUpdateException` race loser to `Conflict` (on
-  create AND on the approve-time product insert).
+- **Duplicates:** the decorator refuses a key an existing product or a pending request already has, and
+  `ProductRequestService` answers `Conflict` to a race lost on the unique index, on create AND on the approve-time
+  product insert (`.claude/rules/backend/concurrency.md`).
 - Per-user cap: **25 open requests**.
 - **Years (#59):**
   - create and approve check the effective years with `ProductYears.Problem`;

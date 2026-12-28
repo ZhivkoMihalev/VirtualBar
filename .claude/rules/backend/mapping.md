@@ -27,7 +27,8 @@ a copy that misses a new property gives an answer with an empty field, and no er
   (`WishListService.AddItemAsync`), rather than building the DTO a second time.
 - EF cannot translate a method of ours to SQL. In the last `Select` of a query it runs in memory, on the whole entity;
   anywhere else the query fails. So a rule such as the brand's fallback to the distillery exists twice: written out in
-  the queries, and as `ProductMapping.BrandOf` for a loaded product. Change both.
+  the queries, and as `ProductMapping.BrandOf` for a loaded product. Change them together
+  (`.claude/rules/domain/bottle-names.md` lists them).
 
 ## Not a copy
 - One DTO filled from different sources: a `FeedItemDto` for each kind of item, a `PriceEstimateDto` from a provider's

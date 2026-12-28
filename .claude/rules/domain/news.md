@@ -83,9 +83,8 @@ Composite PK: `(PostId, LanguageCode)`. Cascade delete from `NewsPost`.
   - `ForSale`: their listed bottle, at its `ForSaleAt`;
   - `Reviewed`: their non-deleted review of a non-deleted bottle, at the review's `CreatedAt` (an edit does not bring it
     back to the top). A review of their own bottle shows too.
-- `NewBottle` and `ForSale` items carry `ProductBrand` when the bottle is linked to a non-deleted product, with the same
-  fallback to its distillery as a review (#205). Their card (`BottleActivityCard` in `HomePage.tsx`) is titled with the
-  bottle's name and that brand, "Lagavulin · 16 Year Old", once (`withBrand`: "Aperol"); an unlinked bottle by its name.
+- `NewBottle` and `ForSale` items carry `ProductBrand` when the bottle is linked to a non-deleted product (#205), and
+  their card (`BottleActivityCard` in `HomePage.tsx`) names the bottle with it (`.claude/rules/domain/bottle-names.md`).
 - Each source, the news included, loads exactly its newest `skip + take` items (added as `long`, so a huge `skip` cannot
   overflow). The page is cut from the merge of every source, so no source can put more on it, and a page deep in one
   source still gets every item it needs from it (#91: a fixed 50 news posts once left a page past the 50th empty).
@@ -96,13 +95,12 @@ Composite PK: `(PostId, LanguageCode)`. Cascade delete from `NewsPost`.
 - `ReviewScore`; `ReviewSummary`, whole up to `FeedService.ReviewSummaryMaxLength` (280) characters, else cut at the last
   space that fits with "…" (a blank summary is `null`); `ReviewFlavors`, the first `FeedService.ReviewFlavorsShown` (3)
   in enum order.
-- `ProductId` / `ProductName` / `ProductBrand` when the bottle is linked to a non-deleted product; the brand falls back
-  to the product's non-deleted distillery, as the catalog does.
+- `ProductId` / `ProductName` / `ProductBrand` when the bottle is linked to a non-deleted product
+  (`.claude/rules/domain/bottle-names.md`).
 - The card (`ReviewActivityCard` in `HomePage.tsx`) reads "X оцени Y" (`home.rated`). Its title links to
   `/product/:id` under the product name and brand when the bottle is linked, else to the owner's bar `/bar/:userId`
   under the bottle name, with "от бара на …" (`home.fromBarOf`) when the owner is not the reviewer.
-  - The brand under the product name follows the catalog card: none under a name that already starts with it, ignoring
-    case, such as "Jameson 18 Year Old" (`brandToShow` in `src/lib/productName.ts`, #189).
+  - The brand stands under the product name, and not under a name that already starts with it (`brandToShow`, #189).
 - On a phone the card hides the bottle picture, so the review's text gets the whole width.
 
 ## Related rules

@@ -34,8 +34,8 @@ owner's decisions (2026-12-11) are in the spec. The backend came with PR 1, the 
 | `TermsAcceptedAt` | `DateTime` | When the seller ticked the legal notice |
 
 - A lot of one entry may go without a title: it takes its bottle's name, cut to 150 characters. A larger lot needs one.
-  - A bottle linked to the catalog is named with its brand, once, as in a sale's notification: "Lagavulin · 16 Year Old"
-    (#259, `BottleNotificationName`, `.claude/rules/domain/notifications.md`). A title the seller typed is never changed.
+  - A bottle linked to the catalog is named with its brand, as in a sale's notification (#259, `BottleNotificationName`,
+    `.claude/rules/domain/bottle-names.md`). A title the seller typed is never changed.
   - The title is stored, so an auction started before #259 keeps the name it got.
 - `Sold` means ended with a winner; what happens to the lot after that is the deals' story.
 - Indexes: `(Status, EndsAt)` for the job and the list; `(SellerId, Status)` for the running limit and "Selling".
@@ -135,9 +135,10 @@ No `BaseEntity`: composite PK `(AuctionId, UserId)`, index on `UserId`. Unwatchi
   - `400` while the auction has no bid (below the starting price);
   - `409` once it has one (#234), as a bid that lost the race, and the endpoint adds the auction as it stands: the
     page's form never sends less than the minimum it shows, so such a bid comes from a page another bid made stale.
-- **The database decides:** one conditional update sets the price, the leader and `BidsCount + 1` only if the auction
-  runs and the amount clears the minimum against the price the row holds when it runs. It locks the row, so parallel
-  bids go one after another, two can never pass the same minimum, and a bid that clears it is never refused.
+- **The database decides** (`.claude/rules/backend/concurrency.md`): one conditional update sets the price, the leader
+  and `BidsCount + 1` only if the auction runs and the amount clears the minimum against the price the row holds when it
+  runs. It locks the row, so parallel bids go one after another, two can never pass the same minimum, and a bid that
+  clears it is never refused.
   - An automatic increment cannot be computed in the `WHERE` without `CEILING`, so the update compares the row's price
     with `AuctionPricing.HighestPriceClearedAutomatically`, the highest price the amount clears.
   - The bid row is inserted in the same transaction. 0 rows → `409` `AuctionEnded` or `BidTooLow` with the fresh
@@ -196,7 +197,8 @@ anyone else, or of the seller's by anyone else, `403`; the wrong state `409`. Ev
 - A completed or cancelled deal is rated like an offer (`.claude/rules/domain/deal-ratings.md`).
 
 ## What each viewer sees
-`AuctionQueries` reads every page and list, so they show an auction the same way.
+`AuctionQueries` reads every page and list, so they show an auction the same way. The whole picture, for every feature:
+`.claude/rules/backend/visibility.md`.
 - **Photos (#237):** each item of the lot carries every live image of its bottle (`AuctionItemDto.ImageUrls`), the
   cover first, then by `SortOrder` and `CreatedAt`, and its first as `CoverImageUrl`. The auction's own
   `CoverImageUrl`, on the page and the card, is the cover of the first bottle of the lot that has a photo; null when
@@ -236,8 +238,8 @@ an `AuctionErrorReasons` value: `NoBottleLeft`, `BidTooLow`, `AuctionEnded`, `To
   `AllowedDurationsDays` (`[1, 3, 5, 7, 10, 14]`, each 1–30), `DefaultDurationDays` (7, one of the allowed),
   `ExtendWindowMinutes` (2, 1–30), `EndingSoonMinutes` (60, 5–1440), `DecisionHours` (48, 1–168: the seller's and the
   next bidder's deadline), `DefaultIncrementPercent` (5, 1–50), `JobIntervalSeconds` (60, 10–600).
-  - Bound to `AuctionOptions` (`IOptions`); `Program.cs` refuses to start with a value outside its bounds or one that is
-    not a number (`AuctionOptions.From` + `Validate`, `StartupGuardTests`).
+  - Bound to `AuctionOptions` (`IOptions`) and checked at startup (`AuctionOptions.From` + `Validate`,
+    `.claude/rules/deploy/settings.md`).
   - The configuration binder appends a configured array to a property's initial one, so `AllowedDurationsDays` starts
     null and `AuctionOptions.Durations` falls back to `AuctionOptions.DefaultAllowedDurationsDays`.
 

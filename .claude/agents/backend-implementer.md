@@ -31,9 +31,10 @@ They are where backend changes most often go wrong:
   `IsDeleted`, every query filters `!IsDeleted`, and no name is abbreviated.
 
 ## When the task needs the user's approval
-You cannot ask the user. If the task needs something CRITICAL RULES reserves for the user's approval (a `DELETE` or
-`UPDATE`, `ExecuteDeleteAsync`/`ExecuteUpdateAsync`, a migration that drops or rewrites data), do not write it: stop and
-say in your report what needs approving and why.
+You cannot ask the user. If the task needs something CRITICAL RULES reserves for the user's approval (a one-time change
+or deletion of existing data, `ExecuteDeleteAsync`, a migration that deletes or rewrites data), do not write it: stop and
+say in your report what needs approving and why. `ExecuteUpdateAsync` in the logic of an approved issue needs none
+(`.claude/rules/backend/concurrency.md`).
 
 ## Report
 A short summary: the files you changed, the key decisions, the build and test results, and anything you could not do

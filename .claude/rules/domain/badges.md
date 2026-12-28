@@ -66,7 +66,7 @@ Every bottle count below sums `Bottle.Quantity`, so one ×5 entry counts as five
 - A collector who wrote reviews before #125 gets the review badges with their next review (the lazy catch-up above),
   not before: there was no backfill.
 - Idempotency: awards go **one at a time** (`Add` → `SaveChangesAsync` → notification); a concurrent duplicate loses on
-  the composite PK → `DbUpdateException` → detach, skip its notification, continue.
+  the composite PK, skips its notification and goes on (`.claude/rules/backend/concurrency.md`).
 - Earning fires `NotificationType.BadgeEarned` via `CreateSystemAsync` with `ResourceId = null`,
   `ResourceName = badgeType.ToString()` (the frontend translates the badge name from it).
 

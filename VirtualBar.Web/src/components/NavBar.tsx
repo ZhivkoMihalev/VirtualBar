@@ -8,6 +8,7 @@ import LanguageSwitcher from './LanguageSwitcher'
 import NotificationBell from './NotificationBell'
 import Avatar from './Avatar'
 import { BRAND_HORIZONTAL } from '@/lib/brand'
+import { keepFocusElsewhere } from '@/lib/focus'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import {
@@ -24,14 +25,6 @@ import {
   SheetTitle,
   SheetTrigger,
 } from '@/components/ui/sheet'
-
-/**
- * Radix gives the focus back to the menu's button once the closing animation ends. A person who has tapped the message
- * field by then would go on typing into that button, so the focus stays where they moved it (#272).
- */
-function keepFocusElsewhere(event: Event) {
-  if (document.activeElement && document.activeElement !== document.body) event.preventDefault()
-}
 
 export default function NavBar() {
   const { t } = useTranslation()

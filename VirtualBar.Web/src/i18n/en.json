@@ -242,6 +242,7 @@
     "follow": "Follow",
     "following": "Following",
     "unfollow": "Unfollow",
+    "followFailed": "The change was not saved. Please try again.",
     "empty": "This bar is empty."
   },
   "bottle": {
@@ -363,6 +364,7 @@
     "sendMessage": "MESSAGE",
     "loading": "LOADING…",
     "error": "Could not load messages.",
+    "notSent": "The message was not sent. Please try again.",
     "close": "Close"
   },
   "profile": {
@@ -429,6 +431,7 @@
     "cancelPost": "CANCEL",
     "confirmDelete": "Are you sure you want to delete this article?",
     "confirmDeleteBtn": "Delete",
+    "deleteFailed": "The article was not deleted. Please try again.",
     "cancelBtn": "Cancel",
     "authorBy": "By {{name}}",
     "editBtn": "EDIT",
@@ -517,6 +520,7 @@
     "cancel": "Cancel",
     "remove": "Remove",
     "removeConfirm": "Are you sure?",
+    "removeFailed": "The wish was not removed. Please try again.",
     "atLeastOne": "Pick a product, a distillery or a category",
     "addFailed": "Something went wrong. Please try again.",
     "adding": "Adding...",

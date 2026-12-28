@@ -479,16 +479,23 @@ function WatchButton({ auction }: { auction: AuctionDetail }) {
   })
 
   return (
-    <Button
-      variant="outline"
-      size="sm"
-      aria-pressed={auction.isWatching}
-      onClick={() => mutation.mutate()}
-      disabled={mutation.isPending}
-    >
-      <Star className={cn('size-3.5', auction.isWatching && 'fill-primary text-primary')} />
-      {auction.isWatching ? t('auctions.watching') : t('auctions.watch')}
-    </Button>
+    <>
+      <Button
+        variant="outline"
+        size="sm"
+        aria-pressed={auction.isWatching}
+        onClick={() => mutation.mutate()}
+        disabled={mutation.isPending}
+      >
+        <Star className={cn('size-3.5', auction.isWatching && 'fill-primary text-primary')} />
+        {auction.isWatching ? t('auctions.watching') : t('auctions.watch')}
+      </Button>
+      {mutation.isError && (
+        <p role="alert" className="text-sm text-destructive">
+          {auctionErrorText(mutation.error, t)}
+        </p>
+      )}
+    </>
   )
 }
 

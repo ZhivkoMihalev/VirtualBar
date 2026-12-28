@@ -168,7 +168,16 @@ paths:
   - `position: fixed; bottom: 0; right: 20px; zIndex: 1000`. Renders only for authenticated users.
   - Layout right-to-left: gold circular toggle button (52px, unread badge) → inbox panel (300×480px) → active
     conversation window (320×480px).
+    - Known gap: #262. The row is about 720 px wide, so on a phone the conversation window is off the screen.
+    - Known gap: #263. A conversation with no messages yet has no name in its title.
   - Polls inbox every 30 s. Mark-as-read runs automatically when a thread is viewed.
+  - A message stays in the field until the server accepts it (#257). A failure keeps the text and shows
+    `messages.notSent` above the field until the next attempt; a success removes only the text that was sent, so what
+    was typed meanwhile stays.
+  - The draft (`ChatDraft`: the text and `notSent`) is kept per conversation in the widget, not in the window, so an
+    unsent text or its error never shows up in another collector's conversation, and is there again on coming back. It
+    goes with the session (`CollectorChat` is keyed by the user) and with a reload.
+  - With the browser offline React Query holds the message ("Изпращане…") and sends it once the connection is back.
 - `src/components/BarcodeScannerDialog.tsx` — reads a bottle's barcode with the camera (#49); used by the add form and
   the bottle panel's `BarcodeSection`.
   - `@zxing/browser` over `getUserMedia`, the rear camera (`facingMode: environment`), EAN-13, EAN-8, UPC-A and UPC-E

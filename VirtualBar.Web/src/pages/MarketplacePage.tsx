@@ -342,7 +342,12 @@ function WishCard({
       )}
 
       {isOwn && (
-        <AlertDialog>
+        <AlertDialog
+          onOpenChange={open => {
+            // A failure belongs to the attempt that made it: a reopened dialog starts clean.
+            if (open) removeMutation.reset()
+          }}
+        >
           <AlertDialogTrigger asChild>
             <Button
               variant="outline"
@@ -357,6 +362,11 @@ function WishCard({
               <AlertDialogTitle>{t('wishList.remove')}</AlertDialogTitle>
               <AlertDialogDescription className="sr-only">{t('wishList.remove')}</AlertDialogDescription>
             </AlertDialogHeader>
+            {removeMutation.isError && (
+              <p role="alert" className="text-sm text-destructive">
+                {t('wishList.removeFailed')}
+              </p>
+            )}
             <AlertDialogFooter>
               <AlertDialogCancel disabled={removeMutation.isPending}>
                 {t('wishList.contactCancel')}

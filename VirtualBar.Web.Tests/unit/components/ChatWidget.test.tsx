@@ -3,18 +3,31 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { login } from '@/api/authApi'
 import { getConversation, getInbox, sendMessage } from '@/api/messagesApi'
+import { getUserProfile } from '@/api/usersApi'
 import ChatWidget from '@/components/ChatWidget'
 import { useAuth } from '@/contexts/useAuth'
+import { useChat } from '@/contexts/useChat'
 import bg from '@/i18n/bg.json'
-import type { Message } from '@/types'
+import type { Message, UserProfile } from '@/types'
 import { conversation, message } from '../fixtures/messages'
 import { deferred, fill, networkError, renderWithProviders, signedInUser, signIn } from '../testUtils'
 
 vi.mock('@/api/authApi')
 vi.mock('@/api/messagesApi')
+vi.mock('@/api/usersApi')
 
 const MARIA = conversation({ otherUserDisplayName: 'Maria' })
 const PETAR = conversation({ otherUserDisplayName: 'Petar' })
+
+/** A collector with no conversation yet, so the inbox does not have the name. */
+const IVAN: UserProfile = {
+  id: '00000000-0000-4000-b000-000000000263',
+  displayName: 'Ivan',
+  bottleCount: 0,
+  followerCount: 0,
+  followingCount: 0,
+  isFollowedByMe: false,
+}
 
 const TEXT = 'Is it still for sale?'
 
@@ -29,20 +42,20 @@ async function openMaria() {
   await openChatWith('Maria')
 }
 
-describe('ChatWidget — a message that was not sent (#257)', () => {
-  beforeEach(() => {
-    // jsdom has no layout: the scroll areas watch their size, and the thread scrolls to its last message.
-    globalThis.ResizeObserver ??= class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    }
-    Element.prototype.scrollIntoView ??= () => {}
-    signIn()
-    vi.mocked(getInbox).mockResolvedValue([MARIA, PETAR])
-    vi.mocked(getConversation).mockResolvedValue([])
-  })
+beforeEach(() => {
+  // jsdom has no layout: the scroll areas watch their size, and the thread scrolls to its last message.
+  globalThis.ResizeObserver ??= class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+  Element.prototype.scrollIntoView ??= () => {}
+  signIn()
+  vi.mocked(getInbox).mockResolvedValue([MARIA, PETAR])
+  vi.mocked(getConversation).mockResolvedValue([])
+})
 
+describe('ChatWidget — a message that was not sent (#257)', () => {
   /** The field was emptied before the server answered, and a failure showed nothing: the text was lost. */
   it('keeps the text in the field and says that it was not sent', async () => {
     vi.mocked(sendMessage).mockRejectedValue(networkError())
@@ -162,6 +175,55 @@ describe('ChatWidget — a message that was not sent (#257)', () => {
     await waitFor(() => expect(field()).toHaveValue(''))
   })
 })
+
+describe('ChatWidget — the name in the title of a conversation (#263)', () => {
+  beforeEach(() => {
+    vi.mocked(getUserProfile).mockResolvedValue(IVAN)
+  })
+
+  /** The title was empty until the first message was sent: nothing said who it would go to. */
+  it('names a collector nobody has written to yet', async () => {
+    renderWithProviders(<WriteTo collector={IVAN} />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'write' }))
+
+    expect(await screen.findByText(IVAN.displayName)).toBeInTheDocument()
+    expect(getUserProfile).toHaveBeenCalledExactlyOnceWith(IVAN.id)
+  })
+
+  /** Written from the marketplace, the first message is in the thread, but it carries only the sender's own name. */
+  it('names a collector who has not answered yet', async () => {
+    vi.mocked(getConversation).mockResolvedValue([
+      message({ senderId: signedInUser.id, senderDisplayName: signedInUser.displayName, receiverId: IVAN.id }),
+    ])
+    renderWithProviders(<WriteTo collector={IVAN} />)
+
+    await userEvent.click(screen.getByRole('button', { name: 'write' }))
+
+    expect(await screen.findByText(IVAN.displayName)).toBeInTheDocument()
+  })
+
+  it('does not ask for the profile of a collector who is in the inbox', async () => {
+    renderWithProviders(<ChatWidget />)
+
+    await openMaria()
+
+    // Once in the inbox, once in the title.
+    expect(await screen.findAllByText('Maria')).toHaveLength(2)
+    expect(getUserProfile).not.toHaveBeenCalled()
+  })
+})
+
+/** A page that opens a conversation, as a public bar does. */
+function WriteTo({ collector }: { collector: UserProfile }) {
+  const { openChat } = useChat()
+  return (
+    <>
+      <button onClick={() => openChat(collector.id)}>write</button>
+      <ChatWidget />
+    </>
+  )
+}
 
 /** The login page's part: `/login` opens for a collector who is already logged in too. */
 function LogInAsAnother() {

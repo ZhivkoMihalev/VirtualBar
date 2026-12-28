@@ -5,6 +5,7 @@ import { ArrowLeft, MessageCircle, X } from 'lucide-react'
 import { useAuth } from '../contexts/useAuth'
 import { useChat } from '../contexts/useChat'
 import { getInbox, getConversation, sendMessage, markRead } from '../api/messagesApi'
+import { getUserProfile } from '../api/usersApi'
 import type { ChatDraft, ConversationSummary, Message } from '../types'
 import { formatDate, formatTime } from '@/lib/localeFormat'
 import { cn } from '@/lib/utils'
@@ -223,6 +224,18 @@ function ChatWindow({
     enabled: !!userId,
   })
 
+  const knownName =
+    inbox?.find(c => c.otherUserId === userId)?.otherUserDisplayName ??
+    thread.find(m => m.senderId === userId)?.senderDisplayName
+
+  // A new conversation is in neither, so its name comes from the profile, under the key the public bar uses (#263).
+  const { data: profile } = useQuery({
+    queryKey: ['profile', userId],
+    queryFn: () => getUserProfile(userId),
+    enabled: !knownName,
+  })
+  const headerName = knownName ?? profile?.displayName ?? ''
+
   const markReadMutation = useMutation({
     mutationFn: markRead,
     onSuccess: () => {
@@ -267,11 +280,6 @@ function ChatWindow({
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: 'end' })
   }, [thread])
-
-  const headerName =
-    inbox?.find(c => c.otherUserId === userId)?.otherUserDisplayName ??
-    thread.find(m => m.senderId === userId)?.senderDisplayName ??
-    ''
 
   const handleSend = () => {
     const content = draft.text.trim()

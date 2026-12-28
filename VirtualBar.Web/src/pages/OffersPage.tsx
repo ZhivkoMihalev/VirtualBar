@@ -24,6 +24,7 @@ import {
 } from '../api/offersApi'
 import type { ApiErrorBody, Offer, OfferStatus } from '../types'
 import { formatDate, formatMoney } from '@/lib/localeFormat'
+import { withBrand } from '@/lib/productName'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -121,7 +122,9 @@ function OfferCard({
       <CardContent className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-[200px] flex-1">
           <div className="mb-1.5 flex flex-wrap items-center gap-2.5">
-            <span className="font-heading text-lg font-semibold text-foreground">{offer.bottleName}</span>
+            <span className="font-heading text-lg font-semibold text-foreground">
+              {withBrand(offer.bottleName, offer.productBrand)}
+            </span>
             <Badge variant={STATUS_VARIANTS[offer.status]}>{t(STATUS_KEYS[offer.status])}</Badge>
           </div>
           <div className="mb-2.5 text-sm text-muted-foreground">

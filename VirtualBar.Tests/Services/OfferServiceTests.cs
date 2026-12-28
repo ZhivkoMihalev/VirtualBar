@@ -132,12 +132,14 @@ public sealed class OfferServiceTests
         bool isDeleted = false,
         int quantity = 1,
         int reservedQuantity = 0,
-        int forSaleQuantity = 0)
+        int forSaleQuantity = 0,
+        Guid? productId = null)
     {
         var bottle = new Bottle
         {
             UserId = userId,
             Name = name,
+            ProductId = productId,
             Category = SpiritCategory.Whisky,
             Condition = BottleCondition.Sealed,
             IsDeleted = isDeleted,
@@ -184,6 +186,89 @@ public sealed class OfferServiceTests
         db.SaveChanges();
         return offer;
     }
+
+    #region The brand of the bottle (#287)
+
+    /// <summary>The offers on a bottle "16 Year Old" as its seller and as the buyer read them.</summary>
+    private static async Task<(OfferDto Received, OfferDto Sent)> OfferOnLinkedBottleAsync(
+        Func<AppDbContext, Product?> seedProduct)
+    {
+        var db = CreateDbContext();
+        var seller = SeedUser(db, "Seller");
+        var buyer = SeedUser(db, "Buyer");
+        var bottle = SeedBottle(db, seller.Id, "16 Year Old", productId: seedProduct(db)?.Id);
+        SeedOffer(db, bottle.Id, buyer.Id, seller.Id);
+        db.ChangeTracker.Clear();
+
+        var received = await CreateOfferService(db, seller.Id).GetReceivedAsync(CancellationToken.None);
+        db.ChangeTracker.Clear();
+        var sent = await CreateOfferService(db, buyer.Id).GetSentAsync(CancellationToken.None);
+
+        return (Assert.Single(received.Data!), Assert.Single(sent.Data!));
+    }
+
+    /// <summary>
+    /// The catalog's names often leave the brand out, so the offers page and the receipt reminder said "16 Year Old" and
+    /// not whose bottle it is (#287). Both lists carry the brand of the bottle's product, beside the bottle's own name.
+    /// </summary>
+    [Fact]
+    public async Task GetReceivedAndSentAsync_WhenTheBottleHasABrandedProduct_MapTheBrand()
+    {
+        var (received, sent) = await OfferOnLinkedBottleAsync(db => SeedProduct(db));
+
+        Assert.Equal(("16 Year Old", "Lagavulin"), (received.BottleName, received.ProductBrand));
+        Assert.Equal(("16 Year Old", "Lagavulin"), (sent.BottleName, sent.ProductBrand));
+    }
+
+    /// <summary>A product with no brand of its own is named by its live distillery, as in the catalog (#287).</summary>
+    [Fact]
+    public async Task GetReceivedAndSentAsync_WhenTheProductHasNoBrand_MapItsDistilleryAsTheBrand()
+    {
+        var (received, sent) = await OfferOnLinkedBottleAsync(
+            db => SeedProduct(db, brand: null, distillery: new Distillery { Name = "Lagavulin" }));
+
+        Assert.Equal("Lagavulin", received.ProductBrand);
+        Assert.Equal("Lagavulin", sent.ProductBrand);
+    }
+
+    public static TheoryData<string> BottlesWithoutABrand => ["not linked", "deleted product", "deleted distillery", "neither"];
+
+    [Theory]
+    [MemberData(nameof(BottlesWithoutABrand))]
+    public async Task GetReceivedAndSentAsync_WhenNothingLiveNamesTheBottle_MapNoBrand(string bottle)
+    {
+        var (received, sent) = await OfferOnLinkedBottleAsync(db => bottle switch
+        {
+            "deleted product" => SeedProduct(db, isDeleted: true),
+            "deleted distillery" => SeedProduct(db, brand: null, distillery: new Distillery { Name = "Closed", IsDeleted = true }),
+            "neither" => SeedProduct(db, brand: null),
+            _ => null
+        });
+
+        Assert.Null(received.ProductBrand);
+        Assert.Null(sent.ProductBrand);
+    }
+
+    /// <summary>The answers to making and accepting an offer carry it as the lists do (#287).</summary>
+    [Fact]
+    public async Task CreateAndAcceptAsync_WhenTheBottleHasABrandedProduct_MapTheBrand()
+    {
+        var db = CreateSqliteDbContext();
+        var seller = SeedUser(db, "Seller");
+        var buyer = SeedUser(db, "Buyer");
+        var bottle = SeedBottle(db, seller.Id, "16 Year Old", productId: SeedProduct(db).Id);
+        db.ChangeTracker.Clear();
+
+        var created = await CreateOfferService(db, buyer.Id).CreateAsync(
+            new CreateOfferRequest { BottleId = bottle.Id, OfferedPrice = 100m, Currency = "EUR" }, CancellationToken.None);
+        db.ChangeTracker.Clear();
+        var accepted = await CreateOfferService(db, seller.Id).AcceptAsync(created.Data!.Id, CancellationToken.None);
+
+        Assert.Equal("Lagavulin", created.Data!.ProductBrand);
+        Assert.Equal("Lagavulin", accepted.Data!.ProductBrand);
+    }
+
+    #endregion
 
     #region CreateAsync
 
@@ -1373,12 +1458,14 @@ public sealed class OfferServiceTests
 
     #region ConfirmReceiptAsync
 
-    private static Product SeedProduct(AppDbContext db, bool isDeleted = false)
+    private static Product SeedProduct(
+        AppDbContext db, bool isDeleted = false, string? brand = "Lagavulin", Distillery? distillery = null)
     {
         var product = new Product
         {
             Name = "16 Year Old",
-            Brand = "Lagavulin",
+            Brand = brand,
+            Distillery = distillery,
             Category = SpiritCategory.Whisky,
             CanonicalKey = $"lagavulin|16-year-old|{Guid.NewGuid()}",
             Origin = ProductOrigin.Seeded,

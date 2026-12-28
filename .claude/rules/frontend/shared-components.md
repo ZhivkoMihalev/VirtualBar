@@ -163,7 +163,7 @@ paths:
   distillery page.
 - `src/components/ReceiptReminder.tsx` — mounted once in `App.tsx` (#130). For a logged-in buyer with offers
   `AwaitingReceipt` (it reads `GET /api/offers/sent`, query key `['offers', 'sent']`) it opens a dialog "Получи ли
-  бутилката?" with "Получих бутилката" per purchase and "Още не".
+  бутилката?" with "Получих бутилката" per purchase and "Още не". A catalog bottle is named with its brand (#287).
   - Auction lots awaiting receipt are listed too (#215, from `['auctions', 'bidding']`): the lot's title linked to its
     auction, "аукцион · спечелен на …" for a won lot or "аукцион · купен на …" for one the seller offered to a next
     bidder (`offeredAt`, #235), and "Получих бутилките".

@@ -31,4 +31,13 @@ internal static class ProductMapping
         Barcode = p.Barcode,
         ImageUrl = p.ImageUrl
     };
+
+    /// <summary>
+    /// The brand a DTO names a linked bottle with (#205, #259, #287), by the rule of <see cref="ToDto"/>, for a product
+    /// already loaded with its distillery; null without a live product, or when it has neither.
+    /// </summary>
+    public static string? BrandOf(Product? product) =>
+        product is { IsDeleted: false }
+            ? product.Brand ?? (product.Distillery is { IsDeleted: false } ? product.Distillery.Name : null)
+            : null;
 }

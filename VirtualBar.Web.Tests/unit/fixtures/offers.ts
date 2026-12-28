@@ -9,6 +9,7 @@ export function offer(overrides: Partial<Offer> = {}): Offer {
     id: nextId(),
     bottleId: nextId(),
     bottleName: 'Lagavulin 16',
+    productBrand: null,
     buyerId: nextId(),
     buyerDisplayName: 'Buyer',
     sellerId: nextId(),

@@ -115,6 +115,19 @@ describe('ReceiptReminder', () => {
     await waitFor(() => expect(confirmReceipt).toHaveBeenCalledWith(waiting.id))
   })
 
+  /** "16 Year Old" alone did not say whose bottle the buyer waits for, beside an auction's title that does (#287). */
+  it('names a catalog bottle with its brand, once', async () => {
+    signIn()
+    vi.mocked(getSentOffers).mockResolvedValue([
+      offer({ status: 'AwaitingReceipt', bottleName: '16 Year Old', productBrand: 'Lagavulin' }),
+      offer({ status: 'AwaitingReceipt', bottleName: 'Roku Gin', productBrand: 'Roku' }),
+    ])
+    renderWithProviders(<ReceiptReminder />)
+
+    expect(await screen.findByText('Lagavulin · 16 Year Old')).toBeInTheDocument()
+    expect(screen.getByText('Roku Gin')).toBeInTheDocument()
+  })
+
   it('puts the reminder off until the next login with "Още не"', async () => {
     signIn()
     vi.mocked(getSentOffers).mockResolvedValue([offer({ status: 'AwaitingReceipt' })])

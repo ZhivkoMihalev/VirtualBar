@@ -19,6 +19,7 @@ paths:
 - `src/components/NotificationBell.tsx` — bell icon with gold badge (unread count), dropdown with last 30
   notifications, mark-read / mark-all-read.
   - Polls every 30 s via `refetchInterval`.
+  - Known gap: #270. On a phone the list is higher than the room around the bell, so its top or bottom is off the screen.
   - `NewMessage` notifications call `openChat(actorId)` from `ChatContext` instead of navigating.
   - `BadgeEarned` notifications render the translated badge name from `resourceName` and navigate to `/profile` (no
     actor emphasis — actor == recipient).
@@ -175,8 +176,9 @@ paths:
       toggle opens that conversation again.
   - A panel is never higher than the screen (`max-h-dvh`), so its header stays in reach on a phone held sideways.
   - Known gap: #263. A conversation with no messages yet has no name in its title.
-  - Known gap: #267. A long name, message or word makes the inbox and the conversation wider than their panel, and the
-    right end (the time, the unread count, the collector's own messages) is cut off.
+  - A long name or last message is cut with "…" in the inbox, so the time and the unread count always show, and a long
+    word breaks inside its bubble (#267). Both rely on `ScrollArea` keeping the width of its panel (`conventions.md`,
+    App shell and visual theme).
   - Polls inbox every 30 s. Mark-as-read runs automatically when a thread is viewed.
   - A message stays in the field until the server accepts it (#257). A failure keeps the text and shows
     `messages.notSent` above the field until the next attempt; a success removes only the text that was sent, so what

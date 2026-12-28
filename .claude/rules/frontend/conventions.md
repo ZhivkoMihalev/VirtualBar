@@ -145,6 +145,8 @@ Current translation namespaces:
 - **Two generations coexist:** newer files use the shadcn/ui components in `src/components/ui/` with the Tailwind theme
   tokens (`text-primary` is the gold accent, `cn()` for conditional classes); older ones use module-level
   `CSSProperties` constants. Match the file being edited.
+  - `ui/scroll-area.tsx` has a change of ours: the content is a block, not Radix's `display: table`, which grew with its
+    longest line and hid the end of it (#267). Keep it when the file is generated again. It scrolls down only.
 - **Static inline styles:** Module-level `CSSProperties` constants (never created inside render). Dynamic values (hover
   state, `item.isRead` background) stay inline.
 - Design record of the move to shadcn/ui: `docs/features/shadcn-migration/`.

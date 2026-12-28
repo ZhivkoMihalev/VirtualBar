@@ -14,6 +14,7 @@ import { addToBar, getSentOffers, skipAddToBar } from '../api/offersApi'
 import { addAuctionLotToBar, getBiddingAuctions, skipAddAuctionLotToBar } from '../api/auctionsApi'
 import type { AuctionNotificationType, NotificationItem, NotificationType, OfferBarChoice } from '../types'
 import AddToBarChoice from './AddToBarChoice'
+import { keepFocusElsewhere } from '@/lib/focus'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -291,6 +292,7 @@ export default function NotificationBell({ onOpenItem }: { onOpenItem?: () => vo
       <PopoverContent
         align="end"
         collisionPadding={8}
+        onCloseAutoFocus={keepFocusElsewhere}
         className="max-h-(--radix-popover-content-available-height) w-[340px] max-w-(--radix-popover-content-available-width) gap-0 p-0"
       >
         <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">

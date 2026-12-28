@@ -23,8 +23,8 @@ paths:
   - The list is as high as the room beside the bell, up to 420 px under its header, so on a phone it scrolls in less
     (#270).
   - `onOpenItem` runs when a notification is opened. The bell in the mobile menu closes the menu with it, so the first
-    tap goes to the page or the chat (#272). The closing menu gives the focus back to its button only while nothing
-    else has it (`keepFocusElsewhere` in `NavBar.tsx`).
+    tap goes to the page or the chat (#272). The closing list and menu give the focus back to their buttons only
+    while nothing else has it (`keepFocusElsewhere` in `src/lib/focus.ts`).
   - `NewMessage` notifications call `openChat(actorId)` from `ChatContext` instead of navigating.
   - `BadgeEarned` notifications render the translated badge name from `resourceName` and navigate to `/profile` (no
     actor emphasis — actor == recipient).

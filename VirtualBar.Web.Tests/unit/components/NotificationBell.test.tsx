@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getNotifications, markNotificationRead } from '@/api/notificationsApi'
@@ -42,6 +42,51 @@ async function openBell(notifications: NotificationItem[]) {
   await userEvent.click(await screen.findByRole('button', { name: bg.notifications.title }))
   return view
 }
+
+describe('NotificationBell — the focus once the list closes (#272)', () => {
+  const message: NotificationItem = {
+    id: 'notification-1',
+    type: 'NewMessage',
+    actorId: 'maria',
+    actorDisplayName: 'Maria',
+    isRead: true,
+    createdAt: new Date().toISOString(),
+  }
+
+  beforeEach(() => {
+    // The list is a Radix scroll area, which measures itself; jsdom has no layout to measure.
+    globalThis.ResizeObserver ??= class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    }
+  })
+
+  /** The closing list gave the focus back to the bell, so the text typed in the message field was lost. */
+  it('stays in a field the collector has moved to', async () => {
+    await openBell([message])
+    const item = await screen.findByRole('button', { name: new RegExp(bg.notifications.newMessage) })
+    const field = document.body.appendChild(document.createElement('textarea'))
+
+    fireEvent.click(item)
+    act(() => field.focus())
+    // The list gives the focus back in a timer of its own.
+    await act(() => new Promise(resolve => setTimeout(resolve, 50)))
+
+    expect(item).not.toBeInTheDocument()
+    expect(field).toHaveFocus()
+    field.remove()
+  })
+
+  it('goes back to the bell when the list is closed with Escape', async () => {
+    await openBell([message])
+    await screen.findByRole('button', { name: new RegExp(bg.notifications.newMessage) })
+
+    await userEvent.keyboard('{Escape}')
+
+    await waitFor(() => expect(screen.getByRole('button', { name: bg.notifications.title })).toHaveFocus())
+  })
+})
 
 describe('NotificationBell — adding a bought bottle (#218)', () => {
   beforeEach(() => {

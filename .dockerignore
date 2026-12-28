@@ -2,6 +2,7 @@
 
 # Secrets: the image takes every setting from the environment.
 **/appsettings.Development.json
+**/appsettings.Production.json
 **/.env
 **/*.user
 

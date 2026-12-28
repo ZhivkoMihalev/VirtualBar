@@ -112,6 +112,7 @@ Status line (see `documentation.md`) and link the spec from the rule file.
      controller with one incidental mention is only a warning;
    - the i18n namespaces match `bg.json`, and a settings list (a bullet that starts with the backticked section name and
      a dash) names every key of that `appsettings.json` section;
+   - `PRODUCTION.md` names every section of `appsettings.json`, and every setting it names is one the app has;
    - format: no prose line over 300 characters, no two rule files with the same `paths`, every rule file in the
      `CLAUDE.md` index, frontmatter only `paths`, `CLAUDE.md` under 200 lines.
 

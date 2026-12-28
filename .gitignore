@@ -5,6 +5,7 @@ obj/
 *.suo
 .vs/
 appsettings.Development.json
+appsettings.Production.json
 coverage-results/
 
 ## Runtime output — never belongs in the repo

@@ -15,7 +15,7 @@ docker build -t virtualbar .
 
 It listens on port **8080** over plain HTTP (TLS ends at the host's proxy) and runs as a non-root user. On startup it
 migrates and seeds the database. It holds no secret: give every setting below as an environment variable, with `__` in
-place of `:`.
+place of `:`. An item of a list takes its number too: `Cors__AllowedOrigins__0` is the first one.
 
 | Variable | Section |
 |---|---|
@@ -23,8 +23,12 @@ place of `:`.
 | `Jwt__Key` | 1 |
 | `Email__SmtpHost`, `Email__SmtpPort`, `Email__Username`, `Email__Password`, `Email__FromAddress`, `Email__FrontendBaseUrl` | 2 |
 | `AdminEmail` | 4 |
+| `Cors__AllowedOrigins__0` | 5 |
+| `AllowedHosts` | 7 |
 | `Anthropic__ApiKey` | 13 |
 | `ForwardedHeaders__Enabled` | 14 |
+
+Every other setting has a default that works; section 15 lists them.
 
 Mount a persistent volume at `/app/wwwroot/uploads` (section 8).
 
@@ -40,7 +44,8 @@ Server and the app on http://localhost:8080.
 
 ## 1. JWT Secret Key
 
-`Jwt:Key` is not set in `appsettings.json` — add it in production config or as an environment variable.
+`Jwt:Key` is not set in `appsettings.json` — add it in production config or as an environment variable. The app refuses
+to start without it, or with one shorter than 32 bytes. `Jwt:Issuer` and `Jwt:Audience` already have the values below.
 
 ```json
 "Jwt": {
@@ -50,10 +55,13 @@ Server and the app on http://localhost:8080.
 }
 ```
 
-**Generate one:**
+**Generate one**, with a generator meant for secrets (`Get-Random` is not):
 ```powershell
-[Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Maximum 256 }) -as [byte[]])
+$bytes = New-Object byte[] 48
+[Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($bytes)
+[Convert]::ToBase64String($bytes)
 ```
+or, where OpenSSL is installed, `openssl rand -base64 48`.
 
 > Never commit the real key. Use an environment variable or secrets manager.
 
@@ -61,7 +69,7 @@ Server and the app on http://localhost:8080.
 
 ## 2. Email (SMTP)
 
-Fill in `appsettings.Production.json` (or environment variables):
+Set these as environment variables, or in `appsettings.Production.json`, which git and the Docker build ignore:
 
 ```json
 "Email": {
@@ -77,6 +85,9 @@ Fill in `appsettings.Production.json` (or environment variables):
 
 `FrontendBaseUrl` is the site's public address: the links in the emails open it, and the emails load their logo from
 it (`/brand/caskly-email-logo.png`), so the logo shows only once the site answers there.
+
+**Without working email nobody new can log in:** `Identity:RequireConfirmedEmail` is `true`, so a new account must first
+open the link in its email. The app connects with STARTTLS, so `SmtpPort` must be a STARTTLS port (587).
 
 **Google App Password:** Google Account → Security → 2-Step Verification → App passwords.
 
@@ -98,37 +109,46 @@ it (`/brand/caskly-email-logo.png`), so the logo shows only once the site answer
 
 ## 4. Admin User
 
-In `appsettings.Production.json`:
-```json
-"AdminEmail": "admin@your-domain.com"
+```
+AdminEmail=admin@your-domain.com
 ```
 
-Register the user normally — on next startup they automatically receive `IsAdmin = true`.
+Register the user normally — on next startup they automatically receive `IsAdmin = true`, and their email counts as
+confirmed.
 
 ---
 
 ## 5. CORS
 
-The Docker image serves the React app from the API's own address, so it needs no CORS. Only a frontend hosted
-elsewhere does.
+The site needs no CORS: it calls the API at its own address (`/api`), in the Docker image and on any host that forwards
+`/api` and `/uploads` to the API (section 9). CORS is only for a page on another address that calls the API from the
+browser.
 
-In `Program.cs` CORS is hardcoded to `http://localhost:5173`. Change to the real domain:
+`Cors:AllowedOrigins` lists the addresses that may. The default is `http://localhost:5173`, the development server, so
+in production put the site's own address in its place:
 
-```csharp
-policy.WithOrigins("https://your-domain.com")
+```
+Cors__AllowedOrigins__0=https://your-domain.com
 ```
 
-Or move it to `appsettings.json`:
+Or in `appsettings.Production.json`:
 ```json
-"AllowedOrigins": [ "https://your-domain.com" ]
+"Cors": {
+  "AllowedOrigins": [ "https://your-domain.com" ]
+}
 ```
+
+Write the scheme and the host, with no path and no slash at the end. A second address is `Cors__AllowedOrigins__1`.
 
 ---
 
 ## 6. HTTPS
 
-Behind a proxy that ends TLS, turn on `ForwardedHeaders:Enabled` first (section 14). Then add to `Program.cs` after
-`app.Build()`:
+Let the host send HTTP requests on to HTTPS, with no change in the code:
+- **Azure Container Apps** does so by default.
+- **Azure App Service** does so once "HTTPS Only" is on; it is off by default.
+
+Only where the host cannot, add this to `Program.cs`, **after** the block that reads `ForwardedHeaders:Enabled`:
 
 ```csharp
 if (!app.Environment.IsDevelopment())
@@ -138,15 +158,23 @@ if (!app.Environment.IsDevelopment())
 }
 ```
 
+It needs two settings:
+- `ForwardedHeaders__Enabled=true` (section 14). Without it, or with the code before that block, every request looks like
+  HTTP to the app, and the redirect never ends.
+- `ASPNETCORE_HTTPS_PORT=443`. The app itself listens on plain HTTP, so without it there is no redirect, only a warning in
+  the log: "Failed to determine the https port for redirect."
+
 ---
 
 ## 7. AllowedHosts
 
-Currently `"*"` in `appsettings.json`. Change to the specific domain:
+Currently `"*"` in `appsettings.json`. Change to the specific domain, or to several with `;` between them:
 
-```json
-"AllowedHosts": "your-domain.com"
 ```
+AllowedHosts=your-domain.com
+```
+
+The app then answers `400` to a request for any other host name, a health check by IP address included.
 
 ---
 
@@ -154,7 +182,8 @@ Currently `"*"` in `appsettings.json`. Change to the specific domain:
 
 Uploaded images are stored in `wwwroot/uploads/`. In production this directory must be:
 - Outside the deploy directory (so it is not wiped on every deploy), **or**
-- A mounted volume / blob storage (Azure Blob, AWS S3)
+- A mounted volume (e.g. an Azure Files share). The app writes files to a folder: it cannot use Azure Blob or AWS S3
+  directly.
 
 > When deploying with Docker: mount `/app/wwwroot/uploads` as a persistent volume. `docker-compose.yml` does so with
 > its `uploads` volume.
@@ -176,13 +205,18 @@ Output is in `VirtualBar.Web/dist/`. Serve via:
 - Static hosting (Netlify, Vercel, Azure Static Web Apps), **or**
 - Nginx in front of the .NET API
 
-Make sure the Vite proxy config (`vite.config.ts`) points to the production API URL.
+The build calls the API at the address it was opened from. So a static host or Nginx must:
+- forward `/api` and `/uploads` to the API;
+- answer every other path that is not a file with `index.html`, or a reload of `/product/<id>` gives a 404.
+
+The proxy in `vite.config.ts` works only in the development server (`npm run dev`), never in the build.
 
 ---
 
 ## 10. Serilog — Log Files
 
-In production, log files land in `logs/` next to the binary. Make sure:
+In production, log files land in `logs/` in the folder the app starts from: one file a day, the last 7 are kept. How much
+is logged is `Serilog:MinimumLevel:Default` (`Information`). Make sure:
 - The directory has write permissions
 - Log aggregation or monitoring is in place (e.g. Seq, ELK, Azure Monitor)
 
@@ -227,6 +261,8 @@ The Collection Value feature calls the **Anthropic Messages API** (`web_search` 
   ```json
   "Anthropic": { "ApiKey": "<your key>", "Model": "claude-sonnet-4-6", "UseProviderStats": true }
   ```
+- **Without a key** set `Anthropic__UseProviderStats=false`: it is on by default, and every estimate would call the API
+  with no key and be refused. The platform's own sales still give estimates (`InternalProvider`, section 15).
 - **Enable web search** for the organisation in the Anthropic Console — otherwise the tool call fails soft (no estimate, logged).
 - **Cost guardrails** (all in `appsettings.json`): `Anthropic:DailyCallBudget` caps billed calls per UTC day; `Pricing:SnapshotTtlDays` (5-day cache) + `Pricing:PreWarmTopNBottles` bound total spend. Tune to your budget.
 - **Kill switches:** `Anthropic:UseProviderStats` toggles the Claude provider entirely; `Pricing:RefreshEnabled` toggles the pre-warm background job.
@@ -254,3 +290,51 @@ It trusts any proxy, so turn it on **only where every request comes through the 
 app directly, each one could pick its own address. It is off by default: `dotnet run`, the tests and
 `docker compose up` have no proxy.
 
+---
+
+## 15. Optional settings
+
+All of these have working defaults in the app. Change one only to change what it does.
+
+### Settings that stop the app when they are wrong
+A value out of bounds stops the app at startup, with a message that names the setting.
+
+| Setting | Default | Allowed | What it sets |
+|---|---|---|---|
+| `DealRatings:RatingWindowDays` | 14 | 1–90 | Days to rate a deal after it ends |
+| `Auctions:MaxRunningPerSeller` | 10 | 1–100 | Running auctions one seller may have |
+| `Auctions:MaxBottlesPerLot` | 50 | 1–200 | Bottles in one lot (*) |
+| `Auctions:MaxAmount` | 1000000 | above 0 | The highest price or bid (*) |
+| `Auctions:AllowedDurationsDays` | 1, 3, 5, 7, 10, 14 | each 1–30 | Durations a seller may choose (*) |
+| `Auctions:DefaultDurationDays` | 7 | one of the allowed | The duration chosen at first (*) |
+| `Auctions:ExtendWindowMinutes` | 2 | 1–30 | How far a late bid moves the end |
+| `Auctions:EndingSoonMinutes` | 60 | 5–1440 | How long before the end bidders are told |
+| `Auctions:DecisionHours` | 48 | 1–168 | The deadline after a buyer backs out |
+| `Auctions:DefaultIncrementPercent` | 5 | 1–50 | The bid step when the seller sets none |
+| `Auctions:JobIntervalSeconds` | 60 | 10–600 | How often ended auctions are closed |
+
+(*) The site's form holds the same value in `VirtualBar.Web/src/lib/auctions.ts`. Change both and build the site again,
+or the form and the API disagree.
+
+`Auctions__AllowedDurationsDays__0` replaces the first duration and `Auctions__AllowedDurationsDays__6` adds a seventh. No
+environment variable makes the list shorter: for that, change it in `VirtualBar.Api/appsettings.json`.
+
+### Settings that are not checked at startup
+
+| Setting | Default | What it sets |
+|---|---|---|
+| `RateLimiting:AuthPermitLimit` | 10 | Requests a minute to `/api/auth` (login, registration…) from one address |
+| `Jwt:AccessTokenLifetimeMinutes` | 1440 | How long a login lasts |
+| `InternalProvider:UseProviderStats` | true | Price estimates from the platform's own sales |
+| `InternalProvider:MinSamples` | 3 | Prices needed for a high confidence |
+| `InternalProvider:MinApproxSamples` | 2 | Prices needed for a medium confidence |
+| `Pricing:FxToBase` | EUR 1, GBP 1.17, USD 0.92 | Exchange rates to `Pricing:BaseCurrency`, updated by hand |
+| `Pricing:RefreshIntervalHours` | 24 | How often the pre-warm job runs |
+
+`RateLimiting:AuthPermitLimit` must be above 0: the app starts with 0, but then every login answers `500` (#292). Leave it
+at 10 in production; only the E2E tests raise it.
+
+### Never set these in production
+- `Email:PickupDirectory` writes the emails to a folder instead of sending them, and `E2E:Enabled` lets any collector
+  end any auction. The app refuses to start with either of them.
+- `Identity:RequireConfirmedEmail` stays `true`. With `false` anyone can register with somebody else's email.

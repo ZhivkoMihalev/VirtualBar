@@ -30,7 +30,7 @@ Three stages:
    - with `ASPNETCORE_ENVIRONMENT=Production`.
 - Both .NET tags follow the projects' target framework, .NET 10 since #174.
 - `.dockerignore` keeps these out of the build:
-  - every `appsettings.Development.json` and `.env`;
+  - every `appsettings.Development.json`, `appsettings.Production.json` and `.env`;
   - build output (`bin`, `obj`, `node_modules`, `dist`), logs and uploads;
   - the test projects, all but `VirtualBar.Web.Tests/package.json`, which the root lockfile names;
   - `.git`, `.github`, `.claude` and `docs`.

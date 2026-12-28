@@ -1,4 +1,5 @@
-// Checks CLAUDE.md, .claude/rules and .claude/agents against the code and against the documentation conventions.
+// Checks CLAUDE.md, .claude/rules and .claude/agents against the code and against the documentation conventions, and the
+// settings PRODUCTION.md names against the app's.
 // Usage: node .claude/skills/document-repository/scripts/check.mjs [--verbose]
 // Exits 1 when an error is found. Warnings are things to look at, not failures.
 import { execSync } from 'node:child_process';
@@ -186,7 +187,42 @@ if (exists(settingsPath)) {
   }
 }
 
-// 7. Endpoints: every documented `VERB /api/…` exists, and a controller whose endpoints are listed (two or more
+// 7. PRODUCTION.md names every section of appsettings.json, and every setting it names (`Section:Key`, `Section__Key` or
+// a JSON example) is one the app has: in appsettings.json, or read by name in the code, as `Jwt:Key` is (#260).
+const productionPath = 'PRODUCTION.md';
+if (exists(productionPath) && exists(settingsPath)) {
+  const settings = JSON.parse(read(settingsPath));
+  const code = files.filter(f => /^VirtualBar\.(Api|Application|Infrastructure)\/.+\.cs$/.test(f) && !f.includes('/Migrations/') && exists(f)).map(read).join('\n');
+  const inCode = new Set([...code.matchAll(/"([A-Za-z]\w*(?::\w+)+)"/g)].map(m => m[1])
+    .concat([...code.matchAll(/onfiguration\["(\w+)"\]/g)].map(m => m[1]), [...code.matchAll(/GetConnectionString\("(\w+)"\)/g)].map(m => `ConnectionStrings:${m[1]}`)));
+  const isSetting = path => {
+    if ([...inCode].some(s => s === path || s.startsWith(path + ':'))) return true;
+    let node = settings;
+    for (const key of path.split(':')) {
+      if (Array.isArray(node)) { if (!/^\d+$/.test(key)) return false; node = undefined; continue; }
+      if (typeof node !== 'object' || node === null || !(key in node)) return false;
+      node = node[key];
+    }
+    return true;
+  };
+  const pathsOf = (node, prefix) => typeof node !== 'object' || node === null || Array.isArray(node) ? [prefix]
+    : Object.entries(node).flatMap(([key, value]) => pathsOf(value, prefix ? `${prefix}:${key}` : key));
+  const text = read(productionPath);
+  const named = new Map();
+  text.split('\n').forEach((line, i) => {
+    for (const [name] of line.matchAll(/(?<![\w:/.])[A-Z][A-Za-z0-9]*(?:(?::|__)[A-Za-z0-9]+)+(?![\w:])/g)) named.set(name.replaceAll('__', ':'), i + 1);
+  });
+  for (const m of text.matchAll(/```json\n([\s\S]*?)```/g)) {
+    const number = text.slice(0, m.index).split('\n').length;
+    try { for (const path of pathsOf(JSON.parse(`{${m[1]}}`), '')) named.set(path, number); } catch { error(`${productionPath}:${number}`, 'the JSON example does not parse'); }
+  }
+  for (const [name, number] of named) if (!isSetting(name)) error(`${productionPath}:${number}`, `not a setting of the app: ${name}`);
+  const sections = new Set([...named.keys()].map(name => name.split(':')[0]).concat([...text.matchAll(/`(\w+)(?:=[^`]*)?`/g)].map(m => m[1])));
+  const missing = Object.keys(settings).filter(section => !sections.has(section));
+  if (missing.length) error(productionPath, `sections of appsettings.json not named: ${missing.join(', ')}`);
+}
+
+// 8. Endpoints: every documented `VERB /api/…` exists, and a controller whose endpoints are listed (two or more
 // documented) has all of them documented. A controller with one incidental mention gets a warning.
 const normRoute = p => p.toLowerCase().replace(/\?.*$/, '').replace(/\{[^}]*\}/g, '{}').replace(/\/+$/, '');
 const actions = [];
@@ -228,7 +264,7 @@ for (const controller of [...new Set(actions.map(a => a.controller))]) {
   if (documented >= 2) error(controller, text); else warn(controller, text);
 }
 
-// 8. Format and structure.
+// 9. Format and structure.
 const claude = read('CLAUDE.md');
 const claudeLines = claude.split('\n').length - (claude.endsWith('\n') ? 1 : 0);
 if (claudeLines >= 200) error('CLAUDE.md', `${claudeLines} lines; keep it under 200 and move detail into a rule file`);

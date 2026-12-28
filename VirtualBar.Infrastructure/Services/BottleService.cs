@@ -347,7 +347,7 @@ public sealed class BottleService(
 
         // Each seller's ratings in short (#128): the marketplace is for logged-in collectors, so it may show them.
         var ratings = await DealRatingQueries.SummariesAsync(
-            db, bottles.Select(b => b.UserId).Distinct().ToList(), dealRatingOptions.Value.RatingWindow, cancellationToken);
+            db, bottles.Select(b => b.UserId).Distinct().ToList(), DateTime.UtcNow, dealRatingOptions.Value.RatingWindow, cancellationToken);
 
         return Result<List<BottleDto>>.Ok(await WithAuctionsAsync(
             bottles

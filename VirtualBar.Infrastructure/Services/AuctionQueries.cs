@@ -228,7 +228,7 @@ internal static class AuctionQueries
         RatingSummaryDto? sellerRating = null;
         if (viewer.UserId is not null)
         {
-            var summaries = await DealRatingQueries.SummariesAsync(db, [auction.SellerId], viewer.RatingWindow, cancellationToken);
+            var summaries = await DealRatingQueries.SummariesAsync(db, [auction.SellerId], viewer.Now, viewer.RatingWindow, cancellationToken);
             sellerRating = summaries.GetValueOrDefault(auction.SellerId);
         }
 
@@ -369,7 +369,7 @@ internal static class AuctionQueries
     private static async Task<Dictionary<Guid, DealRatingDto>> MyRatingsAsync(
         AppDbContext db, List<DealRow> deals, Viewer viewer, CancellationToken cancellationToken) =>
         viewer.UserId is Guid viewerId && deals.Count > 0
-            ? await DealRatingQueries.OwnAuctionRatingsAsync(db, viewerId, deals.Select(d => d.Id).ToList(), viewer.RatingWindow, cancellationToken)
+            ? await DealRatingQueries.OwnAuctionRatingsAsync(db, viewerId, deals.Select(d => d.Id).ToList(), viewer.Now, viewer.RatingWindow, cancellationToken)
             : [];
 
     private static AuctionDealDto ToDto(DealRow deal, string currency, Viewer viewer, Dictionary<Guid, DealRatingDto> myRatings) => new()

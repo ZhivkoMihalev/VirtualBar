@@ -404,7 +404,8 @@ function CollectorChat() {
     <div
       className={cn(
         'pointer-events-none fixed right-5 bottom-0 z-[1000] flex items-end gap-3',
-        inboxOpen && 'max-md:inset-x-0',
+        // The chat lies above the site's menu, so while the menu is open an open chat steps aside, as it is (#277).
+        inboxOpen && 'max-md:inset-x-0 [body:has([data-site-menu][data-state=open])_&]:invisible',
       )}
     >
       {inboxOpen && activeUserId && (

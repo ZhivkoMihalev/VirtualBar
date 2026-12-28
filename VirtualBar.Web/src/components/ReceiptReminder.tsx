@@ -7,6 +7,7 @@ import { confirmReceipt, getSentOffers } from '../api/offersApi'
 import { confirmAuctionReceipt, getBiddingAuctions } from '../api/auctionsApi'
 import { useAuth } from '../contexts/useAuth'
 import { formatDate } from '@/lib/localeFormat'
+import { withBrand } from '@/lib/productName'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import {
@@ -131,7 +132,9 @@ function SessionReminder({ token }: { token: string }) {
               className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-primary/15 bg-primary/[0.04] p-3"
             >
               <div className="min-w-0">
-                <div className="font-heading font-semibold text-foreground">{offer.bottleName}</div>
+                <div className="font-heading font-semibold text-foreground">
+                  {withBrand(offer.bottleName, offer.productBrand)}
+                </div>
                 <div className="text-xs text-muted-foreground">
                   {t('offers.reminderFrom', {
                     name: offer.sellerDisplayName,

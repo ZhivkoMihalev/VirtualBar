@@ -757,6 +757,8 @@ export interface Offer {
   id: string
   bottleId: string
   bottleName: string
+  /** The brand of the bottle's catalog product, or its distillery's name (#287); null for an unlinked bottle. */
+  productBrand: string | null
   buyerId: string
   buyerDisplayName: string
   sellerId: string

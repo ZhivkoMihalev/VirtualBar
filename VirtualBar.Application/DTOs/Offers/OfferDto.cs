@@ -11,6 +11,13 @@ public sealed class OfferDto
 
     public string BottleName { get; set; } = "";
 
+    /// <summary>
+    /// The brand of the bottle's catalog product, falling back to the product's non-deleted distillery, so the offers
+    /// page and the receipt reminder can name the bottle with it (#287); null for an unlinked bottle and for a deleted
+    /// product.
+    /// </summary>
+    public string? ProductBrand { get; set; }
+
     public Guid BuyerId { get; set; }
 
     public string BuyerDisplayName { get; set; } = "";

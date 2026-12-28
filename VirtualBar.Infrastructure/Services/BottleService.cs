@@ -424,9 +424,7 @@ public sealed class BottleService(
         DistilleryName = bottle.Distillery is { IsDeleted: false } ? bottle.Distillery.Name : null,
         ProductId = bottle.ProductId,
         // A catalog name often leaves the brand out ("16 Year Old"), so whoever names the bottle needs it (#205, #259).
-        ProductBrand = bottle.Product is { IsDeleted: false } product
-            ? product.Brand ?? (product.Distillery is { IsDeleted: false } ? product.Distillery.Name : null)
-            : null,
+        ProductBrand = ProductMapping.BrandOf(bottle.Product),
         Region = bottle.Region,
         Country = bottle.Country,
         Category = bottle.Category,

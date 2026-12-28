@@ -50,6 +50,27 @@ describe('OffersPage', () => {
     expect(acceptOffer).toHaveBeenCalledWith(pending.id)
   })
 
+  /** The catalog's names often leave the brand out: "16 Year Old" did not say whose bottle the offer is for (#287). */
+  it('names a catalog bottle with its brand, once, in both tabs', async () => {
+    const offers = [
+      offer({ bottleName: '16 Year Old', productBrand: 'Lagavulin' }),
+      offer({ bottleName: 'Roku Gin', productBrand: 'Roku' }),
+      offer({ bottleName: 'Springbank 15', productBrand: null }),
+    ]
+    vi.mocked(getReceivedOffers).mockResolvedValue(offers)
+    vi.mocked(getSentOffers).mockResolvedValue(offers)
+    renderOffers()
+
+    expect(await screen.findByText('Lagavulin · 16 Year Old')).toBeInTheDocument()
+    expect(screen.getByText('Roku Gin')).toBeInTheDocument()
+    expect(screen.getByText('Springbank 15')).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('tab', { name: bg.offers.tabSent }))
+
+    expect(await screen.findAllByRole('button', { name: bg.offers.withdraw })).toHaveLength(3)
+    expect(screen.getByText('Lagavulin · 16 Year Old')).toBeInTheDocument()
+  })
+
   /** Every bottle reserved for buyers (#130): the API refuses with a reason, and the page says why. */
   it('says that no bottle is left when the API refuses the accept for that reason', async () => {
     vi.mocked(getReceivedOffers).mockResolvedValue([offer()])

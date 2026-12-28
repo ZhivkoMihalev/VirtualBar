@@ -29,6 +29,7 @@ public sealed class OfferService(
     {
         var bottle = await db.Bottles
             .Include(b => b.User)
+            .Include(b => b.Product!).ThenInclude(p => p.Distillery)
             .FirstOrDefaultAsync(b => b.Id == request.BottleId && !b.IsDeleted, cancellationToken);
 
         var buyer = await db.Users
@@ -77,14 +78,14 @@ public sealed class OfferService(
 
         await notificationService.CreateAsync(offer.SellerId, NotificationType.OfferReceived, offer.Id, bottle.Name, cancellationToken);
 
-        return Result<OfferDto>.Ok(Map(offer, bottle.Name, buyer?.DisplayName ?? "", bottle.User.DisplayName));
+        return Result<OfferDto>.Ok(Map(offer, bottle, buyer?.DisplayName ?? "", bottle.User.DisplayName));
     }
 
     public async Task<Result<List<OfferDto>>> GetReceivedAsync(CancellationToken cancellationToken)
     {
         var offers = await db.Offers
             .Where(o => o.SellerId == currentUser.UserId && !o.IsDeleted)
-            .Include(o => o.Bottle)
+            .Include(o => o.Bottle).ThenInclude(b => b.Product!).ThenInclude(p => p.Distillery)
             .Include(o => o.Buyer)
             .Include(o => o.Seller)
             .OrderByDescending(o => o.CreatedAt)
@@ -97,7 +98,7 @@ public sealed class OfferService(
     {
         var offers = await db.Offers
             .Where(o => o.BuyerId == currentUser.UserId && !o.IsDeleted)
-            .Include(o => o.Bottle)
+            .Include(o => o.Bottle).ThenInclude(b => b.Product!).ThenInclude(p => p.Distillery)
             .Include(o => o.Buyer)
             .Include(o => o.Seller)
             .OrderByDescending(o => o.CreatedAt)
@@ -390,16 +391,17 @@ public sealed class OfferService(
     private Task<Offer> LoadFreshAsync(Guid offerId, CancellationToken cancellationToken) =>
         db.Offers
             .AsNoTracking()
-            .Include(o => o.Bottle)
+            .Include(o => o.Bottle).ThenInclude(b => b.Product!).ThenInclude(p => p.Distillery)
             .Include(o => o.Buyer)
             .Include(o => o.Seller)
             .FirstAsync(o => o.Id == offerId, cancellationToken);
 
-    private OfferDto Map(Offer offer, string bottleName, string buyerName, string sellerName) => new()
+    private OfferDto Map(Offer offer, Bottle bottle, string buyerName, string sellerName) => new()
     {
         Id = offer.Id,
         BottleId = offer.BottleId,
-        BottleName = bottleName,
+        BottleName = bottle.Name,
+        ProductBrand = ProductMapping.BrandOf(bottle.Product),
         BuyerId = offer.BuyerId,
         BuyerDisplayName = buyerName,
         SellerId = offer.SellerId,
@@ -417,25 +419,6 @@ public sealed class OfferService(
             offer.Status, offer.CompletedAt, offer.CancelledAt, dealRatingOptions.Value.RatingWindow),
     };
 
-    private OfferDto Map(Offer offer) => new()
-    {
-        Id = offer.Id,
-        BottleId = offer.BottleId,
-        BottleName = offer.Bottle!.Name,
-        BuyerId = offer.BuyerId,
-        BuyerDisplayName = offer.Buyer!.DisplayName,
-        SellerId = offer.SellerId,
-        SellerDisplayName = offer.Seller!.DisplayName,
-        OfferedPrice = offer.OfferedPrice,
-        Currency = offer.Currency,
-        Message = offer.Message,
-        Status = offer.Status,
-        RespondedAt = offer.RespondedAt,
-        CompletedAt = offer.CompletedAt,
-        CancelledAt = offer.CancelledAt,
-        CreatedAt = offer.CreatedAt,
-        BarChoice = offer.BarChoice,
-        RatingClosesAt = DealRatingLimits.RatingClosesAt(
-            offer.Status, offer.CompletedAt, offer.CancelledAt, dealRatingOptions.Value.RatingWindow),
-    };
+    private OfferDto Map(Offer offer) =>
+        Map(offer, offer.Bottle!, offer.Buyer!.DisplayName, offer.Seller!.DisplayName);
 }

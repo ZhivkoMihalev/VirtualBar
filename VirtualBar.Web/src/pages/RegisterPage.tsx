@@ -59,7 +59,8 @@ export default function RegisterPage() {
       register(values.email, values.password, values.displayName, emailLanguage(i18n.language)),
     onSuccess: (outcome, values) => {
       if (outcome === 'emailConfirmationRequired') setPendingEmail(values.email)
-      else navigate('/dashboard')
+      // The form leaves the browser's history, or the back button would first show the same page again (#285).
+      else navigate('/dashboard', { replace: true })
     },
     onError: (err: unknown) => {
       form.setError('root', { message: authErrorMessage(err, t, 'register.errorFailed') })
@@ -74,7 +75,7 @@ export default function RegisterPage() {
         title={t('confirmEmail.checkTitle')}
         subtitle={t('confirmEmail.checkSubtitle')}
         footer={
-          <Link to="/login" className="font-medium text-primary hover:underline">
+          <Link to="/login" replace className="font-medium text-primary hover:underline">
             {t('confirmEmail.backToLogin')}
           </Link>
         }
@@ -94,7 +95,7 @@ export default function RegisterPage() {
       footer={
         <>
           {t('register.haveAccount')}{' '}
-          <Link to="/login" className="font-medium text-primary hover:underline">
+          <Link to="/login" replace className="font-medium text-primary hover:underline">
             {t('register.loginLink')}
           </Link>
         </>

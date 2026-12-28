@@ -45,8 +45,12 @@ export default function LoginPage() {
   const loginMutation = useMutation({
     mutationFn: (values: LoginValues) => login(values.email, values.password),
     onMutate: () => setUnconfirmedEmail(null),
-    // A login link that names a page to come back to (an auction's "Влез, за да наддаваш") returns there.
-    onSuccess: () => navigate(returnPath(location.state) ?? '/dashboard'),
+    // The form leaves the browser's history, or the back button would first show the same page again (#285). A login link
+    // that names a page to come back to (an auction's "Влез, за да наддаваш") was on that page: it is one step back.
+    onSuccess: () => {
+      if (returnPath(location.state)) navigate(-1)
+      else navigate('/dashboard', { replace: true })
+    },
     onError: (err: unknown, values) => {
       form.setError('root', { message: authErrorMessage(err, t, 'login.errorFailed') })
       if (authErrorReason(err) === 'EmailNotConfirmed') setUnconfirmedEmail(values.email)
@@ -61,7 +65,7 @@ export default function LoginPage() {
       footer={
         <>
           {t('login.noAccount')}{' '}
-          <Link to="/register" className="font-medium text-primary hover:underline">
+          <Link to="/register" replace className="font-medium text-primary hover:underline">
             {t('login.registerLink')}
           </Link>
         </>

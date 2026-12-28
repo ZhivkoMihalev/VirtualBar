@@ -56,7 +56,7 @@ const hints = [
   [/Controllers\/.+\.cs$/, 'A controller changed: the endpoint lists; a new [AllowAnonymous] goes into AnonymousEndpoints (testing/http.md); a new mutating action needs an ownership test.'],
   [/Services\/.+Service\.cs$/, 'A service changed: the behaviour in its domain rule, and the Related rules it touches (notifications, badges, catalog).'],
   [/Decorators\/.+\.cs$/, 'A decorator changed: validation limits and error codes in the domain rule.'],
-  [/appsettings[^/]*\.json$/, 'Settings changed: every rule that lists the keys of that section, and CLAUDE.md if a command depends on it.'],
+  [/appsettings[^/]*\.json$/, 'Settings changed: every rule that lists the keys of that section, PRODUCTION.md if production may change it, and CLAUDE.md if a command depends on it.'],
   [/Program\.cs$/, 'Program.cs changed: the middleware order (backend/middleware.md) and startup (backend/startup.md).'],
   [/src\/i18n\/.+\.json$/, 'Translations changed: the namespace list in frontend/conventions.md; bg.json and en.json keep the same keys.'],
   [/src\/App\.tsx$/, 'App.tsx changed: the route list in frontend/routing.md.'],

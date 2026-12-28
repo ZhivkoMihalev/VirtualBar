@@ -9,6 +9,7 @@ import NotificationBell from './NotificationBell'
 import Avatar from './Avatar'
 import { BRAND_HORIZONTAL } from '@/lib/brand'
 import { keepFocusElsewhere } from '@/lib/focus'
+import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Separator } from '@/components/ui/separator'
 import {
@@ -26,12 +27,24 @@ import {
   SheetTrigger,
 } from '@/components/ui/sheet'
 
+/**
+ * From which width the whole row fits (#268); below it the menu button takes its place. A collector has three links,
+ * the bell and the account menu more than a visitor, and an administrator two links more, so the row needs about 905,
+ * 1100 and 1240 px in Bulgarian, plus the collector's name, which is cut to the room that is left.
+ */
+const ROW_FROM = {
+  visitor: { row: 'lg:flex', menu: 'lg:hidden' },
+  collector: { row: 'xl:flex', menu: 'xl:hidden' },
+  admin: { row: 'min-[1360px]:flex', menu: 'min-[1360px]:hidden' },
+}
+
 export default function NavBar() {
   const { t } = useTranslation()
   const { user, isAuthenticated, logout } = useAuth()
-  const { toggleInbox } = useChat()
+  const { openInbox, toggleInbox } = useChat()
   const navigate = useNavigate()
   const [menuOpen, setMenuOpen] = useState(false)
+  const from = ROW_FROM[!isAuthenticated ? 'visitor' : user?.isAdmin ? 'admin' : 'collector']
 
   // "ИЗХОД" ends the session and opens the login page. That page used to come from a full reload, which a refused
   // logout request set off by accident (#246).
@@ -49,7 +62,9 @@ export default function NavBar() {
         </Link>
 
         {/* Desktop center links */}
-        <div className="hidden flex-1 items-center justify-center gap-2 md:flex">
+        <div
+          className={cn('hidden flex-1 shrink-0 items-center justify-center', user?.isAdmin ? 'gap-1' : 'gap-2', from.row)}
+        >
           <Button asChild variant="ghost" size="sm">
             <Link to="/">{t('nav.home')}</Link>
           </Button>
@@ -93,23 +108,25 @@ export default function NavBar() {
         </div>
 
         {/* Desktop right slot */}
-        <div className="hidden items-center gap-2 md:flex">
+        <div className={cn('hidden min-w-0 items-center gap-2', from.row)}>
           {isAuthenticated ? (
             <>
               <NotificationBell />
               <LanguageSwitcher />
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="sm">
+                  <Button variant="ghost" size="sm" className="max-w-56 min-w-0 shrink">
                     {user && (
                       <Avatar displayName={user.displayName} avatarUrl={user.avatarUrl} size={32} />
                     )}
-                    <span className="text-sm text-primary">{user?.displayName}</span>
+                    <span className="truncate text-sm text-primary">{user?.displayName}</span>
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuItem asChild>
-                    <Link to="/profile">{user?.displayName}</Link>
+                    <Link to="/profile" className="wrap-anywhere">
+                      {user?.displayName}
+                    </Link>
                   </DropdownMenuItem>
                   <DropdownMenuItem onSelect={logOut}>{t('nav.logout')}</DropdownMenuItem>
                 </DropdownMenuContent>
@@ -131,15 +148,17 @@ export default function NavBar() {
         {/* Mobile menu */}
         <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
           <SheetTrigger asChild>
-            <Button variant="ghost" size="icon" className="md:hidden" aria-label="Toggle menu">
+            <Button variant="ghost" size="icon" className={from.menu} aria-label="Toggle menu">
               <Menu className="size-5" />
             </Button>
           </SheetTrigger>
-          <SheetContent side="right" className="w-72" onCloseAutoFocus={keepFocusElsewhere}>
+          {/* `data-site-menu`: the chat, which lies above the menu, hides an open conversation while it is open (#277). */}
+          <SheetContent side="right" className="w-72" onCloseAutoFocus={keepFocusElsewhere} data-site-menu="">
             <SheetHeader>
               <SheetTitle className="sr-only">{t('nav.brand')}</SheetTitle>
             </SheetHeader>
-            <div className="flex flex-col gap-1 px-4">
+            {/* Scrolls on a phone held sideways, under the X, and clear of the chat's round button at its end (#273). */}
+            <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-4 pb-20">
               <SheetClose asChild>
                 <Button asChild variant="ghost" className="justify-start">
                   <Link to="/">{t('nav.home')}</Link>
@@ -181,7 +200,7 @@ export default function NavBar() {
               )}
               {isAuthenticated && (
                 <SheetClose asChild>
-                  <Button variant="ghost" className="justify-start" onClick={toggleInbox}>
+                  <Button variant="ghost" className="justify-start" onClick={openInbox}>
                     {t('nav.messages')}
                   </Button>
                 </SheetClose>
@@ -214,7 +233,7 @@ export default function NavBar() {
                           size={32}
                         />
                       )}
-                      <span className="text-sm text-primary">{user?.displayName}</span>
+                      <span className="min-w-0 text-sm wrap-anywhere text-primary">{user?.displayName}</span>
                     </Link>
                   </SheetClose>
                   <div className="flex items-center gap-2">

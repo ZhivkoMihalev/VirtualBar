@@ -12,9 +12,13 @@ paths:
   - On the left the horizontal logo (`BRAND_HORIZONTAL`, `.claude/rules/frontend/conventions.md`, The brand), linked
     to `/` (#251).
   - Contains `<NotificationBell />` and `<LanguageSwitcher />` in the right slot (authenticated only).
-  - The "СЪОБЩЕНИЯ" nav item is a button that calls `toggleInbox()` from `ChatContext` — not a route link.
-  - Known gap: #273. The mobile menu does not scroll, so on a phone held sideways its lower end cannot be reached.
-  - Known gap: #268. From 768 px to about 1150 px the full row does not fit, so its right end is off the screen.
+  - The "СЪОБЩЕНИЯ" nav item is a button, not a route link: in the row it calls `toggleInbox()` from `ChatContext`, in
+    the mobile menu `openInbox()`, because the menu hides an open chat (#277).
+  - The row of links shows only from the width it fits in (`ROW_FROM`, #268): 1024 px for a visitor, 1280 px for a
+    collector and 1360 px for an administrator. Below it the menu button takes its place. A link added to the row
+    needs these widths measured again, in Bulgarian, the longer of the two.
+  - A long display name is cut with "…" to the room left in the row; the account menu and the mobile menu show it whole.
+  - The mobile menu scrolls under its X, so on a phone held sideways every item can be reached (#273).
 - `src/components/Avatar.tsx` — props: `displayName`, `avatarUrl?`, `size`. Renders `<img>` when avatarUrl present,
   initials div otherwise.
 - `src/components/NotificationBell.tsx` — bell icon with gold badge (unread count), dropdown with last 30
@@ -180,6 +184,8 @@ paths:
     - The conversation has an arrow back to the inbox (`messages.backToInbox`), and its X closes the whole chat. The
       toggle opens that conversation again.
   - A panel is never higher than the screen (`max-h-dvh`), so its header stays in reach on a phone held sideways.
+  - The chat lies above the site's menu, so an open one hides while the menu is open (`data-site-menu` in `NavBar.tsx`)
+    and is back as it was once the menu closes (#277).
   - Known gap: #263. A conversation with no messages yet has no name in its title.
   - A long name or last message is cut with "…" in the inbox, so the time and the unread count always show, and a long
     word breaks inside its bubble (#267). Both rely on `ScrollArea` keeping the width of its panel (`conventions.md`,

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { getNotifications } from '@/api/notificationsApi'
 import NavBar from '@/components/NavBar'
+import { useChat } from '@/contexts/useChat'
 import bg from '@/i18n/bg.json'
 import type { NotificationItem } from '@/types'
 import { renderWithProviders, signIn } from '../testUtils'
@@ -85,5 +86,33 @@ describe('NavBar — a notification opened from the mobile menu (#272)', () => {
     await userEvent.keyboard('{Escape}')
 
     await waitFor(() => expect(button).toHaveFocus())
+  })
+})
+
+describe('NavBar — "messages" in the mobile menu (#277)', () => {
+  /** Shows whether the chat is open, and opens it as a click on its round button does. */
+  function Chat() {
+    const { inboxOpen, openInbox } = useChat()
+    return <button onClick={openInbox}>{inboxOpen ? 'chat open' : 'chat closed'}</button>
+  }
+
+  /** It closed a chat that was open, although the collector who presses it wants to see the chat. */
+  it.each(['chat closed', 'chat open'])('opens the chat and leaves it open: %s before', async before => {
+    signIn()
+    vi.mocked(getNotifications).mockResolvedValue({ notifications: [], unreadCount: 0 })
+    renderWithProviders(
+      <>
+        <NavBar />
+        <Chat />
+      </>,
+    )
+    if (before === 'chat open') await userEvent.click(screen.getByRole('button', { name: 'chat closed' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Toggle menu' }))
+    const menu = await screen.findByRole('dialog', { name: bg.nav.brand })
+
+    await userEvent.click(within(menu).getByRole('button', { name: bg.nav.messages }))
+
+    await waitFor(() => expect(menu).not.toBeInTheDocument())
+    expect(screen.getByRole('button', { name: 'chat open' })).toBeInTheDocument()
   })
 })

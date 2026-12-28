@@ -75,6 +75,26 @@ public sealed class StartupGuardTests
         Assert.Contains($"Auctions:{named}", exception.Message);
     }
 
+    /// <summary>
+    /// The auth rate limit must let a request through (#292): with 0 or less the app started, and then every login and
+    /// registration answered 500. Such a value, or one that is not a number, stops the app, naming the setting.
+    /// </summary>
+    [Theory]
+    [InlineData("0")]
+    [InlineData("-1")]
+    [InlineData("ten")]
+    public void Startup_WhenTheAuthRateLimitIsNotAboveZero_Refuses(string permitLimit)
+    {
+        using var factory = new ApiFactory(UnusedConnectionString, new Dictionary<string, string>
+        {
+            ["RateLimiting:AuthPermitLimit"] = permitLimit,
+        });
+
+        var exception = Assert.Throws<InvalidOperationException>(() => factory.CreateClient());
+
+        Assert.Contains("RateLimiting:AuthPermitLimit", exception.Message);
+    }
+
     [Fact]
     public void Startup_WhenThePickupDirectoryIsSetOutsideDevelopment_Refuses()
     {

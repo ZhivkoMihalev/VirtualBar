@@ -13,7 +13,7 @@ UseForwardedHeaders                  (only with ForwardedHeaders:Enabled, #186)
 → RequestResponseLoggingMiddleware   (outermost logger)
   → GlobalExceptionMiddleware        (catches unhandled exceptions)
     → UseStaticFilesOfWebApp         (UseDefaultFiles + UseStaticFiles: the uploads and the React build)
-    → UseRateLimiter                 (the auth rate limit, `RateLimiting:AuthPermitLimit`)
+    → UseRateLimiter                 (the auth rate limit, `RateLimiting:AuthPermitLimit`, above 0 or the app does not start, #292)
     → UseAuthentication
     → UseAuthorization
     → MapControllers

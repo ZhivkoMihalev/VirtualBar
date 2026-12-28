@@ -4,7 +4,7 @@ Every bug you find gets a GitHub issue, right away, so it is never forgotten. It
 in code you are changing or only reading, in a test run, in CI, in a review, or while testing another issue.
 
 - **Before moving on**, search the open issues for a duplicate. If there is none, open one with the labels `bug` and
-  `status: To Do`.
+  `status: To Do`, and name it `BUG-<number>: …` (`issue-names.md`).
 - **Write it like the existing bug issues** (#41, #66):
   - **Problem:** what goes wrong and how to reproduce it;
   - **Relevant code;**

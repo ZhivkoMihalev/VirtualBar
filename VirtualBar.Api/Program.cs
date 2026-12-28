@@ -146,6 +146,11 @@ builder.Services.AddAuthorization();
 // registers and logs in from one machine; nothing else sets it.
 var authPermitLimit = builder.Configuration.GetValue<int?>("RateLimiting:AuthPermitLimit") ?? 10;
 
+// The limiter refuses a limit below 1, but only once it is created, on the first request: the app would start, and
+// every login and registration would answer 500 (#292).
+if (authPermitLimit < 1)
+    throw new InvalidOperationException("RateLimiting:AuthPermitLimit must be above 0.");
+
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;

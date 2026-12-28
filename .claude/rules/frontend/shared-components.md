@@ -186,7 +186,9 @@ paths:
   - A panel is never higher than the screen (`max-h-dvh`), so its header stays in reach on a phone held sideways.
   - The chat lies above the site's menu, so an open one hides while the menu is open (`data-site-menu` in `NavBar.tsx`)
     and is back as it was once the menu closes (#277).
-  - Known gap: #263. A conversation with no messages yet has no name in its title.
+  - The name in a conversation's title comes from the inbox or from a message the other collector sent. A new
+    conversation is in neither, so its name comes from the collector's profile, under the public bar's query key
+    (`['profile', userId]`, #263).
   - A long name or last message is cut with "…" in the inbox, so the time and the unread count always show, and a long
     word breaks inside its bubble (#267). Both rely on `ScrollArea` keeping the width of its panel (`conventions.md`,
     App shell and visual theme).

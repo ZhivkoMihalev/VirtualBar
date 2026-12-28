@@ -732,6 +732,48 @@ public sealed class WishListServiceTests
         Assert.Null(result.Data!.ProductBrand);
     }
 
+    /// <summary>The added wish answers with every field, and exactly as the list then shows it (#256).</summary>
+    [Fact]
+    public async Task AddItemAsync_WhenEveryFieldIsGiven_ReturnsTheWishAsTheListShowsIt()
+    {
+        var db = CreateDbContext();
+        var user = SeedUser(db);
+        var distillery = SeedDistillery(db, "Ardbeg");
+        var product = SeedProduct(db, "10 Year Old", brand: "Ardbeg Distillery", distillery: distillery);
+        var service = CreateService(db, user.Id);
+        var request = new AddWishListItemRequest
+        {
+            BottleName = "Ardbeg 10",
+            DistilleryId = distillery.Id,
+            Category = SpiritCategory.Whisky,
+            ProductId = product.Id,
+            ImageUrl = "/uploads/wishlist/ardbeg.jpg",
+        };
+
+        var added = await service.AddItemAsync(request, CancellationToken.None);
+        var list = await service.GetWishListAsync(CancellationToken.None);
+
+        Assert.True(added.Success);
+        var stored = await db.WishListItems.AsNoTracking().SingleAsync();
+        Assert.Equivalent(
+            new
+            {
+                stored.Id,
+                BottleName = "Ardbeg 10",
+                DistilleryId = (Guid?)distillery.Id,
+                DistilleryName = "Ardbeg",
+                Category = (SpiritCategory?)SpiritCategory.Whisky,
+                ProductId = (Guid?)product.Id,
+                ProductName = "10 Year Old",
+                ProductBrand = "Ardbeg Distillery",
+                ImageUrl = "/uploads/wishlist/ardbeg.jpg",
+                stored.CreatedAt,
+            },
+            added.Data,
+            strict: true);
+        Assert.Equivalent(added.Data, Assert.Single(list.Data!), strict: true);
+    }
+
     [Fact]
     public async Task AddItemAsync_WithCancelledToken_Throws()
     {

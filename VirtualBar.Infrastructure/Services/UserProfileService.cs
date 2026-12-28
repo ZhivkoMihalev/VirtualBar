@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using VirtualBar.Application.Common;
 using VirtualBar.Application.DTOs.Users;
 using VirtualBar.Application.Interfaces;
+using VirtualBar.Domain.Entities;
 using VirtualBar.Infrastructure.Persistence;
 using VirtualBar.Infrastructure.Storage;
 
@@ -71,14 +72,7 @@ public sealed class UserProfileService(AppDbContext db, ICurrentUser currentUser
 
         await db.SaveChangesAsync(cancellationToken);
 
-        return Result<UpdatedProfileDto>.Ok(new UpdatedProfileDto
-        {
-            DisplayName = user.DisplayName,
-            Bio = user.Bio,
-            AvatarUrl = user.AvatarUrl,
-            Country = user.Country,
-            City = user.City,
-        });
+        return Result<UpdatedProfileDto>.Ok(MapToUpdatedProfile(user));
     }
 
     public async Task<Result<UpdatedProfileDto>> UploadAvatarAsync(IFormFile file, CancellationToken cancellationToken)
@@ -104,13 +98,15 @@ public sealed class UserProfileService(AppDbContext db, ICurrentUser currentUser
 
         await db.SaveChangesAsync(cancellationToken);
 
-        return Result<UpdatedProfileDto>.Ok(new UpdatedProfileDto
-        {
-            DisplayName = user.DisplayName,
-            Bio = user.Bio,
-            AvatarUrl = relativeUrl,
-            Country = user.Country,
-            City = user.City,
-        });
+        return Result<UpdatedProfileDto>.Ok(MapToUpdatedProfile(user));
     }
+
+    private static UpdatedProfileDto MapToUpdatedProfile(AppUser user) => new()
+    {
+        DisplayName = user.DisplayName,
+        Bio = user.Bio,
+        AvatarUrl = user.AvatarUrl,
+        Country = user.Country,
+        City = user.City,
+    };
 }

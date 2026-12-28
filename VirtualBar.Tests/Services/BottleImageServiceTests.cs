@@ -219,6 +219,24 @@ public sealed class BottleImageServiceTests
         Assert.Equal(1, result.Data.SortOrder);
     }
 
+    /// <summary>The answer carries every field of the stored photo (#256); the second one, whose place is not 0.</summary>
+    [Fact]
+    public async Task AddImageAsync_WhenValid_ReturnsEveryFieldOfTheStoredPhoto()
+    {
+        using var db = CreateDbContext();
+        var user = SeedUser(db);
+        var bottle = SeedBottle(db, user.Id);
+        var first = SeedImage(db, bottle.Id);
+        var service = CreateService(db, user.Id);
+
+        var result = await service.AddImageAsync(bottle.Id, CreateFormFile(), CancellationToken.None);
+
+        Assert.True(result.Success);
+        var stored = await db.BottleImages.AsNoTracking().SingleAsync(i => i.Id != first.Id);
+        Assert.Equal(1, stored.SortOrder);
+        Assert.Equivalent(new { stored.Id, stored.Url, stored.IsPrimary, stored.SortOrder }, result.Data, strict: true);
+    }
+
     [Fact]
     public async Task AddImageAsync_WhenWebRootPathNull_UsesContentRootFallback()
     {

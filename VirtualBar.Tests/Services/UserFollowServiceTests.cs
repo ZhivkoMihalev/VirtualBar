@@ -240,6 +240,30 @@ public sealed class UserFollowServiceTests
         Assert.Equal("Follower", result.Data[0].DisplayName);
     }
 
+    /// <summary>Every field of the DTO, newest follow first (#256).</summary>
+    [Fact]
+    public async Task GetFollowersAsync_WhenThereAreSeveral_ReturnsEveryFieldNewestFirst()
+    {
+        var db = CreateDbContext();
+        var user = SeedUser(db, "User");
+        var first = SeedUser(db, "First");
+        var second = SeedUser(db, "Second");
+        second.AvatarUrl = "/uploads/avatars/second.jpg";
+        SeedFollow(db, first.Id, user.Id);
+        SeedFollow(db, second.Id, user.Id);
+        var older = await db.UserFollows.SingleAsync(f => f.FollowerId == first.Id);
+        older.FollowedAt = DateTime.UtcNow.AddDays(-1);
+        await db.SaveChangesAsync();
+        var service = CreateUserFollowService(db, user.Id);
+
+        var result = await service.GetFollowersAsync(user.Id, CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.Equal([second.Id, first.Id], result.Data!.Select(u => u.Id));
+        Assert.Equivalent(new { second.Id, DisplayName = "Second", AvatarUrl = "/uploads/avatars/second.jpg" }, result.Data![0], strict: true);
+        Assert.Equivalent(new { first.Id, DisplayName = "First", AvatarUrl = (string?)null }, result.Data[1], strict: true);
+    }
+
     [Fact]
     public async Task GetFollowersAsync_WithCancelledToken_Throws()
     {
@@ -271,6 +295,30 @@ public sealed class UserFollowServiceTests
         Assert.Single(result.Data!);
         Assert.Equal(followed.Id, result.Data![0].Id);
         Assert.Equal("Followed", result.Data[0].DisplayName);
+    }
+
+    /// <summary>Every field of the DTO, newest follow first (#256).</summary>
+    [Fact]
+    public async Task GetFollowingAsync_WhenThereAreSeveral_ReturnsEveryFieldNewestFirst()
+    {
+        var db = CreateDbContext();
+        var user = SeedUser(db, "User");
+        var first = SeedUser(db, "First");
+        var second = SeedUser(db, "Second");
+        second.AvatarUrl = "/uploads/avatars/second.jpg";
+        SeedFollow(db, user.Id, first.Id);
+        SeedFollow(db, user.Id, second.Id);
+        var older = await db.UserFollows.SingleAsync(f => f.FollowedId == first.Id);
+        older.FollowedAt = DateTime.UtcNow.AddDays(-1);
+        await db.SaveChangesAsync();
+        var service = CreateUserFollowService(db, user.Id);
+
+        var result = await service.GetFollowingAsync(user.Id, CancellationToken.None);
+
+        Assert.True(result.Success);
+        Assert.Equal([second.Id, first.Id], result.Data!.Select(u => u.Id));
+        Assert.Equivalent(new { second.Id, DisplayName = "Second", AvatarUrl = "/uploads/avatars/second.jpg" }, result.Data![0], strict: true);
+        Assert.Equivalent(new { first.Id, DisplayName = "First", AvatarUrl = (string?)null }, result.Data[1], strict: true);
     }
 
     [Fact]

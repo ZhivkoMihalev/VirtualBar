@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
@@ -26,26 +27,7 @@ public sealed class WishListService(
         var items = await db.WishListItems
             .Where(w => w.UserId == currentUser.UserId && !w.IsDeleted)
             .OrderByDescending(w => w.CreatedAt)
-            .Select(w => new WishListItemDto
-            {
-                Id = w.Id,
-                BottleName = w.BottleName,
-                DistilleryId = w.DistilleryId,
-                DistilleryName = w.Distillery != null && !w.Distillery.IsDeleted ? w.Distillery.Name : null,
-                Category = w.Category,
-                ProductId = w.ProductId,
-                ProductName = w.Product != null && !w.Product.IsDeleted ? w.Product.Name : null,
-                // The catalog's names leave the brand out ("16 Year Old"), so the wish carries it, falling back to the
-                // live distillery as ProductMapping does (#159).
-                ProductBrand = w.Product != null && !w.Product.IsDeleted
-                    ? w.Product.Brand
-                        ?? (w.Product.Distillery != null && !w.Product.Distillery.IsDeleted
-                            ? w.Product.Distillery.Name
-                            : null)
-                    : null,
-                ImageUrl = w.ImageUrl,
-                CreatedAt = w.CreatedAt,
-            })
+            .Select(ToDto)
             .ToListAsync(cancellationToken);
 
         return Result<List<WishListItemDto>>.Ok(items);
@@ -98,37 +80,13 @@ public sealed class WishListService(
         db.WishListItems.Add(item);
         await db.SaveChangesAsync(cancellationToken);
 
-        var distilleryName = item.DistilleryId is null
-            ? null
-            : await db.Distilleries
-                .Where(d => d.Id == item.DistilleryId && !d.IsDeleted)
-                .Select(d => d.Name)
-                .FirstOrDefaultAsync(cancellationToken);
+        // Read back through the list's own projection, so the added wish answers exactly as the list then shows it.
+        var added = await db.WishListItems
+            .Where(w => w.Id == item.Id)
+            .Select(ToDto)
+            .FirstAsync(cancellationToken);
 
-        var product = item.ProductId is null
-            ? null
-            : await db.Products
-                .Where(p => p.Id == item.ProductId && !p.IsDeleted)
-                .Select(p => new
-                {
-                    p.Name,
-                    Brand = p.Brand ?? (p.Distillery != null && !p.Distillery.IsDeleted ? p.Distillery.Name : null),
-                })
-                .FirstOrDefaultAsync(cancellationToken);
-
-        return Result<WishListItemDto>.Ok(new WishListItemDto
-        {
-            Id = item.Id,
-            BottleName = item.BottleName,
-            DistilleryId = item.DistilleryId,
-            DistilleryName = distilleryName,
-            Category = item.Category,
-            ProductId = item.ProductId,
-            ProductName = product?.Name,
-            ProductBrand = product?.Brand,
-            ImageUrl = item.ImageUrl,
-            CreatedAt = item.CreatedAt,
-        });
+        return Result<WishListItemDto>.Ok(added);
     }
 
     public async Task<Result<string>> UploadImageAsync(IFormFile file, CancellationToken cancellationToken)
@@ -161,4 +119,26 @@ public sealed class WishListService(
 
         return Result<bool>.Ok(true);
     }
+
+    /// <summary>A collector's own wish. An expression, so EF translates it to SQL.</summary>
+    private static readonly Expression<Func<WishListItem, WishListItemDto>> ToDto = w => new WishListItemDto
+    {
+        Id = w.Id,
+        BottleName = w.BottleName,
+        DistilleryId = w.DistilleryId,
+        DistilleryName = w.Distillery != null && !w.Distillery.IsDeleted ? w.Distillery.Name : null,
+        Category = w.Category,
+        ProductId = w.ProductId,
+        ProductName = w.Product != null && !w.Product.IsDeleted ? w.Product.Name : null,
+        // The catalog's names leave the brand out ("16 Year Old"), so the wish carries it, falling back to the
+        // live distillery as ProductMapping does (#159).
+        ProductBrand = w.Product != null && !w.Product.IsDeleted
+            ? w.Product.Brand
+                ?? (w.Product.Distillery != null && !w.Product.Distillery.IsDeleted
+                    ? w.Product.Distillery.Name
+                    : null)
+            : null,
+        ImageUrl = w.ImageUrl,
+        CreatedAt = w.CreatedAt,
+    };
 }

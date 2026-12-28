@@ -188,7 +188,8 @@ interface BarChoiceQuestion {
   skippedHint: string
 }
 
-export default function NotificationBell() {
+/** `onOpenItem` runs when a notification is opened: the mobile menu, which the bell is in on a phone, closes (#272). */
+export default function NotificationBell({ onOpenItem }: { onOpenItem?: () => void }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { openChat } = useChat()
@@ -259,6 +260,7 @@ export default function NotificationBell() {
   function handleItemClick(item: NotificationItem) {
     if (!item.isRead) readMutation.mutate(item.id)
     setOpen(false)
+    onOpenItem?.()
     if (item.type === 'NewMessage') {
       openChat(item.actorId)
       return
@@ -284,8 +286,14 @@ export default function NotificationBell() {
           )}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="end" className="w-[340px] gap-0 p-0">
-        <div className="flex items-center justify-between border-b border-border px-4 py-3">
+      {/* As high as the room beside the bell, which on a phone is less than the whole list: the header stays and the
+          list scrolls in what is left (#270). */}
+      <PopoverContent
+        align="end"
+        collisionPadding={8}
+        className="max-h-(--radix-popover-content-available-height) w-[340px] max-w-(--radix-popover-content-available-width) gap-0 p-0"
+      >
+        <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3">
           <span className="text-sm font-medium text-primary">{t('notifications.title')}</span>
           {unreadCount > 0 && (
             <Button
@@ -304,7 +312,7 @@ export default function NotificationBell() {
             {t('notifications.empty')}
           </div>
         ) : (
-          <ScrollArea className="[&>[data-slot=scroll-area-viewport]]:max-h-[420px]">
+          <ScrollArea className="flex min-h-0 flex-col [&>[data-slot=scroll-area-viewport]]:max-h-[420px]">
             <div className="w-full break-words">
             {notifications.map((item) => {
               const barChoice = barChoiceOf(item)

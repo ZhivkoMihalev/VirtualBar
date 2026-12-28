@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { Menu } from 'lucide-react'
@@ -24,11 +25,20 @@ import {
   SheetTrigger,
 } from '@/components/ui/sheet'
 
+/**
+ * Radix gives the focus back to the menu's button once the closing animation ends. A person who has tapped the message
+ * field by then would go on typing into that button, so the focus stays where they moved it (#272).
+ */
+function keepFocusElsewhere(event: Event) {
+  if (document.activeElement && document.activeElement !== document.body) event.preventDefault()
+}
+
 export default function NavBar() {
   const { t } = useTranslation()
   const { user, isAuthenticated, logout } = useAuth()
   const { toggleInbox } = useChat()
   const navigate = useNavigate()
+  const [menuOpen, setMenuOpen] = useState(false)
 
   // "ИЗХОД" ends the session and opens the login page. That page used to come from a full reload, which a refused
   // logout request set off by accident (#246).
@@ -126,13 +136,13 @@ export default function NavBar() {
         </div>
 
         {/* Mobile menu */}
-        <Sheet>
+        <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
           <SheetTrigger asChild>
             <Button variant="ghost" size="icon" className="md:hidden" aria-label="Toggle menu">
               <Menu className="size-5" />
             </Button>
           </SheetTrigger>
-          <SheetContent side="right" className="w-72">
+          <SheetContent side="right" className="w-72" onCloseAutoFocus={keepFocusElsewhere}>
             <SheetHeader>
               <SheetTitle className="sr-only">{t('nav.brand')}</SheetTitle>
             </SheetHeader>
@@ -215,7 +225,7 @@ export default function NavBar() {
                     </Link>
                   </SheetClose>
                   <div className="flex items-center gap-2">
-                    <NotificationBell />
+                    <NotificationBell onOpenItem={() => setMenuOpen(false)} />
                     <LanguageSwitcher />
                   </div>
                   <SheetClose asChild>

@@ -175,6 +175,49 @@ test.describe('Messages', () => {
     await expect(item.getByText(name)).toBeInViewport({ ratio: 1 })
   })
 
+  /**
+   * The list was 469 px high whatever the room around the bell, so on a phone its newest or its last notifications
+   * were off the screen (#270). The menu stayed open behind the conversation, and the first tap on the message field
+   * only closed it (#272).
+   */
+  test('on a phone the whole notification list is on the screen, and a notification opens a conversation to write in', async ({
+    openAs,
+  }) => {
+    const [reader, writer] = await Promise.all([registerCollector('reader'), registerCollector('writer')])
+    for (let i = 1; i <= 12; i++) {
+      await api(writer, 'POST', '/messages', { receiverId: reader.id, content: `Message ${i}` })
+    }
+
+    const page = await openAs(reader)
+    const menu = page.getByRole('button', { name: 'Toggle menu' })
+    const bell = page.getByRole('button', { name: bg.notifications.title, exact: true })
+    const items = notification(page, writer.displayName, bg.notifications.newMessage)
+    for (const [width, height] of [[844, 390], [320, 568], [375, 667], [390, 844], [360, 640]]) {
+      await test.step(`${width} × ${height}`, async () => {
+        await page.setViewportSize({ width, height })
+        await page.goto('/')
+        // The bell is in the menu on a phone and in the bar on a wider screen.
+        await expect(menu.or(bell)).toBeVisible()
+        if (await menu.isVisible()) await menu.click()
+        await openNotifications(page)
+
+        await expect(items).toHaveCount(12)
+        await expect(page.locator('[data-slot="popover-content"]')).toBeInViewport({ ratio: 1 })
+        await expect(page.getByRole('button', { name: bg.notifications.markAllRead })).toBeInViewport({ ratio: 1 })
+        await expect(items.first()).toBeInViewport({ ratio: 1 })
+        await items.last().scrollIntoViewIfNeeded()
+        await expect(items.last()).toBeInViewport({ ratio: 1 })
+      })
+    }
+
+    await items.last().click()
+    const field = page.getByPlaceholder(bg.messages.inputPlaceholder)
+    await expect(field).toBeInViewport({ ratio: 1 })
+    await field.click()
+    await page.keyboard.type('One tap is enough')
+    await expect(field).toHaveValue('One tap is enough')
+  })
+
   test('a seller answers a wish from the marketplace, and the notification opens the conversation', async ({
     openAs,
   }) => {

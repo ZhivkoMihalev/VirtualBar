@@ -312,6 +312,7 @@ A value out of bounds stops the app at startup, with a message that names the se
 | `Auctions:DecisionHours` | 48 | 1–168 | The deadline after a buyer backs out |
 | `Auctions:DefaultIncrementPercent` | 5 | 1–50 | The bid step when the seller sets none |
 | `Auctions:JobIntervalSeconds` | 60 | 10–600 | How often ended auctions are closed |
+| `RateLimiting:AuthPermitLimit` | 10 | above 0 | Requests a minute to `/api/auth` (login, registration…) from one address |
 
 (*) The site's form holds the same value in `VirtualBar.Web/src/lib/auctions.ts`. Change both and build the site again,
 or the form and the API disagree.
@@ -319,20 +320,19 @@ or the form and the API disagree.
 `Auctions__AllowedDurationsDays__0` replaces the first duration and `Auctions__AllowedDurationsDays__6` adds a seventh. No
 environment variable makes the list shorter: for that, change it in `VirtualBar.Api/appsettings.json`.
 
+Leave `RateLimiting:AuthPermitLimit` at 10 in production: a higher limit makes guessing passwords easier. Only
+development and the tests raise it.
+
 ### Settings that are not checked at startup
 
 | Setting | Default | What it sets |
 |---|---|---|
-| `RateLimiting:AuthPermitLimit` | 10 | Requests a minute to `/api/auth` (login, registration…) from one address |
 | `Jwt:AccessTokenLifetimeMinutes` | 1440 | How long a login lasts |
 | `InternalProvider:UseProviderStats` | true | Price estimates from the platform's own sales |
 | `InternalProvider:MinSamples` | 3 | Prices needed for a high confidence |
 | `InternalProvider:MinApproxSamples` | 2 | Prices needed for a medium confidence |
 | `Pricing:FxToBase` | EUR 1, GBP 1.17, USD 0.92 | Exchange rates to `Pricing:BaseCurrency`, updated by hand |
 | `Pricing:RefreshIntervalHours` | 24 | How often the pre-warm job runs |
-
-`RateLimiting:AuthPermitLimit` must be above 0: the app starts with 0, but then every login answers `500` (#292). Leave it
-at 10 in production; only the E2E tests raise it.
 
 ### Never set these in production
 - `Email:PickupDirectory` writes the emails to a folder instead of sending them, and `E2E:Enabled` lets any collector

@@ -365,7 +365,8 @@
     "loading": "LOADING…",
     "error": "Could not load messages.",
     "notSent": "The message was not sent. Please try again.",
-    "close": "Close"
+    "close": "Close",
+    "backToInbox": "Back to conversations"
   },
   "profile": {
     "editTitle": "EDIT PROFILE",

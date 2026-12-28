@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useIsMutating, useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
-import { MessageCircle, X } from 'lucide-react'
+import { ArrowLeft, MessageCircle, X } from 'lucide-react'
 import { useAuth } from '../contexts/useAuth'
 import { useChat } from '../contexts/useChat'
 import { getInbox, getConversation, sendMessage, markRead } from '../api/messagesApi'
@@ -18,6 +18,10 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 const DAY_AND_MONTH: Intl.DateTimeFormatOptions = { day: '2-digit', month: 'short' }
 
 const EMPTY_DRAFT: ChatDraft = { text: '', notSent: false }
+
+/** A panel takes a phone's width and never more than the screen's height, so its header stays in reach (#262). */
+const PANEL =
+  'pointer-events-auto flex h-[480px] max-h-dvh w-full flex-col overflow-hidden rounded-t-lg border border-b-0 border-border bg-popover shadow-2xl'
 
 /** What stays in the field once `sent` went out: nothing, or what was typed after it while it was on its way (#257). */
 function withoutSent(text: string, sent: string): string {
@@ -132,11 +136,17 @@ function InboxPanel({
   })
 
   return (
-    <div className="pointer-events-auto flex h-[480px] w-[300px] flex-col overflow-hidden rounded-t-lg border border-b-0 border-border bg-popover shadow-2xl">
+    <div className={cn(PANEL, 'md:w-[300px]', selectedUserId && 'max-md:hidden')}>
       <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3.5">
         <span className="text-sm font-medium tracking-wide text-primary">{t('messages.title')}</span>
-        <Button variant="ghost" size="icon-xs" onClick={onClose} aria-label={t('messages.close')}>
-          <X className="size-4" />
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          onClick={onClose}
+          aria-label={t('messages.close')}
+          className="max-md:-my-1.5 max-md:-mr-2 max-md:size-8"
+        >
+          <X className="size-4 max-md:size-5" />
         </Button>
       </div>
 
@@ -179,17 +189,22 @@ function InboxPanel({
 /**
  * One conversation. Its draft lives in the widget, not here: the window goes away when another conversation opens, and
  * neither the text nor a failure to send it may be lost with it or show up in the other one (#257).
+ *
+ * On a phone it covers the inbox and the round button, so there it has a way back to the inbox, and its X closes the
+ * whole chat (#262).
  */
 function ChatWindow({
   userId,
   draft,
   onDraftChange,
   onClose,
+  onCloseChat,
 }: {
   userId: string
   draft: ChatDraft
   onDraftChange: (change: (draft: ChatDraft) => ChatDraft) => void
   onClose: () => void
+  onCloseChat: () => void
 }) {
   const { t } = useTranslation()
   const { user } = useAuth()
@@ -268,10 +283,34 @@ function ChatWindow({
   }
 
   return (
-    <div className="pointer-events-auto flex h-[480px] w-80 flex-col overflow-hidden rounded-t-lg border border-b-0 border-border bg-popover shadow-2xl">
-      <div className="flex shrink-0 items-center justify-between border-b border-border px-4 py-3.5">
-        <span className="truncate font-heading text-base font-medium text-foreground">{headerName}</span>
-        <Button variant="ghost" size="icon-xs" onClick={onClose} aria-label={t('messages.close')}>
+    <div className={cn(PANEL, 'md:w-80')}>
+      <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-4 py-3.5">
+        <Button
+          variant="ghost"
+          size="icon-lg"
+          onClick={onClose}
+          aria-label={t('messages.backToInbox')}
+          className="-my-1.5 -ml-2 md:hidden"
+        >
+          <ArrowLeft className="size-5" />
+        </Button>
+        <span className="min-w-0 flex-1 truncate font-heading text-base font-medium text-foreground">{headerName}</span>
+        <Button
+          variant="ghost"
+          size="icon-lg"
+          onClick={onCloseChat}
+          aria-label={t('messages.close')}
+          className="-my-1.5 -mr-2 md:hidden"
+        >
+          <X className="size-5" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          onClick={onClose}
+          aria-label={t('messages.close')}
+          className="max-md:hidden"
+        >
           <X className="size-4" />
         </Button>
       </div>
@@ -362,7 +401,12 @@ function CollectorChat() {
   const totalUnread = inbox.reduce((sum, c) => sum + c.unreadCount, 0)
 
   return (
-    <div className="pointer-events-none fixed right-5 bottom-0 z-[1000] flex items-end gap-3">
+    <div
+      className={cn(
+        'pointer-events-none fixed right-5 bottom-0 z-[1000] flex items-end gap-3',
+        inboxOpen && 'max-md:inset-x-0',
+      )}
+    >
       {inboxOpen && activeUserId && (
         <ChatWindow
           key={activeUserId}
@@ -372,6 +416,7 @@ function CollectorChat() {
             setDrafts(current => ({ ...current, [activeUserId]: change(current[activeUserId] ?? EMPTY_DRAFT) }))
           }
           onClose={closeChat}
+          onCloseChat={closeInbox}
         />
       )}
 
@@ -383,7 +428,10 @@ function CollectorChat() {
         size="icon"
         onClick={toggleInbox}
         aria-label={t('messages.title')}
-        className="pointer-events-auto relative mb-5 size-[52px] rounded-full shadow-2xl"
+        className={cn(
+          'pointer-events-auto relative mb-5 size-[52px] rounded-full shadow-2xl',
+          inboxOpen && 'max-md:hidden',
+        )}
       >
         {inboxOpen ? <X className="size-6" /> : <MessageCircle className="size-6" />}
         {totalUnread > 0 && (

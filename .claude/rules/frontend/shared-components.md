@@ -13,6 +13,7 @@ paths:
     to `/` (#251).
   - Contains `<NotificationBell />` and `<LanguageSwitcher />` in the right slot (authenticated only).
   - The "СЪОБЩЕНИЯ" nav item is a button that calls `toggleInbox()` from `ChatContext` — not a route link.
+  - Known gap: #268. From 768 px to about 1150 px the full row does not fit, so its right end is off the screen.
 - `src/components/Avatar.tsx` — props: `displayName`, `avatarUrl?`, `size`. Renders `<img>` when avatarUrl present,
   initials div otherwise.
 - `src/components/NotificationBell.tsx` — bell icon with gold badge (unread count), dropdown with last 30
@@ -166,10 +167,16 @@ paths:
   - It renders nothing for a visitor or when nothing waited as the session started.
 - `src/components/ChatWidget.tsx` — floating Facebook Messenger-style chat.
   - `position: fixed; bottom: 0; right: 20px; zIndex: 1000`. Renders only for authenticated users.
-  - Layout right-to-left: gold circular toggle button (52px, unread badge) → inbox panel (300×480px) → active
-    conversation window (320×480px).
-    - Known gap: #262. The row is about 720 px wide, so on a phone the conversation window is off the screen.
-    - Known gap: #263. A conversation with no messages yet has no name in its title.
+  - From 768 px up (`md`), right-to-left: gold circular toggle button (52px, unread badge) → inbox panel (300×480px) →
+    active conversation window (320×480px).
+  - Below 768 px one panel at a time takes the width of the screen: the inbox, or the open conversation (#262).
+    - The toggle button is hidden while the chat is open.
+    - The conversation has an arrow back to the inbox (`messages.backToInbox`), and its X closes the whole chat. The
+      toggle opens that conversation again.
+  - A panel is never higher than the screen (`max-h-dvh`), so its header stays in reach on a phone held sideways.
+  - Known gap: #263. A conversation with no messages yet has no name in its title.
+  - Known gap: #267. A long name, message or word makes the inbox and the conversation wider than their panel, and the
+    right end (the time, the unread count, the collector's own messages) is cut off.
   - Polls inbox every 30 s. Mark-as-read runs automatically when a thread is viewed.
   - A message stays in the field until the server accepts it (#257). A failure keeps the text and shows
     `messages.notSent` above the field until the next attempt; a success removes only the text that was sent, so what

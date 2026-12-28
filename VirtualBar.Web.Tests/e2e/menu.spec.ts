@@ -95,6 +95,23 @@ test.describe('Menu', () => {
     }
   })
 
+  /** After the X the focus went back to the first item, but the menu stayed scrolled down to its end (#279). */
+  test('on a low screen Tab never leaves the focus on an item of the menu that is scrolled away', async ({ openAs }) => {
+    const page = await openAs(await registerCollector('keyboard'))
+    for (const [width, height] of [[667, 375], [568, 320]]) {
+      await page.setViewportSize({ width, height })
+      await page.goto('/catalog')
+      const { menu, items } = await openMenu(page)
+      // Once around the menu and its X in each direction, and past the place it started from.
+      for (const key of ['Tab', 'Shift+Tab']) {
+        for (let press = 0; press < items.length + 3; press++) {
+          await page.keyboard.press(key)
+          await expect(menu.locator(':focus')).toBeInViewport({ ratio: 1 })
+        }
+      }
+    }
+  })
+
   /** The chat lies above the menu, so an open one took the taps on the menu's lower part (#277). */
   test('an open chat leaves the menu free, and is back as it was once the menu closes', async ({ openAs }) => {
     const [reader, writer] = await Promise.all([registerCollector('reader'), registerCollector('writer')])

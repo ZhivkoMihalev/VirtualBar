@@ -13,13 +13,18 @@ paths:
     to `/` (#251).
   - Contains `<NotificationBell />` and `<LanguageSwitcher />` in the right slot (authenticated only).
   - The "СЪОБЩЕНИЯ" nav item is a button that calls `toggleInbox()` from `ChatContext` — not a route link.
+  - Known gap: #273. The mobile menu does not scroll, so on a phone held sideways its lower end cannot be reached.
   - Known gap: #268. From 768 px to about 1150 px the full row does not fit, so its right end is off the screen.
 - `src/components/Avatar.tsx` — props: `displayName`, `avatarUrl?`, `size`. Renders `<img>` when avatarUrl present,
   initials div otherwise.
 - `src/components/NotificationBell.tsx` — bell icon with gold badge (unread count), dropdown with last 30
   notifications, mark-read / mark-all-read.
   - Polls every 30 s via `refetchInterval`.
-  - Known gap: #270. On a phone the list is higher than the room around the bell, so its top or bottom is off the screen.
+  - The list is as high as the room beside the bell, up to 420 px under its header, so on a phone it scrolls in less
+    (#270).
+  - `onOpenItem` runs when a notification is opened. The bell in the mobile menu closes the menu with it, so the first
+    tap goes to the page or the chat (#272). The closing menu gives the focus back to its button only while nothing
+    else has it (`keepFocusElsewhere` in `NavBar.tsx`).
   - `NewMessage` notifications call `openChat(actorId)` from `ChatContext` instead of navigating.
   - `BadgeEarned` notifications render the translated badge name from `resourceName` and navigate to `/profile` (no
     actor emphasis — actor == recipient).

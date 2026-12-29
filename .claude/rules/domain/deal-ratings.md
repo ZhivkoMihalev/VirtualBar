@@ -24,9 +24,8 @@ One side's rating of the other. `BaseEntity` (soft delete).
 
 - **Exactly one deal:** the check constraint `CK_DealRatings_OneDeal` keeps one of `OfferId` and `AuctionDealId` set.
 - **One live rating per side per deal:** a filtered unique index on `(OfferId, RaterId)` and one on
-  `(AuctionDealId, RaterId)`, each where its column is set and `[IsDeleted] = 0`. The decorator's pre-check is a fast
-  path; `DealRatingService.RateAsync` and `RateAuctionDealAsync` map the lost race's `DbUpdateException` to `Conflict`,
-  as reviews do.
+  `(AuctionDealId, RaterId)`, each where its column is set and `[IsDeleted] = 0`. `DealRatingService.RateAsync` and
+  `RateAuctionDealAsync` answer `Conflict` to a lost race (`.claude/rules/backend/concurrency.md`).
 - An index on `(RatedUserId, IsDeleted)` serves the summaries.
 - The buyer rates the seller (`RatedAs = Seller`) and the seller rates the buyer (`RatedAs = Buyer`).
 
@@ -46,8 +45,7 @@ One side's rating of the other. `BaseEntity` (soft delete).
   rating shows at the latest (14 by default, the owner's decision in #128).
   - Bound to `DealRatingOptions` (`IOptions`) and read by the service, the decorator, the offers lists and the
     listings' summaries.
-  - `Program.cs` refuses to start with a value outside 1–90 days, or one that is not a number
-    (`StartupGuardTests`).
+  - Checked at startup: 1–90 days (`.claude/rules/deploy/settings.md`).
   - A change reaches the deals that ended before it too: with a shorter window, an older deal's window closes at once
     and its one-sided ratings show.
 
@@ -64,7 +62,7 @@ One side's rating of the other. `BaseEntity` (soft delete).
 - **It can be changed only while hidden**; once shown it is final. No rating is ever deleted.
 
 ## API endpoints
-All `[Authorize]`: a visitor gets `401`, so the frontend never asks for ratings without a session.
+All `[Authorize]`, so a visitor's page never asks for ratings (`.claude/rules/backend/visibility.md`).
 - `POST /api/offers/{id}/rating` (`RateDealRequest`: `Stars`, `Comment`) → the `DealRatingDto` as its rater sees it.
   - `400` stars outside 1–5, a comment over 500 characters once trimmed, a deal that has not ended, or its rating
     window has closed; `403` neither buyer nor seller; `404` unknown or deleted offer; `409` already rated.

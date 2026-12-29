@@ -20,7 +20,8 @@ paths:
     offset (a seconds-old notification rendered as "3h ago" in UTC+3).
   - Reading always re-stamps `Utc`. Writing converts only an explicitly `Local` value and leaves `Unspecified`
     untouched (assumed already UTC — shifting it would corrupt data).
-  - Keep writing `DateTime.UtcNow`; **never** compensate for the offset on the frontend.
+  - Keep writing UTC (`DateTime.UtcNow` or a `TimeProvider`, `.claude/rules/backend/time.md`); **never** compensate for
+    the offset on the frontend.
   - Pure conversion — no schema change, no migration.
   - Pinned by `VirtualBar.Tests/Persistence/UtcDateTimeConverterTests.cs`, whose round-trip tests need **SQLite** (EF
     InMemory returns the same CLR instance and so preserves `Kind` on its own, hiding the bug).

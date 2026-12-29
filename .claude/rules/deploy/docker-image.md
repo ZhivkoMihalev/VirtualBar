@@ -38,7 +38,7 @@ Three stages:
 ## Settings
 The image holds no secret. Every setting comes from an environment variable, with `__` in place of `:`:
 `ConnectionStrings__Default`, `Jwt__Key`, `Email__Password`, `AdminEmail`, `Anthropic__ApiKey`. The full list and
-what each needs are in `PRODUCTION.md`.
+what each needs are in `PRODUCTION.md`; how a new one is added in `.claude/rules/deploy/settings.md`.
 
 ## The React app served by the API
 `WebAppExtensions` in `VirtualBar.Api/Extensions` does it; the order is in `.claude/rules/backend/middleware.md`.

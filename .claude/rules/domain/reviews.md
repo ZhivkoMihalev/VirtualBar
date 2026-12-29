@@ -21,11 +21,8 @@ paths:
 Has `ICollection<BottleReviewFlavor> Flavors` (≤ 5, distinct, enum-defined values only).
 
 ### Design
-- One review per `(BottleId, UserId)` — DB-enforced via a **filtered unique index** (`WHERE [IsDeleted] = 0`), same
-  pattern as the `Offer` pending index.
-  - The decorator's already-reviewed pre-check is only a friendly fast path.
-  - `BottleReviewService.AddReviewAsync` maps the index violation (`DbUpdateException`) to `Conflict` when a concurrent
-    create loses the race.
+- One review per `(BottleId, UserId)` — DB-enforced via a **filtered unique index** (`WHERE [IsDeleted] = 0`);
+  `BottleReviewService.AddReviewAsync` answers `Conflict` to a lost race (`.claude/rules/backend/concurrency.md`).
 - The owner CAN review their own bottle (tasting journal use case) — no self-notification (decorator skips it).
 - Update replaces flavors wholesale (clear junction rows + add new); the review row soft-deletes via
   `BaseEntity.IsDeleted`.

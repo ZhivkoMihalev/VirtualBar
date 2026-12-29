@@ -33,7 +33,7 @@ paths:
   - All use named import `{ client }` from `./client`.
   - Return typed data directly (axios `.data` unwrapping).
 - **Data fetching:** TanStack Query (`useQuery` / `useMutation`). `queryClient.invalidateQueries` after mutations.
-  Global `staleTime: 30_000`.
+  Global `staleTime: 30_000`. An action that fails says so (`.claude/rules/frontend/mutations.md`).
 - **Types:** All shared TypeScript types in `src/types/index.ts`. No per-file type definitions.
 
 ## Contexts

@@ -151,9 +151,9 @@ See `.claude/rules/testing/http.md`.
 - `CancellationToken` parameter is always named `cancellationToken`. Never `ct`, never `token`.
 - Never delete or modify database records without asking the user first.
   - EF Core migrations that ADD schema are fine.
-  - For any `DELETE`, `UPDATE`, `ExecuteDeleteAsync`, `ExecuteUpdateAsync`, or drop-column migration — stop and ask.
-  - For migrations the **Migration guard** CI check enforces this: it blocks the PR until it carries the
-    `db-destructive-approved` label.
+  - Stop and ask for a one-time change or deletion of existing data, for `ExecuteDeleteAsync`, and for a migration that deletes or rewrites data (drop-column included).
+  - The logic of an approved issue may use `ExecuteUpdateAsync` without asking (`.claude/rules/backend/concurrency.md`).
+  - For migrations the **Migration guard** CI check enforces this: it blocks the PR until it carries the `db-destructive-approved` label.
 - After every backend change: run `dotnet build` (0 errors required) and the relevant test class.
 - After every frontend change: run, from the repo root, `npm run lint` (0 problems — CI blocks on it), `npm test` (0 failed) and `npm run build` (clean output required).
 - Every new service method needs 100% branch coverage in tests.
@@ -165,13 +165,11 @@ project rule goes there as a file of its own, not into this file**, and is added
   not when it only searches with Grep or Glob. The patterns are relative to the repo root, and each one is also tried
   against every folder on the path: `**/badges*` loads `domain/badges.md` for `docs/features/badges/00-OVERVIEW.md`.
 - A new rule gets `paths`, unless it is needed when no code file is open: planning, writing an issue, opening a PR.
-- A reference to a rule with `paths` names its file (`.claude/rules/testing/http.md`), never just its section: the
-  section is not in context until the file loads.
+- A reference to a rule with `paths` names its file (`.claude/rules/testing/http.md`), never just its section: the section is not in context until the file loads.
 - Custom agents in `.claude/agents/` receive them too, the rules with `paths` included (checked in #70). A subagent gets
   the always-loaded files as its session loaded them at start: a rule changed during a session reaches its subagents
   only from the next session.
-- After a change, the **`document-repository`** skill (`/document-repository`) updates the documentation it touches and
-  checks it against the code; `documentation.md` holds the conventions it follows.
+- After a change, the **`document-repository`** skill (`/document-repository`) updates the documentation it touches and checks it against the code; `documentation.md` holds the conventions it follows.
 
 Current rules. **Always loaded:** the first five, `backend/result-pattern.md` and `backend/validation-decorators.md`. Every other file has `paths` for the code it describes.
 - `bug-issues.md`: every bug found gets its own bug issue right away.
@@ -181,12 +179,14 @@ Current rules. **Always loaded:** the first five, `backend/result-pattern.md` an
 - `e2e-label.md`: a PR that touches a page or component an E2E spec covers carries the `e2e` label.
 - `documentation.md`: where documentation goes, `paths`, how a rule file is written; the `document-repository` skill applies it.
 - `backend/`: `result-pattern.md`, `validation-decorators.md`, `conventions.md` (ownership check, DI, registration, `CancellationToken`, naming, code style, XML docs, admin), `mapping.md` (entities to DTOs, by hand), `middleware.md`, `startup.md`.
+- `backend/`, how the whole code does it: `concurrency.md` (two requests at once), `uploads.md` (images), `time.md` (`TimeProvider` or `UtcNow`), `visibility.md` (who sees what).
 - `database/`: `app-db-context.md` (global delete behaviour and UTC rules, the DbSets).
 - `domain/`: one file per feature: `users.md`, `bottles.md`, `reviews.md`, `follows.md`, `messages.md`, `news.md`, `notifications.md`, `distilleries.md`, `wish-list.md`, `offers.md`, `deal-ratings.md`, `auctions.md`, `pricing.md` (with Collection Value), `currencies.md`, `badges.md`, `catalog.md`.
-- `frontend/`: `conventions.md` (auth, API layer, data, types, contexts, i18n, app shell and theme), `routing.md`, `shared-components.md`.
+- `domain/`, for every feature: `bottle-names.md` (a bottle's name with its brand).
+- `frontend/`: `conventions.md` (auth, API layer, data, types, contexts, i18n, app shell and theme), `mutations.md` (actions that fail), `routing.md`, `shared-components.md`.
 - `testing/`: `backend.md` (service and integration tests), `http.md`, `frontend-unit.md`, `e2e.md`.
 - `ci/`: `workflows.md`, `migration-guard.md`, `e2e.md`, `codeql-and-dependabot.md`.
-- `deploy/`: `docker-image.md` (the one image, `docker-compose.yml`, the React app served by the API).
+- `deploy/`: `docker-image.md` (the one image, `docker-compose.yml`, the React app served by the API), `settings.md` (a new setting).
 
 ---
 

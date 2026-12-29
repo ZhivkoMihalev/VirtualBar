@@ -66,9 +66,9 @@ codes, JWT validation and the startup guards. They are not a place for branch co
 - **Admin-only actions** (`Access/AdminTests.cs`): each one twice, 403 for a collector and success for an admin.
 - **Uploads** (`Uploads/UploadTests.cs`): one theory per case over the six upload endpoints. A PNG sent under an
   `.html` file name is saved as `.png` in the temporary web root and served under `/uploads`, since the extension comes
-  from the checked content type, never the file name. An SVG, or a file one byte over the endpoint's limit (10 MB for
-  bottle images, news covers, distillery photos and product images, 5 MB for avatars and wishes), answers 400 and
-  leaves no file behind. A new upload endpoint joins the `Endpoint` enum.
+  from the checked content type, never the file name. An SVG, or a file one byte over the endpoint's limit
+  (`.claude/rules/backend/uploads.md`), answers 400 and leaves no file behind. A new upload endpoint joins the `Endpoint`
+  enum.
 - **Flows** (`Flows/`): a chain across users and services end to end over HTTP, one token per collector, like
   `VirtualBar.Tests/Integration` at service level. `MarketplaceFlowTests` lists a bottle, makes an offer, accepts it
   (the bottle is reserved and off sale) and has the buyer confirm receipt: the bottle leaves the seller's bar, the buyer

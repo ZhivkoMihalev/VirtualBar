@@ -41,8 +41,8 @@ paths:
 - **Admins only:** `/admin/product-requests` (`ProductRequestsAdminPage`) and `/admin/barcodes`
   (`ProductBarcodesAdminPage`: the barcodes collectors gave products, with a search, "show more" and a confirmed
   removal, #49); `AdminRoute` sends anyone else to `/`, and the NavBar links them for admins only.
-  - The barcodes list names each product with its brand, "Johnnie Walker · Red Label", once: "Aperol", not "Aperol ·
-    Aperol" (`withBrand` in `src/lib/productName.ts`, #189).
+  - The barcodes list names each product with its brand, once (`withBrand`, #189,
+    `.claude/rules/domain/bottle-names.md`).
 - There is **no `/messages` page** (the path redirects to `/`): messaging is handled entirely by the floating
   `ChatWidget`.
 - Any other path redirects to `/`.
@@ -79,8 +79,8 @@ paths:
     that way.
 
 ## Product page (`/product/:id`)
-- Shows the price estimate only to logged-in users (`/api/prices` is `[Authorize]`; an anonymous call would
-  401-redirect to `/login`).
+- Shows the price estimate only to logged-in users (`/api/prices` is `[Authorize]`,
+  `.claude/rules/backend/visibility.md`).
 - Shows the listings ("За продан") only to logged-in collectors, as on the marketplace. A visitor sees only how many
   there are (`product.listingsCount_one`/`_other`, from `ProductDetailDto.ListingsCount`) and a "Влез, за да ги видиш"
   link to `/login` (`ListingsLoginGate`); with none for sale, the same empty text as a collector (#102). The API sends a
@@ -90,9 +90,9 @@ paths:
 - Renders a "not found" state for an unknown id instead of redirecting.
 - The line under the product's name holds the brand and the distillery, "Caorunn · Balmenach":
   - the distillery is linked to its `/distillery/:id` page (#129);
-  - the brand is left out when it is the distillery's name, or when the name already starts with it, ignoring case, as
-    on the catalog card (#183): "Jameson 18 Year Old" shows only "Jameson Distillery", and "Aperol", with no
-    distillery, no line at all.
+  - the brand is left out when it is the distillery's name, or when the name already starts with it, as on the catalog
+    card (#183, `.claude/rules/domain/bottle-names.md`): "Jameson 18 Year Old" shows only "Jameson Distillery", and
+    "Aperol", with no distillery, no line at all.
 - **An admin** gets "Редактирай" (`product.edit`) and "Слей с друг продукт" (`product.merge`) above the header (#126),
   which open `ProductEditDialog` and `ProductMergeDialog` (`.claude/rules/frontend/shared-components.md`). A collector
   and a visitor see neither.

@@ -149,10 +149,9 @@ paths:
 - One `Bottle` → many `BottleImage`, `BottleLike`, `BottleComment`, `BottleReview`.
 - `BottleDto` additionally carries `AverageScore` (1 decimal, null when no reviews) + `ReviewsCount` — **computed in
   queries, never denormalized** (projected the same way `LikesCount`/`CommentsCount` are in `BottleService`).
-- `BottleDto.ProductBrand` is the brand of the bottle's non-deleted catalog product, falling back to the product's
-  non-deleted distillery, or null. The three reads (a bar, one bottle, the marketplace) fill it; the answers to adding
-  and editing a bottle do not. The marketplace card (#205) and the form that starts an auction (#259) name the bottle
-  with it.
+- `BottleDto.ProductBrand` is the brand of the bottle's catalog product (`.claude/rules/domain/bottle-names.md`). The three
+  reads (a bar, one bottle, the marketplace) fill it; the answers to adding and editing a bottle do not. The marketplace
+  card (#205) and the form that starts an auction (#259) name the bottle with it.
 
 ### What a visitor does not see
 - `GET /api/bottles?userId=` and `GET /api/bottles/{id}` stay `[AllowAnonymous]` (public bars), but for a caller who is
@@ -163,7 +162,8 @@ paths:
 - A visitor still gets `IsForSale` and `ForSaleQuantity`: the owner decided a visitor may see **that** a bottle is for
   sale, only not its price.
 - The other endpoints that return a price need no such step: the marketplace is `[Authorize]`, the home feed sends
-  for-sale items only to a logged-in user, and the product page sends a visitor no listings (`.claude/rules/domain/catalog.md`).
+  for-sale items only to a logged-in user, and the product page sends a visitor no listings
+  (`.claude/rules/backend/visibility.md`).
 
 ## API endpoints (`/api/bottles`)
 `BottlesController` is `[Authorize]`, except the two public-bar reads. Every refusal below comes from
@@ -174,8 +174,7 @@ paths:
 - `GET /api/bottles/marketplace?search=&category=&sort=` — `[Authorize]` (#100); every listed bottle (`MarketplaceQuery`).
   - Each bottle carries `OwnerRating`, its owner's shown deal ratings in short, or null (#128,
     `.claude/rules/domain/deal-ratings.md`); no other bottle endpoint fills it.
-  - The card titles the bottle with its `ProductBrand`, "Lagavulin · 16 Year Old", once (#205, `withBrand` in
-    `src/lib/productName.ts`).
+  - The card titles the bottle with its `ProductBrand` (#205).
   - `search` (trimmed, blank = none) matches the bottle name or its distillery's name; `category` filters.
   - `sort` is `price_asc`, `price_desc` or `newest`; any other value, or none, is `newest` (`CreatedAt` ↓).
 - `POST /api/bottles` — add (`AddBottleRequest`) → `201` with the bottle.
@@ -210,8 +209,8 @@ paths:
 `[Authorize]`. Every refusal comes from `BottleImageValidationDecorator`; another collector's bottle answers `403`
 (pinned in `OwnershipTests`). An image is the bottle's cover (`IsPrimary`) when the bottle has no other live image, and
 goes last in the gallery (`SortOrder`).
-- `POST /api/bottles/{bottleId}/images` — upload, multipart `file`: JPEG, PNG or WebP (`ImageUploadTypes`), at most
-  10 MB; saved as `/uploads/bottles/<guid><ext>`, the extension taken from the checked content type.
+- `POST /api/bottles/{bottleId}/images` — upload, multipart `file`, at most 10 MB, saved under `/uploads/bottles/`
+  (`.claude/rules/backend/uploads.md`).
   - `400` no file, another type, over 10 MB; `404` missing bottle.
 - `POST /api/bottles/{bottleId}/images/link` — gives the bottle the image of a catalog product
   (`LinkImageRequest.ProductId`). The service stores that product's `ImageUrl`: the request carries no address, so a
@@ -229,8 +228,6 @@ goes last in the gallery (`SortOrder`).
   - The file goes too, but only when the `Url` names a file inside the bottle uploads folder
     (`BottleUploads.FilePathOf`) and no other live image and no catalog product, deleted or not, has the same `Url`
     (#134). A bottle linked from the catalog, or the product itself, can show the very same upload.
-  - `BottleUploads.FilePathOf` goes through `UploadFolder.FilePathOf`, which the distillery photos use too
-    (`.claude/rules/domain/distilleries.md`).
 - **Data fix (#131, approved by the owner):** the migration `HideBottleImagesWithArbitraryUrls` soft-deletes every live
   image whose `Url` is neither a file straight under `/uploads/bottles/` nor a product's `ImageUrl`. Where it hid a
   cover, the bottle's next remaining image becomes the cover, since the feed shows only a primary image.

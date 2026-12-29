@@ -3,7 +3,6 @@ paths:
   - "**/*Distiller*"
   - "**/distiller*"
   - "**/CommunityAggregates*"
-  - "**/UploadFolder*"
 ---
 
 # Distilleries
@@ -63,8 +62,8 @@ A photo an admin uploaded. `BaseEntity` (soft delete); index `(DistilleryId, IsD
     Bulgarian first, for the admin's form.
   - `PUT /api/distilleries/{id}/profile` (`UpdateDistilleryProfileRequest`) replaces the year, the website and the
     translations → the saved `DistilleryProfileDto`. See Profile below for the `400`s.
-  - `POST /api/distilleries/{id}/photos` (multipart `file`) → `DistilleryPhotoDto`. `400` no file, not JPEG, PNG or
-    WebP (`ImageUploadTypes`), over 10 MB, or 20 live photos already.
+  - `POST /api/distilleries/{id}/photos` (multipart `file`) → `DistilleryPhotoDto`. `400` no file, another type, over
+    10 MB (`.claude/rules/backend/uploads.md`), or 20 live photos already.
   - `DELETE /api/distilleries/{id}/photos/{photoId}` → `204`; `404` when it is not a live photo of this live
     distillery.
   - `PUT /api/distilleries/{id}/photos/order` (`ReorderDistilleryPhotosRequest.PhotoIds`) → the photos in their new
@@ -103,13 +102,11 @@ Only an admin writes it; nothing is imported or scraped. The owner's decisions (
   other scheme (`http:`, `javascript:`, `data:`) is refused, since the page renders it as a link. No owning group and no
   map.
 - **Photos:**
-  - `AddPhotoAsync` saves the file under `wwwroot/uploads/distilleries/` with the extension of the checked content type,
-    never the client's file name, and adds the photo after the highest live `SortOrder`. A distillery's first photo
-    becomes its primary.
+  - `AddPhotoAsync` saves the file under `wwwroot/uploads/distilleries/` and adds the photo after the highest live
+    `SortOrder`. A distillery's first photo becomes its primary.
   - `ReorderPhotosAsync` sets `SortOrder` from the order sent and makes the first one the primary.
   - `DeletePhotoAsync` soft-deletes the photo; deleting the primary makes the next one in the gallery the primary.
-    Then it removes the file, which belongs to that photo alone. The path goes through `UploadFolder.FilePathOf`, so
-    nothing outside `/uploads/distilleries/` is touched (#134).
+    Then it removes the file, which belongs to that photo alone.
   - A file that is there but cannot be removed (`IOException`, `UnauthorizedAccessException`) is caught in the decorator:
     the deleted row is saved first, so the answer is still a success, and a warning is logged.
   - No captions; the header is the primary gallery photo, not a separate cover field.
@@ -122,4 +119,4 @@ Only an admin writes it; nothing is imported or scraped. The owner's decisions (
   panel and the news cards: `.claude/rules/frontend/routing.md`, `.claude/rules/frontend/shared-components.md`.
 - The page's "I want a bottle from …" button adds a distillery wish (`.claude/rules/domain/wish-list.md`).
 - A news post can name distilleries (`NewsPostDistillery`, `.claude/rules/domain/news.md`).
-- The bottle images use the same `UploadFolder` (`.claude/rules/domain/bottles.md`, Image endpoints).
+- The photos follow the rule for every uploaded image (`.claude/rules/backend/uploads.md`).

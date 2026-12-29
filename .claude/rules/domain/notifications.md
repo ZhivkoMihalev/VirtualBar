@@ -22,15 +22,8 @@ Both FK relations use `DeleteBehavior.Restrict`. Composite index on `(UserId, Is
   They name it through `BottleNotificationName.OfAsync`.
 - An auction's notifications carry its title. One started without a title takes the same name (#259,
   `.claude/rules/domain/auctions.md`), so they name the bottle with its brand too.
-- A bottle linked to a live product is named with the product's brand: "Lagavulin · 16 Year Old". The catalog's names
-  often leave the brand out, and a bottle picked from the catalog takes the product's name.
-  - The brand falls back to the live distillery's name, as `ProductMapping` does.
-  - A name that already starts with the brand (case ignored, "Roku Gin") is left as it is. The frontend follows the
-    same rule wherever it names a catalog product with its brand (`src/lib/productName.ts`): a wish's card (#181), the
-    catalog card and the product page (#183), the home feed's review card, the admin's barcodes and the product picker
-    (#189).
-  - So is the name of an unlinked bottle, or of a bottle whose product is deleted or has neither a brand nor a live
-    distillery.
+- A bottle linked to a live product is named with the product's brand, "Lagavulin · 16 Year Old", by the rule of
+  `.claude/rules/domain/bottle-names.md`, as everywhere else.
 - Every other notification keeps the bottle's plain name. It reaches the bottle's owner (`BottleLiked`,
   `BottleCommented`, `OfferReceived`, `BottleReviewed`, `SaleCompleted`), or a collector already in a deal for it
   (`OfferAccepted`, `OfferDeclined`, `DealCancelled`, `DealRated`, `AddToBarOffered`).

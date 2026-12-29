@@ -21,8 +21,7 @@ paths:
   `Product not found.`).
 - `WishListItemDto` and `PublicWishListItemDto` carry `ProductId` plus `ProductName`, which is null once the product is
   soft-deleted (the same rule as `DistilleryName`).
-  - They also carry `ProductBrand` (#159): the product's `Brand`, or its live distillery's name when it has none, as
-    `ProductMapping` does; null when `ProductName` is. The catalog's names often leave the brand out ("16 Year Old").
+  - They also carry `ProductBrand` (#159, `.claude/rules/domain/bottle-names.md`); null when `ProductName` is.
 
 ## Matching
 - One rule, `WishListMatching.CollectorsWishingForAsync`, for a listing (`BottleService.ListForSaleAsync`,
@@ -40,7 +39,9 @@ paths:
 - `GET /api/wishlist` — the caller's own items, newest first.
 - `GET /api/wishlist/all` — every collector's items, newest first (the Marketplace "LOOKING FOR" tab).
 - `POST /api/wishlist` — add an item (`AddWishListItemRequest`); `400` no criterion, `404` unknown distillery or product.
-- `POST /api/wishlist/image` — upload an image (JPEG/PNG/WebP, max 5 MB) → `{ url }` under `/uploads/wishlist/`.
+- `POST /api/wishlist/image` — upload an image (max 5 MB, `.claude/rules/backend/uploads.md`) → `{ url }` under
+  `/uploads/wishlist/`.
+- Known gap: #297. `POST /api/wishlist` stores any address given as `ImageUrl`, not only such an upload.
 - `DELETE /api/wishlist/{id}` — soft-delete an own item; `403` another collector's, `404` missing.
 
 ## Frontend
@@ -49,21 +50,17 @@ paths:
   (`.claude/rules/frontend/routing.md`, #100).
   - A product wish with no `BottleName` is titled by the product name, linked to `/product/:id`, with its brand under
     it as the catalog card shows it (#159).
-  - With a label of its own, the product shows as a linked badge next to it, named with its brand
-    ("Lagavulin · 16 Year Old").
-  - A name that already starts with its brand, ignoring case, shows it once (#181): no brand line under "Aperol", and
-    the badge reads "Jameson 18 Year Old". The rule is the notifications' (#179) and the catalog's (#183, #189);
-    `brandToShow` and `withBrand` in `src/lib/productName.ts` hold it.
+  - With a label of its own, the product shows as a linked badge next to it, named with its brand.
+  - The brand shows once (#181, `.claude/rules/domain/bottle-names.md`): no brand line under "Aperol".
   - A deleted product (`ProductName` null) gets no link.
 - The "post a search" form on `MarketplacePage` offers `ProductSelect` above the other fields.
-  - The picked product shows on a chip with its brand ("Точен продукт: Lagavulin · 16 Year Old", #159), once
-    (`withBrand`, #181).
+  - The picked product shows on a chip with its brand ("Точен продукт: Lagavulin · 16 Year Old", #159).
   - Picking a product clears and hides the distillery and category fields: next to a product they could only rule out
     listings of that very bottle. Removing the product brings them back.
 - The product page (`ProductPage`) has a "Want it" button for a logged-in collector (`WantItButton`).
   - It adds `{ productId }` to the wish list, and shows "on your wish list" instead once the collector's own list
     (`GET /api/wishlist`, query `['wishlist', 'mine']`) holds a wish for that product.
-  - Visitors do not see it: `/api/wishlist` is `[Authorize]`, and an anonymous call would redirect to `/login`.
+  - Visitors do not see it: `/api/wishlist` is `[Authorize]` (`.claude/rules/backend/visibility.md`).
 - The distillery page (`DistilleryPage`, #129) has "Искам бутилка от <дестилерия>" (`WantBottleButton`) for a logged-in
   collector.
   - It adds `{ distilleryId }`, so a listing of any bottle of that distillery matches.

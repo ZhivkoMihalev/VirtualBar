@@ -7,7 +7,9 @@ paths:
 
 # Startup Behavior
 
-On `dotnet run`:
+First `Program.cs` checks the settings and refuses to start with a wrong one (`.claude/rules/deploy/settings.md`).
+
+Then, on `dotnet run`:
 1. Pending EF Core migrations are applied automatically (`MigrateAsync`).
 2. If `AdminEmail` is configured, that user's `IsAdmin` flag is set to `true`.
 3. `DistillerySeeder` tops up missing distilleries/category pairs (insert-only), then `ProductSeeder` tops up the

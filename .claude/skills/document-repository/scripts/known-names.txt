@@ -4,7 +4,6 @@
 # silence a fact that went stale.
 
 # Framework APIs the rules name although the code does not call them (yet).
-ExecuteDeleteAsync          # EF Core; CRITICAL RULES require approval before using it
 IHostedService              # ASP.NET Core interface behind PreWarmWorker
 ConfigureAppConfiguration   # WebApplicationFactory; testing/http.md says why it must not be used
 waitForTimeout              # Playwright; the e2e agent says never to use it

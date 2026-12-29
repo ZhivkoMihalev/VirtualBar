@@ -41,6 +41,8 @@ Every action is rate-limited by the `auth` policy (`[EnableRateLimiting("auth")]
 - `POST /api/auth/resend-confirmation` — `[AllowAnonymous]`; always a generic answer
 - `POST /api/auth/forgot-password` and `POST /api/auth/reset-password` — see Password reset below
 
+What an answer may tell about an account, for every endpoint: `.claude/rules/backend/visibility.md`.
+
 ## Password reset
 - `POST /api/auth/forgot-password` (`[AllowAnonymous]`, `{ email, language? }`):
   - always answers `200` with the same generic message, whether or not the email has an account;

@@ -17,9 +17,9 @@ How the repository's documentation is organised and written. It holds whenever d
   structure, the build/run/test commands, CRITICAL RULES, the security rules and the index of rule files. Nothing that
   matters for one area only.
 - **`.claude/rules/`** holds every other rule, one topic per file (kebab-case name), in folders by area: `backend/`,
-  `database/`, `domain/` (one file per feature: its entities, endpoints and design), `frontend/`, `testing/`, `ci/`.
-  The process rules (`bug-issues.md`, `regression-tests.md`, `issue-names.md`, `issue-status.md`, `e2e-label.md`) sit
-  at the root.
+  `database/`, `domain/` (one file per feature: its entities, endpoints and design), `frontend/`, `testing/`, `ci/`,
+  `deploy/`. The process rules (`bug-issues.md`, `regression-tests.md`, `issue-names.md`, `issue-status.md`,
+  `e2e-label.md`) sit at the root.
 - **`.claude/agents/`** holds an agent's role, its workflow, a short checklist that names rule files, and its report
   format. Never a copy of a rule: agents receive `CLAUDE.md` and the rules themselves.
 - **`docs/features/<feature>/`** holds a feature's spec, written before the code (`00-OVERVIEW.md` first, then numbered
@@ -67,7 +67,10 @@ How the repository's documentation is organised and written. It holds whenever d
 - The rule that describes the changed code changes in the same PR: a property, endpoint, enum member, setting, route,
   i18n namespace, notification type, badge or limit.
 - A new feature gets a `domain/` file with `paths`, Related rules both ways, and a line in the `CLAUDE.md` index.
-- Every new rule file gets a line in the `CLAUDE.md` index, one line per folder.
+- Every new rule file joins the line of its folder in the `CLAUDE.md` index; a folder gets a second line when the first
+  would pass 300 characters.
+- What several features do the same way gets one rule file (`backend/concurrency.md`, `domain/bottle-names.md`). Their
+  domain rules keep what is specific to them and name it.
 - A fact found wrong because the code is wrong is a bug: it gets a bug issue (`bug-issues.md`), not a silent fix.
 - The rule describes what the code does. Where that is a bug, the rule names the issue as a known gap ("Known gap: #N.
   What goes wrong.") instead of describing the intended behaviour as if it worked; the fix removes that line.

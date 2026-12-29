@@ -4,6 +4,8 @@ using VirtualBar.Application.Common;
 using VirtualBar.Application.DTOs.WishList;
 using VirtualBar.Application.Interfaces;
 using VirtualBar.Infrastructure.Persistence;
+using VirtualBar.Infrastructure.Services;
+using VirtualBar.Infrastructure.Storage;
 
 namespace VirtualBar.Infrastructure.Decorators;
 
@@ -33,6 +35,11 @@ public sealed class WishListValidationDecorator(
         if (request.DistilleryId is null && request.Category is null && request.ProductId is null)
             return Result<WishListItemDto>.Fail("At least one matching criterion (product, distillery or category) is required.");
 
+        // Every collector who opens the marketplace's wishes loads the image, so an address outside the site would let its
+        // owner learn who looked and when (#297).
+        if (request.ImageUrl is string imageUrl && !UploadFolder.IsFileUrl(WishListService.ImageFolder, imageUrl))
+            return Result<WishListItemDto>.Fail("The image must be an image uploaded for a wish.");
+
         if (request.DistilleryId is Guid distilleryId)
         {
             var distilleryExists = await db.Distilleries
@@ -59,9 +66,8 @@ public sealed class WishListValidationDecorator(
         if (file == null || file.Length == 0)
             return Result<string>.Fail("File is required.");
 
-        var allowedTypes = new HashSet<string> { "image/jpeg", "image/png", "image/webp" };
-        if (!allowedTypes.Contains(file.ContentType))
-            return Result<string>.Fail("Only JPEG, PNG and WebP images are allowed.");
+        if (!ImageUploadTypes.IsAllowed(file.ContentType))
+            return Result<string>.Fail($"Only {ImageUploadTypes.AllowedFormatsLabel} images are allowed.");
 
         const long maxBytes = 5 * 1024 * 1024;
         if (file.Length > maxBytes)

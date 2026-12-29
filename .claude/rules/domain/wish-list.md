@@ -13,7 +13,7 @@ paths:
 | `DistilleryId` | `Guid?` | FK → Distillery — matching criterion (exact FK match) |
 | `Category` | `SpiritCategory?` | Matching criterion (exact enum match) |
 | `ProductId` | `Guid?` | FK → Product (`DeleteBehavior.Restrict`, indexed) — matching criterion against `Bottle.ProductId` |
-| `ImageUrl` | `string?` | Optional display image |
+| `ImageUrl` | `string?` | Optional display image, always an upload under `/uploads/wishlist/` (#297) |
 
 - At least one of `ProductId`, `DistilleryId` or `Category` must be set (enforced by `WishListValidationDecorator`,
   `400`).
@@ -22,6 +22,9 @@ paths:
 - `WishListItemDto` and `PublicWishListItemDto` carry `ProductId` plus `ProductName`, which is null once the product is
   soft-deleted (the same rule as `DistilleryName`).
   - They also carry `ProductBrand` (#159, `.claude/rules/domain/bottle-names.md`); null when `ProductName` is.
+- **Data fix (#297, approved by the owner):** the migration `ClearOutsideWishImages` clears the `ImageUrl` of every wish,
+  removed ones too, that is not a file straight under `/uploads/wishlist/`. The wish stays. `WishImageCleanupTests` runs
+  its SQL on SQL Server.
 
 ## Matching
 - One rule, `WishListMatching.CollectorsWishingForAsync`, for a listing (`BottleService.ListForSaleAsync`,
@@ -38,10 +41,11 @@ paths:
 ## API endpoints (`/api/wishlist`, all `[Authorize]`)
 - `GET /api/wishlist` — the caller's own items, newest first.
 - `GET /api/wishlist/all` — every collector's items, newest first (the Marketplace "LOOKING FOR" tab).
-- `POST /api/wishlist` — add an item (`AddWishListItemRequest`); `400` no criterion, `404` unknown distillery or product.
+- `POST /api/wishlist` — add an item (`AddWishListItemRequest`); `404` unknown distillery or product.
+  - `400` with no criterion, or with an `ImageUrl` that is not an image uploaded for a wish: every collector who opens the
+    tab loads it, so an outside address would tell its owner who looked and when (#297).
 - `POST /api/wishlist/image` — upload an image (max 5 MB, `.claude/rules/backend/uploads.md`) → `{ url }` under
   `/uploads/wishlist/`.
-- Known gap: #297. `POST /api/wishlist` stores any address given as `ImageUrl`, not only such an upload.
 - `DELETE /api/wishlist/{id}` — soft-delete an own item; `403` another collector's, `404` missing.
 
 ## Frontend
@@ -57,6 +61,8 @@ paths:
   - The picked product shows on a chip with its brand ("Точен продукт: Lagavulin · 16 Year Old", #159).
   - Picking a product clears and hides the distillery and category fields: next to a product they could only rule out
     listings of that very bottle. Removing the product brings them back.
+  - The image is only uploaded, never given as an address (#297). The form checks its type and its 5 MB first
+    (`wishList.imageInvalid`), and cannot be posted while the image uploads.
 - The product page (`ProductPage`) has a "Want it" button for a logged-in collector (`WantItButton`).
   - It adds `{ productId }` to the wish list, and shows "on your wish list" instead once the collector's own list
     (`GET /api/wishlist`, query `['wishlist', 'mine']`) holds a wish for that product.

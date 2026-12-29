@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -21,7 +21,7 @@ import type { AddWishListItemRequest } from '../api/wishListApi'
 import type { Bottle, SpiritCategory, PublicWishListItem } from '../types'
 import { BottleSvg } from '../components/BarShelf'
 import { CATEGORY_COLORS } from '../lib/bottlePalette'
-import { orderedPhotos } from '../lib/bottlePhotos'
+import { MAX_WISH_IMAGE_BYTES, PHOTO_TYPES, arePhotos, orderedPhotos } from '../lib/bottlePhotos'
 import { formatDate, formatMoney, formatNumber } from '@/lib/localeFormat'
 import BottleDetailPanel from '../components/BottleDetailPanel'
 import DistillerySelect from '../components/DistillerySelect'
@@ -31,10 +31,10 @@ import NavBar from '../components/NavBar'
 import RatingSummaryBadge from '../components/ratings/RatingSummaryBadge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
-import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import {
   Select,
@@ -418,7 +418,8 @@ function PublishDialogBody({ onPosted }: { onPosted: () => void }) {
     defaultValues: { bottleName: '', product: null, distilleryId: null, category: ANY, imageUrl: '' },
   })
 
-  const [uploadMode, setUploadMode] = useState(false)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [imageRefused, setImageRefused] = useState(false)
   const categoryValue = useWatch({ control: form.control, name: 'category' })
   const productValue = useWatch({ control: form.control, name: 'product' })
 
@@ -437,8 +438,11 @@ function PublishDialogBody({ onPosted }: { onPosted: () => void }) {
 
   function handleFileChange(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
-    if (file) uploadMutation.mutate(file)
     e.target.value = ''
+    if (!file) return
+    const refused = !arePhotos([file], MAX_WISH_IMAGE_BYTES)
+    setImageRefused(refused)
+    if (!refused) uploadMutation.mutate(file)
   }
 
   const onSubmit = (v: PublishValues) => {
@@ -568,52 +572,45 @@ function PublishDialogBody({ onPosted }: { onPosted: () => void }) {
           name="imageUrl"
           render={({ field }) => (
             <FormItem>
-              <div className="flex items-center justify-between gap-2">
-                <FormLabel>{uploadMode ? t('wishList.uploadImage') : t('wishList.imageUrl')}</FormLabel>
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <span>{t('wishList.imageTabUrl')}</span>
-                  <Switch
-                    checked={uploadMode}
-                    onCheckedChange={setUploadMode}
-                    aria-label={t('wishList.toggleImageSource')}
-                  />
-                  <span>{t('wishList.imageTabUpload')}</span>
-                </div>
-              </div>
-
-              {uploadMode ? (
-                <div className="space-y-2">
-                  <Button type="button" variant="outline" size="sm" className="h-9" asChild>
-                    <label className={uploadMutation.isPending ? 'pointer-events-none opacity-60' : undefined}>
-                      {uploadMutation.isPending ? (
-                        <Loader2 className="size-3.5 animate-spin" />
-                      ) : (
-                        <Upload className="size-3.5" />
-                      )}
-                      {t('wishList.chooseFile')}
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        className="hidden"
-                        onChange={handleFileChange}
-                        disabled={uploadMutation.isPending}
-                      />
-                    </label>
-                  </Button>
-                  {uploadMutation.isError && (
-                    <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                      {t('wishList.uploadError')}
-                    </div>
+              <Label asChild>
+                <span>{t('wishList.uploadImage')}</span>
+              </Label>
+              <div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-9"
+                  disabled={uploadMutation.isPending}
+                  onClick={() => fileRef.current?.click()}
+                >
+                  {uploadMutation.isPending ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <Upload className="size-3.5" />
                   )}
+                  {uploadMutation.isPending ? t('wishList.uploading') : t('wishList.chooseFile')}
+                </Button>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept={PHOTO_TYPES.join(',')}
+                  className="hidden"
+                  data-testid="wish-image-input"
+                  onChange={handleFileChange}
+                />
+              </div>
+              {(imageRefused || uploadMutation.isError) && (
+                <div
+                  role="alert"
+                  className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                >
+                  {imageRefused ? t('wishList.imageInvalid') : t('wishList.uploadError')}
                 </div>
-              ) : (
-                <FormControl>
-                  <Input className="h-9" placeholder={t('wishList.imageUrlPlaceholder')} {...field} />
-                </FormControl>
               )}
 
               {field.value && (
-                <div className="relative inline-block">
+                <div className="relative w-fit">
                   <img
                     src={field.value}
                     alt=""
@@ -641,7 +638,7 @@ function PublishDialogBody({ onPosted }: { onPosted: () => void }) {
           </div>
         )}
 
-        <Button type="submit" size="lg" className="h-10 w-full" disabled={addMutation.isPending}>
+        <Button type="submit" size="lg" className="h-10 w-full" disabled={addMutation.isPending || uploadMutation.isPending}>
           {addMutation.isPending ? t('wishList.adding') : t('wishList.addBtn')}
         </Button>
       </form>

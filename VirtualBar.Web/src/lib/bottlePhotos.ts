@@ -7,14 +7,17 @@ export const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 /** The largest bottle photo the server takes: 10 MB. */
 export const MAX_PHOTO_BYTES = 10 * 1024 * 1024
 
+/** The largest image of a wish the server takes: 5 MB. */
+export const MAX_WISH_IMAGE_BYTES = 5 * 1024 * 1024
+
 /** The bottle's photos as every page shows them: the cover first, then in gallery order (#237). */
 export function orderedPhotos(images: BottleImage[]): BottleImage[] {
   return [...images].sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) || a.sortOrder - b.sortOrder)
 }
 
-/** Whether every file is a photo the server takes: JPEG, PNG or WebP of at most 10 MB. */
-export function arePhotos(files: File[]): boolean {
-  return files.every(file => PHOTO_TYPES.includes(file.type) && file.size <= MAX_PHOTO_BYTES)
+/** Whether every file is a photo the server takes: JPEG, PNG or WebP of at most `maxBytes`, a bottle photo's 10 MB unless given. */
+export function arePhotos(files: File[], maxBytes = MAX_PHOTO_BYTES): boolean {
+  return files.every(file => PHOTO_TYPES.includes(file.type) && file.size <= maxBytes)
 }
 
 /** Whether the bottle is being sold: listed, or in a running auction's lot. Such a bottle keeps its last photo (#237). */

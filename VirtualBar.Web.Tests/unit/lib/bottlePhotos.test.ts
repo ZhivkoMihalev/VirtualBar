@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_PHOTO_BYTES, arePhotos, isOnSale, isPhotoRequired, orderedPhotos } from '@/lib/bottlePhotos'
+import { MAX_PHOTO_BYTES, MAX_WISH_IMAGE_BYTES, arePhotos, isOnSale, isPhotoRequired, orderedPhotos } from '@/lib/bottlePhotos'
 import { bottle, bottlePhoto } from '../fixtures/bottles'
 import { apiError, networkError } from '../testUtils'
 
@@ -22,6 +22,15 @@ describe('bottlePhotos (#237)', () => {
     ['a photo of exactly 10 MB', [new File([new Uint8Array(MAX_PHOTO_BYTES)], 'max.png', { type: 'image/png' })], true],
   ])('takes %s: %s', (_, files, expected) => {
     expect(arePhotos(files)).toBe(expected)
+  })
+
+  it.each([
+    ['exactly its 5 MB', MAX_WISH_IMAGE_BYTES, true],
+    ['over its 5 MB', MAX_WISH_IMAGE_BYTES + 1, false],
+  ])("takes the image of a wish of %s (%i bytes): %s (#297)", (_, bytes, expected) => {
+    const file = new File([new Uint8Array(bytes)], 'wish.png', { type: 'image/png' })
+
+    expect(arePhotos([file], MAX_WISH_IMAGE_BYTES)).toBe(expected)
   })
 
   it.each([

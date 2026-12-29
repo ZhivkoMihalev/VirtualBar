@@ -7,6 +7,7 @@ using VirtualBar.Application.DTOs.WishList;
 using VirtualBar.Application.Interfaces;
 using VirtualBar.Domain.Entities;
 using VirtualBar.Infrastructure.Persistence;
+using VirtualBar.Infrastructure.Storage;
 
 namespace VirtualBar.Infrastructure.Services;
 
@@ -15,12 +16,8 @@ public sealed class WishListService(
     ICurrentUser currentUser,
     IWebHostEnvironment env) : IWishListService
 {
-    private static readonly Dictionary<string, string> AllowedImageTypes = new()
-    {
-        ["image/jpeg"] = "jpg",
-        ["image/png"] = "png",
-        ["image/webp"] = "webp",
-    };
+    /// <summary>The folder under <c>wwwroot/uploads</c> that holds the images of the wishes.</summary>
+    internal const string ImageFolder = "wishlist";
 
     public async Task<Result<List<WishListItemDto>>> GetWishListAsync(CancellationToken cancellationToken)
     {
@@ -91,20 +88,19 @@ public sealed class WishListService(
 
     public async Task<Result<string>> UploadImageAsync(IFormFile file, CancellationToken cancellationToken)
     {
-        var ext = AllowedImageTypes[file.ContentType];
+        // The extension comes from the content type the decorator checked, never from the client's file name.
+        ImageUploadTypes.TryGetExtension(file.ContentType, out var extension);
+        var fileName = $"{Guid.NewGuid()}{extension}";
 
-        var uploadsDir = Path.Combine(env.WebRootPath, "uploads", "wishlist");
-        Directory.CreateDirectory(uploadsDir);
+        var directory = UploadFolder.DirectoryOf(env, ImageFolder);
+        Directory.CreateDirectory(directory);
 
-        var fileName = $"{Guid.NewGuid()}.{ext}";
-        var filePath = Path.Combine(uploadsDir, fileName);
-
-        await using (var stream = new FileStream(filePath, FileMode.Create, FileAccess.Write, FileShare.None, bufferSize: 4096, useAsync: true))
+        await using (var stream = File.Create(Path.Combine(directory, fileName)))
         {
             await file.CopyToAsync(stream, cancellationToken);
         }
 
-        return Result<string>.Ok($"/uploads/wishlist/{fileName}");
+        return Result<string>.Ok($"{UploadFolder.UrlPrefixOf(ImageFolder)}{fileName}");
     }
 
     public async Task<Result<bool>> RemoveItemAsync(Guid itemId, CancellationToken cancellationToken)

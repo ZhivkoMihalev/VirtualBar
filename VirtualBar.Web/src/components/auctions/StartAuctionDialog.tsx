@@ -39,6 +39,9 @@ import {
 /** The bottles of an entry that are neither reserved for a buyer nor in another auction. */
 const freeOf = (bottle: Bottle) => bottle.quantity - bottle.reservedQuantity
 
+/** The name of a bottle with its product's brand (#298). */
+const nameOf = (bottle: Bottle) => withBrand(bottle.name, bottle.productBrand ?? null)
+
 interface LotRow {
   bottle: Bottle
   quantity: number
@@ -163,7 +166,7 @@ function StartAuctionForm({ bottle, onCancel }: { bottle: Bottle; onCancel: () =
               className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-primary/15 bg-primary/[0.04] p-3"
             >
               <div className="min-w-0">
-                <div className="font-heading font-semibold text-foreground">{row.bottle.name}</div>
+                <div className="font-heading font-semibold text-foreground">{nameOf(row.bottle)}</div>
                 <div className="text-xs text-muted-foreground">{t('auctions.freeOf', { count: freeOf(row.bottle) })}</div>
               </div>
               <div className="flex items-center gap-1">
@@ -173,7 +176,7 @@ function StartAuctionForm({ bottle, onCancel }: { bottle: Bottle; onCancel: () =
                   size="icon"
                   className="size-8"
                   disabled={row.quantity <= 1}
-                  aria-label={t('auctions.decrease', { name: row.bottle.name })}
+                  aria-label={t('auctions.decrease', { name: nameOf(row.bottle) })}
                   onClick={() => setQuantity(row.bottle.id, row.quantity - 1)}
                 >
                   <Minus className="size-3.5" />
@@ -185,7 +188,7 @@ function StartAuctionForm({ bottle, onCancel }: { bottle: Bottle; onCancel: () =
                   size="icon"
                   className="size-8"
                   disabled={row.quantity >= freeOf(row.bottle) || full}
-                  aria-label={t('auctions.increase', { name: row.bottle.name })}
+                  aria-label={t('auctions.increase', { name: nameOf(row.bottle) })}
                   onClick={() => setQuantity(row.bottle.id, row.quantity + 1)}
                 >
                   <Plus className="size-3.5" />
@@ -196,7 +199,7 @@ function StartAuctionForm({ bottle, onCancel }: { bottle: Bottle; onCancel: () =
                     variant="ghost"
                     size="icon"
                     className="size-8 text-destructive"
-                    aria-label={t('auctions.removeBottle', { name: row.bottle.name })}
+                    aria-label={t('auctions.removeBottle', { name: nameOf(row.bottle) })}
                     onClick={() => setRows(current => current.filter(r => r.bottle.id !== row.bottle.id))}
                   >
                     <X className="size-3.5" />
@@ -216,7 +219,7 @@ function StartAuctionForm({ bottle, onCancel }: { bottle: Bottle; onCancel: () =
               <SelectContent>
                 {candidates.map(candidate => (
                   <SelectItem key={candidate.id} value={candidate.id}>
-                    {candidate.name}
+                    {nameOf(candidate)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -242,7 +245,7 @@ function StartAuctionForm({ bottle, onCancel }: { bottle: Bottle; onCancel: () =
           value={title}
           onChange={event => setTitle(event.target.value)}
           maxLength={MAX_AUCTION_TITLE}
-          placeholder={rows.length === 1 ? withBrand(rows[0].bottle.name, rows[0].bottle.productBrand ?? null) : undefined}
+          placeholder={rows.length === 1 ? nameOf(rows[0].bottle) : undefined}
         />
         {rows.length > 1 && <span className="text-xs text-muted-foreground">{t('auctions.titleHint')}</span>}
       </div>

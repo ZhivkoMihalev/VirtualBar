@@ -42,6 +42,7 @@ import { NOTE_FIELDS, formatRelativeTime, hasAnyNote } from '../lib/reviewFormat
 import type { NoteField } from '../lib/reviewFormat'
 import { toBarcode } from '@/lib/barcode'
 import { formatMoney, formatNumber } from '@/lib/localeFormat'
+import { withBrand } from '@/lib/productName'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -1115,7 +1116,7 @@ function MakeOfferSection({ bottle }: { bottle: Bottle }) {
         <DialogContent className="w-[calc(100%-2rem)] max-w-[440px] sm:max-w-[440px]">
           <DialogHeader>
             <DialogTitle>{t('offers.offerModalTitle')}</DialogTitle>
-            <DialogDescription>{bottle.name}</DialogDescription>
+            <DialogDescription>{withBrand(bottle.name, bottle.productBrand ?? null)}</DialogDescription>
           </DialogHeader>
           <Form {...form}>
             <form onSubmit={form.handleSubmit(v => mutation.mutate(v))} className="space-y-4">
@@ -1273,6 +1274,7 @@ export default function BottleDetailPanel({
   const col = CATEGORY_COLORS[bottle.category]
   const photos = orderedPhotos(bottle.images)
   const primaryImage = photos[0]
+  const fullName = withBrand(bottle.name, bottle.productBrand ?? null)
   const galleryImages = photos.slice(1)
   const isOwner = bottle.userId === currentUserId
   // The photo open at full size (#237), null while none is.
@@ -1292,7 +1294,7 @@ export default function BottleDetailPanel({
               aria-label={t('photos.open', { number: 1 })}
               className="block size-full cursor-zoom-in focus-visible:outline-none"
             >
-              <img src={primaryImage.url} alt={bottle.name} className="size-full object-cover object-[center_top]" />
+              <img src={primaryImage.url} alt={fullName} className="size-full object-cover object-[center_top]" />
             </button>
           ) : (
             <div
@@ -1341,7 +1343,7 @@ export default function BottleDetailPanel({
               )}
             </div>
             <DialogTitle className="font-heading text-2xl font-bold leading-tight text-primary">
-              {bottle.name}
+              {withBrand(bottle.name, bottle.productBrand ?? null, bottle.distilleryName)}
             </DialogTitle>
             {bottle.distilleryName ? (
               <DialogDescription className="mt-1 text-base italic text-primary/85">
@@ -1359,7 +1361,7 @@ export default function BottleDetailPanel({
                 )}
               </DialogDescription>
             ) : (
-              <DialogDescription className="sr-only">{bottle.name}</DialogDescription>
+              <DialogDescription className="sr-only">{fullName}</DialogDescription>
             )}
           </div>
         </div>
@@ -1463,7 +1465,7 @@ export default function BottleDetailPanel({
           <CommentsSection bottle={bottle} currentUserId={currentUserId} />
         </div>
         <PhotoLightbox
-          photos={photos.map(photo => ({ url: photo.url, alt: bottle.name }))}
+          photos={photos.map(photo => ({ url: photo.url, alt: fullName }))}
           index={openPhoto}
           onIndexChange={setOpenPhoto}
         />

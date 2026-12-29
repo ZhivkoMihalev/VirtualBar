@@ -23,6 +23,13 @@ describe('productName', () => {
     expect(withBrand('Special Release Lagavulin', 'Lagavulin')).toBe('Lagavulin · Special Release Lagavulin')
   })
 
+  it('leaves out a brand that is the distillery shown beside the name, and keeps any other (#298)', () => {
+    expect(brandToShow('16 Year Old', 'Lagavulin', 'Lagavulin')).toBeNull()
+    expect(withBrand('16 Year Old', 'Lagavulin', 'Lagavulin')).toBe('16 Year Old')
+    expect(withBrand('Black Label', 'Johnnie Walker', 'Cameronbridge')).toBe('Johnnie Walker · Black Label')
+    expect(withBrand('Vida', 'Del Maguey', null)).toBe('Del Maguey · Vida')
+  })
+
   it('gives the name alone with no brand, and the brand alone with no name', () => {
     expect(brandToShow('16 Year Old', null)).toBeNull()
     expect(withBrand('16 Year Old', null)).toBe('16 Year Old')

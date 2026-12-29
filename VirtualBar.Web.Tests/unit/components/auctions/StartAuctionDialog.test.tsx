@@ -82,6 +82,25 @@ describe('StartAuctionDialog (#215)', () => {
     expect(screen.getByLabelText(bg.auctions.titleLabel)).toHaveAttribute('placeholder', title)
   })
 
+  /** The rows named "Vida" and "16 Year Old" without saying whose they are (#298). */
+  it('names the bottles of the lot, and those to add, with their brand (#298)', async () => {
+    const first = own({ name: 'Vida', productBrand: 'Del Maguey' })
+    openForm(first, [first, own({ name: '16 Year Old', productBrand: 'Lagavulin' }), own({ name: 'Home blend' })])
+
+    expect(lotRows()[0]).toHaveTextContent('Del Maguey · Vida')
+    expect(screen.getByRole('button', { name: i18n.t('auctions.increase', { name: 'Del Maguey · Vida' }) })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: bg.auctions.addBottle }))
+    await userEvent.click(await screen.findByRole('combobox', { name: bg.auctions.pickBottle }))
+    expect(screen.getByRole('option', { name: 'Home blend' })).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('option', { name: 'Lagavulin · 16 Year Old' }))
+
+    expect(lotRows()[1]).toHaveTextContent('Lagavulin · 16 Year Old')
+    expect(
+      screen.getByRole('button', { name: i18n.t('auctions.removeBottle', { name: 'Lagavulin · 16 Year Old' }) }),
+    ).toBeInTheDocument()
+  })
+
   it('does not start without the legal notice ticked', async () => {
     openForm(own())
     await fill(screen.getByLabelText(bg.auctions.startingPriceLabel), '100')

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import PhotoLightbox from '../PhotoLightbox'
 import type { AuctionItem, LightboxPhoto } from '../../types'
+import { withBrand } from '@/lib/productName'
 import { cn } from '@/lib/utils'
 
 /**
@@ -15,7 +16,7 @@ export default function LotPhotos({ items }: { items: AuctionItem[] }) {
   const [open, setOpen] = useState<number | null>(null)
 
   const photos: LightboxPhoto[] = items.flatMap(item =>
-    item.imageUrls.map((url, index) => ({ url, alt: t('photos.alt', { name: item.name, number: index + 1 }) })),
+    item.imageUrls.map((url, index) => ({ url, alt: t('photos.alt', { name: withBrand(item.name, item.productBrand), number: index + 1 }) })),
   )
   if (photos.length === 0) return null
   const current = Math.min(shown, photos.length - 1)

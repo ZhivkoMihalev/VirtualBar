@@ -37,6 +37,7 @@ import {
   remainingMs,
 } from '@/lib/auctions'
 import { formatMoney, formatNumber } from '@/lib/localeFormat'
+import { withBrand } from '@/lib/productName'
 import { cn } from '@/lib/utils'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -232,7 +233,7 @@ function AuctionView({ auction, receivedAt }: { auction: AuctionDetail; received
                         to={`/product/${item.productId}`}
                         className="font-heading font-semibold text-foreground hover:text-primary"
                       >
-                        {item.name}
+                        {withBrand(item.name, item.productBrand, item.distilleryName)}
                       </Link>
                     ) : (
                       <span className="font-heading font-semibold text-foreground">{item.name}</span>

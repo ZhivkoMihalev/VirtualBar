@@ -15,6 +15,12 @@ public sealed class AuctionItemDto
 
     public Guid? ProductId { get; set; }
 
+    /// <summary>
+    /// The brand of the bottle's catalog product (#298), or its live distillery's name; null for an unlinked bottle, one
+    /// whose product is deleted, and one whose product has neither.
+    /// </summary>
+    public string? ProductBrand { get; set; }
+
     public SpiritCategory Category { get; set; }
 
     public int? Age { get; set; }

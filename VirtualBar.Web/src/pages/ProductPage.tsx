@@ -95,7 +95,7 @@ function ProductHeader({ product }: { product: ProductDetail }) {
   const cat = CATEGORY_COLORS[product.category]
   // The brand is worth a mention only when it is not the distillery's name, and the name does not already start with it
   // ("Aperol", "Jameson 18 Year Old", #183).
-  const brand = brandToShow(product.name, product.brand !== product.distilleryName ? product.brand : null)
+  const brand = brandToShow(product.name, product.brand, product.distilleryName)
   const origin = [product.region, product.country].filter(Boolean).join(', ')
 
   return (

@@ -70,6 +70,22 @@ describe('VirtualBarScene — auctions (#215)', () => {
   })
 })
 
+describe('VirtualBarScene — the brand of a bottle (#298)', () => {
+  it("shows on the hover card, but not on the shelf's plate, which is small", () => {
+    renderWithProviders(
+      <VirtualBarScene bottles={[bottle({ name: 'Vida', productBrand: 'Del Maguey' })]} onSelect={vi.fn()} />,
+    )
+
+    const plate = screen.getByText('Vida')
+    expect(screen.queryByText('Del Maguey · Vida')).not.toBeInTheDocument()
+
+    fireEvent.mouseEnter(plate.parentElement!)
+
+    expect(screen.getByText('Del Maguey · Vida')).toBeInTheDocument()
+    expect(plate).toHaveTextContent(/^Vida$/)
+  })
+})
+
 describe('VirtualBarScene — the brass plaque (#251)', () => {
   it('carries the caskly.bar emblem next to "EST. MMXXVI", as decoration', () => {
     const { container } = renderWithProviders(<VirtualBarScene bottles={barOf(3)} onSelect={vi.fn()} />)

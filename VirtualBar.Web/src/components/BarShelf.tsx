@@ -6,6 +6,7 @@ import { Gavel } from 'lucide-react'
 import type { Bottle, SpiritCategory, BottleCondition } from '../types'
 import { CAP_COLOR, CATEGORY_COLORS, LIQUID_LEVEL } from '../lib/bottlePalette'
 import { BRAND_MARK } from '../lib/brand'
+import { withBrand } from '../lib/productName'
 
 type BottleShapeKey = 'shoulder' | 'decanter' | 'tall' | 'round' | 'crystal'
 
@@ -393,6 +394,7 @@ export function BottleCard({
   const shape = bottleShape(bottle.category, bottle.isLimited)
   const width = Math.round(shape.baseW * volumeScale(bottle.volumeMl))
 
+  const fullName = withBrand(bottle.name, bottle.productBrand ?? null)
   const facts = [
     col.label,
     bottle.volumeMl ? t('products.volumeSuffix', { volume: bottle.volumeMl }) : null,
@@ -486,9 +488,9 @@ export function BottleCard({
       }}>
         {hoverPos && createPortal(
           <div style={{ ...hoverCardStyle, left: hoverPos.x, top: hoverPos.y }}>
-            {primaryImage && <img src={primaryImage.url} alt={bottle.name} style={hoverPhotoStyle} />}
+            {primaryImage && <img src={primaryImage.url} alt={fullName} style={hoverPhotoStyle} />}
             <div style={{ marginTop: primaryImage ? 6 : 0, fontSize: 12, color: '#E8C870', lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
-              {bottle.name}
+              {fullName}
             </div>
             <div style={hoverFactsStyle}>{facts}</div>
           </div>,
@@ -506,6 +508,7 @@ export function BottleCard({
         </div>
       </div>
 
+      {/* The plate is small, so it keeps the name alone; the hover card says the brand (the owner's choice, #298). */}
       <div style={plaqueStyle}>{bottle.name}</div>
     </div>
   )

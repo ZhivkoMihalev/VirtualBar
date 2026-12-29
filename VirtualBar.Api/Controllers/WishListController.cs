@@ -39,7 +39,7 @@ public sealed class WishListController(IWishListService wishListService) : Contr
     /// <param name="request">The wish list item details. At least one of product, distillery or category is required.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <response code="200">Item added; returns the created item.</response>
-    /// <response code="400">No matching criterion provided.</response>
+    /// <response code="400">No matching criterion provided, or the image is not one uploaded for a wish.</response>
     /// <response code="404">The distillery or product does not exist.</response>
     [HttpPost]
     public async Task<IActionResult> AddItem(AddWishListItemRequest request, CancellationToken cancellationToken)

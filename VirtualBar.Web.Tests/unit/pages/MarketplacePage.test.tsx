@@ -5,9 +5,10 @@ import { getMarketplace } from '@/api/bottlesApi'
 import { getDistilleries } from '@/api/distilleriesApi'
 import { getNotifications } from '@/api/notificationsApi'
 import { searchProducts } from '@/api/productsApi'
-import { addWishListItem, getAllWishListItems, removeWishListItem } from '@/api/wishListApi'
+import { addWishListItem, getAllWishListItems, removeWishListItem, uploadWishListImage } from '@/api/wishListApi'
 import i18n from '@/i18n'
 import bg from '@/i18n/bg.json'
+import { MAX_WISH_IMAGE_BYTES } from '@/lib/bottlePhotos'
 import MarketplacePage from '@/pages/MarketplacePage'
 import type { PublicWishListItem } from '@/types'
 import { bottle, bottlePhoto } from '../fixtures/bottles'
@@ -309,6 +310,85 @@ describe('MarketplacePage — wish list by product (#51)', () => {
           imageUrl: undefined,
         }),
       )
+    })
+
+    /**
+     * The form took any address as the wish's image, and every collector who opened the wishes loaded it from there
+     * (#297). The image is now always uploaded.
+     */
+    it('takes an uploaded image and offers no field for an address (#297)', async () => {
+      const uploaded = '/uploads/wishlist/label.png'
+      vi.mocked(uploadWishListImage).mockResolvedValue({ url: uploaded })
+      const dialog = await openPublishDialog()
+      expect(within(dialog).queryByPlaceholderText(/https?:/)).not.toBeInTheDocument()
+      expect(within(dialog).queryByRole('switch')).not.toBeInTheDocument()
+      const photo = new File(['1'], 'label.png', { type: 'image/png' })
+
+      await userEvent.upload(within(dialog).getByTestId('wish-image-input'), photo)
+      expect(await within(dialog).findByRole('button', { name: bg.wishList.removeImage })).toBeInTheDocument()
+      await pickProduct(dialog)
+      await userEvent.click(within(dialog).getByRole('button', { name: bg.wishList.addBtn }))
+
+      await waitFor(() =>
+        expect(addWishListItem).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({ productId: lagavulin.id, imageUrl: uploaded }),
+        ),
+      )
+      expect(uploadWishListImage).toHaveBeenCalledExactlyOnceWith(photo)
+    })
+
+    it.each([
+      ['an SVG', new File(['<svg/>'], 'label.svg', { type: 'image/svg+xml' })],
+      ['an image over 5 MB', new File([new Uint8Array(MAX_WISH_IMAGE_BYTES + 1)], 'big.png', { type: 'image/png' })],
+    ])('refuses %s without sending it, and says which images it takes (#297)', async (_, file) => {
+      const dialog = await openPublishDialog()
+      const input = within(dialog).getByTestId('wish-image-input')
+
+      await userEvent.setup({ applyAccept: false }).upload(input, file)
+
+      expect(within(dialog).getByRole('alert')).toHaveTextContent(bg.wishList.imageInvalid)
+      expect(uploadWishListImage).not.toHaveBeenCalled()
+
+      vi.mocked(uploadWishListImage).mockResolvedValue({ url: '/uploads/wishlist/label.png' })
+      await userEvent.upload(input, new File(['1'], 'label.png', { type: 'image/png' }))
+
+      expect(await within(dialog).findByRole('button', { name: bg.wishList.removeImage })).toBeInTheDocument()
+      expect(within(dialog).queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('says so when the upload fails, and still posts the wish without an image', async () => {
+      vi.mocked(uploadWishListImage).mockRejectedValue(networkError())
+      const dialog = await openPublishDialog()
+
+      await userEvent.upload(
+        within(dialog).getByTestId('wish-image-input'),
+        new File(['1'], 'label.png', { type: 'image/png' }),
+      )
+
+      expect(await within(dialog).findByRole('alert')).toHaveTextContent(bg.wishList.uploadError)
+      await pickProduct(dialog)
+      await userEvent.click(within(dialog).getByRole('button', { name: bg.wishList.addBtn }))
+      await waitFor(() =>
+        expect(addWishListItem).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ imageUrl: undefined })),
+      )
+    })
+
+    /** Posted meanwhile, the wish would be stored without the image its collector chose. */
+    it('cannot be posted while its image is uploading', async () => {
+      let finish: (result: { url: string }) => void = () => {}
+      vi.mocked(uploadWishListImage).mockReturnValue(new Promise(resolve => (finish = resolve)))
+      const dialog = await openPublishDialog()
+
+      await userEvent.upload(
+        within(dialog).getByTestId('wish-image-input'),
+        new File(['1'], 'label.png', { type: 'image/png' }),
+      )
+
+      const post = within(dialog).getByRole('button', { name: bg.wishList.addBtn })
+      expect(post).toBeDisabled()
+      expect(within(dialog).getByRole('button', { name: bg.wishList.uploading })).toBeDisabled()
+      finish({ url: '/uploads/wishlist/label.png' })
+      await waitFor(() => expect(post).toBeEnabled())
     })
 
     /** The chip read "Точен продукт: 16 Year Old", with no brand (#159). */

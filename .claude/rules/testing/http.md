@@ -127,6 +127,8 @@ codes, JWT validation and the startup guards. They are not a place for branch co
     moves a collector's bottle and its barcode to the product that stays.
 - `Uploads/`: the six multipart upload endpoints: saved + served, wrong type and oversized refused; the temporary web
   root exists before its host (`WebRootTests`, #68)
+- `WishList/`: a wish with an outside image is refused with `400`, one with an uploaded image is shown to every collector
+  (`WishImageTests`, #297); `WishImageCleanupTests` runs the SQL of that data fix (`ClearOutsideWishImages.CleanupSql`).
 - `Flows/`: cross-user flows end to end (offer → accept → confirm receipt or cancel → notifications + badges; deal
   ratings; deals racing each other; an auction from the first bid to the rating, and parallel bids)
 - `Auctions/`: the auction endpoints (#215, `AuctionApiTests`): a start answers `201` with its page (each item's

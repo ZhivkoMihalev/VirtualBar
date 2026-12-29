@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Moq;
+using VirtualBar.Application.Common;
 using VirtualBar.Application.DTOs.WishList;
 using VirtualBar.Application.Interfaces;
 using VirtualBar.Domain.Entities;
@@ -547,23 +548,50 @@ public sealed class WishListServiceTests
         Assert.NotEqual(Guid.Empty, result.Data.Id);
     }
 
+    /// <summary>
+    /// A wish stored any address as its image, and every collector who opened the marketplace's wishes loaded it, so its
+    /// owner learned who looked and when (#297). Only an image uploaded for a wish is accepted.
+    /// </summary>
+    [Theory]
+    [InlineData("https://example.com/any.png")]
+    [InlineData("//example.com/any.png")]
+    [InlineData("data:image/png;base64,iVBORw0KGgo=")]
+    [InlineData("/uploads/bottles/someone-else.png")]
+    [InlineData("/uploads/wishlist/")]
+    [InlineData("/uploads/wishlist/../bottles/a.png")]
+    [InlineData("")]
+    public async Task AddItemAsync_WhenTheImageIsNotAWishUpload_ReturnsFailAndStoresNothing(string imageUrl)
+    {
+        var db = CreateDbContext();
+        var user = SeedUser(db);
+        var service = CreateService(db, user.Id);
+        var request = new AddWishListItemRequest { Category = SpiritCategory.Rum, ImageUrl = imageUrl };
+
+        var result = await service.AddItemAsync(request, CancellationToken.None);
+
+        Assert.False(result.Success);
+        Assert.Equal(ErrorCode.Validation, result.ErrorCode);
+        Assert.Equal("The image must be an image uploaded for a wish.", result.Error);
+        Assert.Empty(await db.WishListItems.ToListAsync());
+    }
+
     [Fact]
-    public async Task AddItemAsync_WhenImageUrlProvided_StoresImageUrl()
+    public async Task AddItemAsync_WhenTheImageIsAWishUpload_StoresIt()
     {
         var db = CreateDbContext();
         var user = SeedUser(db);
         var distillery = SeedDistillery(db, "Bowmore");
         var service = CreateService(db, user.Id);
-        var request = new AddWishListItemRequest { DistilleryId = distillery.Id, ImageUrl = "https://example.com/img.jpg" };
+        var request = new AddWishListItemRequest { DistilleryId = distillery.Id, ImageUrl = "/uploads/wishlist/img.jpg" };
 
         var result = await service.AddItemAsync(request, CancellationToken.None);
 
         Assert.True(result.Success);
         Assert.NotNull(result.Data);
-        Assert.Equal("https://example.com/img.jpg", result.Data.ImageUrl);
+        Assert.Equal("/uploads/wishlist/img.jpg", result.Data.ImageUrl);
 
         var stored = await db.WishListItems.SingleAsync();
-        Assert.Equal("https://example.com/img.jpg", stored.ImageUrl);
+        Assert.Equal("/uploads/wishlist/img.jpg", stored.ImageUrl);
     }
 
     [Fact]

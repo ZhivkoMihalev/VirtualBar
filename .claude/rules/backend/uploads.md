@@ -30,16 +30,13 @@ paths:
   address.
 - **The client's file name is never used.** The stored name is a new GUID with the extension of the checked content type
   (`ImageUploadTypes.TryGetExtension`), so nobody can store an `.html`.
-- The exception: `WishListValidationDecorator` and `WishListService` each keep a list of the same types of their own. New
-  code uses `ImageUploadTypes`.
 
 ## An address of an image
 - **A request never brings an address that is stored as it came:** an image from another site would make every viewer's
-  browser load it (#131). Take the id of the thing whose image it is (`LinkImageRequest.ProductId`), or accept only an
+  browser load it (#131, #297). Take the id of the thing whose image it is (`LinkImageRequest.ProductId`), or accept only an
   upload of ours with `UploadFolder.IsFileUrl`.
 - **An address becomes a file only through `UploadFolder.FilePathOf`** (`BottleUploads.FilePathOf` for bottles). It gives
   null for anything outside the folder, such as a path with `..`, so nothing else is read or deleted (#134).
-- Known gap: #297. A wish stores any address it is sent, and every collector who opens "Търсене" loads it.
 
 ## Removing a file
 - Only a deleted bottle image and a deleted distillery photo remove their file. A replaced avatar, cover, product image
@@ -53,4 +50,4 @@ paths:
 - It joins the `Endpoint` enum and the theories in `VirtualBar.HttpTests/Uploads/UploadTests.cs`
   (`.claude/rules/testing/http.md`).
 - Its form offers only the three types and checks the file before sending it, as `arePhotos` in
-  `src/lib/bottlePhotos.ts` does for the bottle panel and the add form (#299).
+  `src/lib/bottlePhotos.ts` does for the bottle panel, the add form (#299) and, with its own limit, the wish form (#297).

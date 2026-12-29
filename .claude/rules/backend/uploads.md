@@ -53,4 +53,4 @@ paths:
 - It joins the `Endpoint` enum and the theories in `VirtualBar.HttpTests/Uploads/UploadTests.cs`
   (`.claude/rules/testing/http.md`).
 - Its form offers only the three types and checks the file before sending it, as `arePhotos` in
-  `src/lib/bottlePhotos.ts` does for the bottle panel.
+  `src/lib/bottlePhotos.ts` does for the bottle panel and the add form (#299).

@@ -13,6 +13,7 @@ import { getMyProgress } from '../api/badgesApi'
 import { getMyProductRequests, withdrawProductRequest } from '../api/productRequestsApi'
 import type { ProductRequest, ProductRequestStatus, UpdatedProfile } from '../types'
 import { CATEGORY_COLORS } from '../lib/bottlePalette'
+import { PHOTO_TYPES } from '../lib/bottlePhotos'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
@@ -241,7 +242,7 @@ export default function ProfilePage() {
             <input
               ref={fileRef}
               type="file"
-              accept="image/*"
+              accept={PHOTO_TYPES.join(',')}
               className="hidden"
               onChange={e => handleAvatarChange(e.target.files?.[0] ?? null)}
             />

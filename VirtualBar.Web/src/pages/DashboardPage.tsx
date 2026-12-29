@@ -20,6 +20,7 @@ import { getCollectionValue } from '../api/pricesApi'
 import type { Bottle, SpiritCategory, AddBottlePayload, BarcodeLookup, BarcodeSuggestion, Product } from '../types'
 import { BottleSvg, VirtualBarScene } from '../components/BarShelf'
 import { CATEGORY_COLORS } from '../lib/bottlePalette'
+import { PHOTO_TYPES, arePhotos } from '../lib/bottlePhotos'
 import BarcodeScannerDialog from '../components/BarcodeScannerDialog'
 import BottleDetailPanel from '../components/BottleDetailPanel'
 import DistillerySelect from '../components/DistillerySelect'
@@ -97,7 +98,8 @@ function StatItem({ value, label }: { value: number; label: string }) {
   )
 }
 
-function AddBottlePanel({ onSuccess }: { onSuccess: () => void }) {
+/** `onAdded` hears of every bottle that was added, and whether its photo failed after that (#299). */
+function AddBottlePanel({ onAdded }: { onAdded: (photoFailed: boolean) => void }) {
   const { t } = useTranslation()
   const schema = useMemo(() => makeSchema(t), [t])
 
@@ -132,6 +134,7 @@ function AddBottlePanel({ onSuccess }: { onSuccess: () => void }) {
 
   const [imageFile, setImageFile] = useState<File | null>(null)
   const [imagePreview, setImagePreview] = useState<string | null>(null)
+  const [imageRefused, setImageRefused] = useState(false)
   const [productImageUrl, setProductImageUrl] = useState<string | null>(null)
   const [linkedProduct, setLinkedProduct] = useState<Product | null>(null)
   const [linkedIdentity, setLinkedIdentity] = useState<string | null>(null)
@@ -169,6 +172,10 @@ function AddBottlePanel({ onSuccess }: { onSuccess: () => void }) {
 
   const handleImageChange = (file: File | null) => {
     if (!file) return
+    // A photo the API would refuse is refused here: by then the bottle would already be in the bar (#299).
+    const refused = !arePhotos([file])
+    setImageRefused(refused)
+    if (refused) return
     setImageFile(file)
     setProductImageUrl(null)
     setImagePreview(URL.createObjectURL(file))
@@ -267,14 +274,20 @@ function AddBottlePanel({ onSuccess }: { onSuccess: () => void }) {
   const mutation = useMutation({
     mutationFn: async (payload: AddBottlePayload) => {
       const bottle = await addBottle(payload)
-      if (imageFile) {
-        await uploadBottleImage(bottle.id, imageFile)
-      } else if (activeProduct && activeProductImageUrl) {
-        await linkBottleImage(bottle.id, activeProduct.id)
+      // The bottle is in the bar from here on: a failed photo must not read as a failed adding, or a second try adds
+      // the bottle twice (#299).
+      try {
+        if (imageFile) {
+          await uploadBottleImage(bottle.id, imageFile)
+        } else if (activeProduct && activeProductImageUrl) {
+          await linkBottleImage(bottle.id, activeProduct.id)
+        }
+        return { photoFailed: false }
+      } catch {
+        return { photoFailed: true }
       }
-      return bottle
     },
-    onSuccess: () => onSuccess(),
+    onSuccess: ({ photoFailed }) => onAdded(photoFailed),
     onError: () => form.setError('root', { message: t('addBottle.error') }),
   })
 
@@ -312,7 +325,7 @@ function AddBottlePanel({ onSuccess }: { onSuccess: () => void }) {
             e.preventDefault()
             setDropHover(false)
             const file = e.dataTransfer.files[0]
-            if (file && file.type.startsWith('image/')) handleImageChange(file)
+            if (file) handleImageChange(file)
           }}
           onClick={() => document.getElementById('bottle-image-input')?.click()}
           className={cn(
@@ -343,10 +356,18 @@ function AddBottlePanel({ onSuccess }: { onSuccess: () => void }) {
         <input
           id="bottle-image-input"
           type="file"
-          accept="image/jpeg,image/png,image/webp,image/gif"
+          accept={PHOTO_TYPES.join(',')}
           className="hidden"
-          onChange={e => handleImageChange(e.target.files?.[0] ?? null)}
+          onChange={e => {
+            handleImageChange(e.target.files?.[0] ?? null)
+            e.target.value = ''
+          }}
         />
+        {imageRefused && (
+          <p role="alert" className="mt-2 text-sm text-destructive">
+            {t('bottle.photoInvalid')}
+          </p>
+        )}
 
         <div className="mt-4 flex justify-center">
           <div className="w-[50px]">
@@ -694,7 +715,7 @@ function AddBottlePanel({ onSuccess }: { onSuccess: () => void }) {
             </div>
           )}
 
-          <Button type="submit" size="lg" className="h-10 w-full" disabled={mutation.isPending}>
+          <Button type="submit" size="lg" className="h-10 w-full" disabled={mutation.isPending || mutation.isSuccess}>
             {mutation.isPending ? t('addBottle.submitting') : t('addBottle.submit')}
           </Button>
         </form>
@@ -708,6 +729,7 @@ export default function DashboardPage() {
   const { user } = useAuth()
   const queryClient = useQueryClient()
   const [addOpen, setAddOpen] = useState(false)
+  const [photoFailed, setPhotoFailed] = useState(false)
   const [selectedBottle, setSelectedBottle] = useState<Bottle | null>(null)
   const [activeCategory, setActiveCategory] = useState<SpiritCategory | null>(null)
 
@@ -745,6 +767,17 @@ export default function DashboardPage() {
     },
   })
 
+  // The message about the last bottle's photo ends with the next step: a new bottle, or opening one to add the photo.
+  const openAddForm = () => {
+    setPhotoFailed(false)
+    setAddOpen(true)
+  }
+
+  const openBottle = (bottle: Bottle) => {
+    setPhotoFailed(false)
+    setSelectedBottle(bottle)
+  }
+
   const asOfDate = useMemo(() => formatDate(new Date(), i18n.language), [i18n.language])
 
   const displayedBottles = useMemo(
@@ -781,8 +814,17 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          <Button onClick={() => setAddOpen(true)}>{t('dashboard.addBottle')}</Button>
+          <Button onClick={openAddForm}>{t('dashboard.addBottle')}</Button>
         </div>
+
+        {photoFailed && (
+          <div
+            role="alert"
+            className="mb-8 rounded-md border border-destructive/40 bg-card px-4 py-3 text-sm text-destructive"
+          >
+            {t('addBottle.photoFailed')}
+          </div>
+        )}
 
         {bottles.length > 0 && (
           <Card className="mb-8">
@@ -839,7 +881,7 @@ export default function DashboardPage() {
         {!isLoading && bottles.length > 0 && (
           <VirtualBarScene
             bottles={displayedBottles}
-            onSelect={setSelectedBottle}
+            onSelect={openBottle}
             onReorder={activeCategory ? undefined : ids => reorderMutation.mutate(ids)}
           />
         )}
@@ -873,7 +915,7 @@ export default function DashboardPage() {
             <p className="mx-auto mb-7 max-w-sm text-xl italic text-primary/90">
               {t('dashboard.emptySubtitle')}
             </p>
-            <Button variant="outline" onClick={() => setAddOpen(true)}>
+            <Button variant="outline" onClick={openAddForm}>
               {t('dashboard.emptyButton')}
             </Button>
           </div>
@@ -890,12 +932,13 @@ export default function DashboardPage() {
             <SheetDescription className="sr-only">{t('addBottle.title')}</SheetDescription>
           </SheetHeader>
           <AddBottlePanel
-            onSuccess={() => {
+            onAdded={photoFailed => {
               queryClient.invalidateQueries({ queryKey: ['bottles', user?.id] })
               // The value card's counts are physical bottles, so a new stack moves them too.
               queryClient.invalidateQueries({ queryKey: ['collectionValue', user?.id] })
               // An unmatched bottle files a catalog request server-side — refresh "My requests".
               queryClient.invalidateQueries({ queryKey: ['productRequests', 'mine'] })
+              setPhotoFailed(photoFailed)
               setAddOpen(false)
             }}
           />

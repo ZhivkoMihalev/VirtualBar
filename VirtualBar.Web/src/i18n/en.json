@@ -160,6 +160,7 @@
     "description": "Description",
     "descriptionPlaceholder": "Tasting notes, provenance…",
     "error": "Something went wrong. Please try again.",
+    "photoFailed": "The bottle was added, but its photo was not uploaded. Open the bottle and add the photo there.",
     "submit": "Add to Collection",
     "submitting": "Adding…",
     "vintage": "Vintage",

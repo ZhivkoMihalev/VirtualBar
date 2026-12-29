@@ -1,7 +1,7 @@
 import { isAxiosError } from 'axios'
 import type { ApiErrorBody, Bottle, BottleImage } from '../types'
 
-/** The types a bottle photo may have, as `ImageUploadTypes` on the server allows them. */
+/** The types an uploaded image may have, as `ImageUploadTypes` on the server allows them for every upload. */
 export const PHOTO_TYPES = ['image/jpeg', 'image/png', 'image/webp']
 
 /** The largest bottle photo the server takes: 10 MB. */

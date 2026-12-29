@@ -7,6 +7,7 @@ import { createNewsPost, deleteNewsPost } from '@/api/newsApi'
 import { getNotifications } from '@/api/notificationsApi'
 import i18n from '@/i18n'
 import bg from '@/i18n/bg.json'
+import { PHOTO_TYPES } from '@/lib/bottlePhotos'
 import HomePage from '@/pages/HomePage'
 import type { FeedItem } from '@/types'
 import { forSaleItem, reviewedItem } from '../fixtures/feed'
@@ -332,6 +333,12 @@ describe('HomePage — the news form asks for what the API requires (#157)', () 
     expect(vi.mocked(createNewsPost).mock.calls[0][0].translations).toEqual([
       { languageCode: 'bg', title: 'Фестивал на Айла', content: 'Три дни на Айла.' },
     ])
+  })
+
+  it('offers only the types of image the API takes for the cover (#299)', async () => {
+    await openNewPostForm()
+
+    expect(document.querySelector('input[type="file"]')).toHaveAttribute('accept', PHOTO_TYPES.join(','))
   })
 })
 

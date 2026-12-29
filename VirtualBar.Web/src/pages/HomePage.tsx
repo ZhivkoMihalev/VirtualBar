@@ -18,6 +18,7 @@ import {
 } from '../api/newsApi'
 import { getFeed } from '../api/feedApi'
 import type { CreateNewsPostPayload, DistilleryLink, FeedItem, NewsPost } from '../types'
+import { PHOTO_TYPES } from '../lib/bottlePhotos'
 import { feedItemKey, uniqueFeedItems } from '../lib/feedItems'
 import { formatDate, formatMoney, LONG_DATE, TWO_DECIMALS } from '@/lib/localeFormat'
 import { brandToShow, withBrand } from '@/lib/productName'
@@ -463,7 +464,7 @@ function PostFormSheetBody({
               <input
                 ref={coverInputRef}
                 type="file"
-                accept="image/jpeg,image/png,image/webp,image/gif"
+                accept={PHOTO_TYPES.join(',')}
                 className="hidden"
                 onChange={handleCoverUpload}
                 disabled={coverUploading}

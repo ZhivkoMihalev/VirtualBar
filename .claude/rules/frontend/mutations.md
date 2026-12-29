@@ -23,8 +23,10 @@ Every action a collector starts can fail, and they must see it. #257 found five 
 ## Two requests in one action
 When the first one succeeded and the second failed, the first is done: say what did not work, and never offer to repeat
 the whole action.
-- Known gap: #299. The add form saves the bottle and then its photo. When the photo fails it asks to try again, and a
-  second try adds the bottle twice.
+- The add form saves the bottle and then its photo. When the photo fails, `AddBottlePanel` reports the bottle as added,
+  the form closes, and the bar says that the photo is missing and where to add it (`addBottle.photoFailed`). It used to
+  ask to try again, and a second try added the bottle twice (#299).
+- What can be checked is checked before the first request: the form itself refuses a file the API would refuse.
 
 ## Silent on purpose
 Only what the collector did not ask for and the next refresh corrects: marking a message as read (`ChatWidget`) and

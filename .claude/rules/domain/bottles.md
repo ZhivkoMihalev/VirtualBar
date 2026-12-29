@@ -246,6 +246,8 @@ goes last in the gallery (`SortOrder`).
   - Without a photo the sale shows "Добави снимка…" (`bottle.photoRequiredToSell`) instead of its form, and
     "Пусни на аукцион" is disabled with `bottle.photoRequiredToAuction` under it.
   - On a bottle for sale or on auction with one photo left, the section says it stays (`bottle.keepLastPhoto`).
+- **The add form** takes one photo, chosen or dropped, and refuses a file the same way (`bottle.photoInvalid`, #299).
+  When the photo fails after the bottle was saved: `.claude/rules/frontend/mutations.md`.
 
 ## BottleLike
 Composite PK: `(BottleId, UserId)`. No `BaseEntity`.

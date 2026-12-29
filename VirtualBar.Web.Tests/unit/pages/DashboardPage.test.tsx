@@ -1,13 +1,14 @@
-import { screen } from '@testing-library/react'
+import { fireEvent, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { addBottle, getBottlesByUser, linkBottleImage, lookupBarcode } from '@/api/bottlesApi'
+import { addBottle, getBottlesByUser, linkBottleImage, lookupBarcode, uploadBottleImage } from '@/api/bottlesApi'
 import { getDistilleries } from '@/api/distilleriesApi'
 import { getNotifications } from '@/api/notificationsApi'
 import { getCollectionValue } from '@/api/pricesApi'
 import { searchProducts } from '@/api/productsApi'
 import i18n from '@/i18n'
 import bg from '@/i18n/bg.json'
+import { PHOTO_TYPES } from '@/lib/bottlePhotos'
 import DashboardPage from '@/pages/DashboardPage'
 import type { BarcodeLookup, BarcodeSuggestion, Product } from '@/types'
 import { cameraReads, setCameraSupported } from '../fakeCamera'
@@ -398,6 +399,120 @@ describe('DashboardPage: the image of a catalog product', () => {
     )
     expect(addBottle).toHaveBeenCalled()
     expect(linkBottleImage).not.toHaveBeenCalled()
+  })
+})
+
+/**
+ * Adding a bottle with a photo is two requests. When the second one failed, the form asked to try again although the
+ * bottle was already in the bar, and a second press added it twice (#299).
+ */
+describe('DashboardPage: the photo of a new bottle (#299)', () => {
+  const PHOTO = new File(['1'], 'label.png', { type: 'image/png' })
+
+  // jsdom cannot make an address for a file, which the preview shows.
+  beforeEach(() => {
+    URL.createObjectURL = () => 'blob:preview'
+  })
+
+  const photoInput = () => document.querySelector<HTMLInputElement>('#bottle-image-input')!
+
+  const submit = () => userEvent.click(screen.getByRole('button', { name: bg.addBottle.submit }))
+
+  /** Resolves once the form has closed, which it does only for a bottle that was added. */
+  const formCloses = () =>
+    vi.waitFor(() => expect(screen.queryByRole('button', { name: bg.addBottle.submit })).not.toBeInTheDocument())
+
+  it('uploads the chosen photo to the bottle it added', async () => {
+    vi.mocked(uploadBottleImage).mockResolvedValue()
+    await openAddForm()
+
+    await userEvent.upload(photoInput(), PHOTO)
+    expect(screen.getByAltText('preview')).toHaveAttribute('src', 'blob:preview')
+    await fill(screen.getByLabelText(bg.addBottle.name), 'Lagavulin 16')
+    await submit()
+
+    await formCloses()
+    const saved = await vi.mocked(addBottle).mock.results[0].value
+    expect(uploadBottleImage).toHaveBeenCalledExactlyOnceWith(saved.id, PHOTO)
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it('closes the form when the photo fails after the bottle was added, and says the photo is missing', async () => {
+    vi.mocked(uploadBottleImage).mockRejectedValue(apiError(400, { error: 'English text' }))
+    await openAddForm()
+
+    await userEvent.upload(photoInput(), PHOTO)
+    await fill(screen.getByLabelText(bg.addBottle.name), 'Lagavulin 16')
+    await submit()
+
+    await formCloses()
+    expect(screen.getByRole('alert')).toHaveTextContent(bg.addBottle.photoFailed)
+    expect(addBottle).toHaveBeenCalledTimes(1)
+    // The shelf is read again, so the bottle shows.
+    expect(vi.mocked(getBottlesByUser).mock.calls.length).toBeGreaterThan(1)
+
+    await userEvent.click(screen.getByRole('button', { name: bg.dashboard.addBottle }))
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+  })
+
+  it("closes the form when the catalog's image fails after the bottle was added", async () => {
+    const rum = catalogProduct({ category: 'Rum', barcode: BARCODE, imageUrl: 'https://images.example.test/rum.png' })
+    vi.mocked(lookupBarcode).mockResolvedValue(fromCatalog(rum))
+    vi.mocked(linkBottleImage).mockRejectedValue(apiError(500))
+    await openAddForm()
+
+    await findByBarcode(BARCODE)
+    expect(await screen.findByText(bg.addBottle.barcodeSuccess)).toBeInTheDocument()
+    await submit()
+
+    await formCloses()
+    expect(screen.getByRole('alert')).toHaveTextContent(bg.addBottle.photoFailed)
+    expect(addBottle).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the form and what was typed when the bottle itself was not added', async () => {
+    await openAddForm()
+    vi.mocked(addBottle).mockRejectedValue(apiError(500))
+
+    await userEvent.upload(photoInput(), PHOTO)
+    await fill(screen.getByLabelText(bg.addBottle.name), 'Lagavulin 16')
+    await submit()
+
+    expect(await screen.findByText(bg.addBottle.error)).toBeInTheDocument()
+    expect(screen.getByLabelText(bg.addBottle.name)).toHaveValue('Lagavulin 16')
+    expect(uploadBottleImage).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['a GIF', new File(['1'], 'label.gif', { type: 'image/gif' })],
+    ['an SVG', new File(['<svg/>'], 'label.svg', { type: 'image/svg+xml' })],
+    ['a photo over 10 MB', new File([new Uint8Array(10 * 1024 * 1024 + 1)], 'huge.png', { type: 'image/png' })],
+  ])('refuses %s, chosen or dropped, before anything is sent', async (_, file) => {
+    await openAddForm()
+
+    // The browser's "all files" filter lets any file through `accept`, and so does this.
+    await userEvent.setup({ applyAccept: false }).upload(photoInput(), file)
+    expect(screen.getByRole('alert')).toHaveTextContent(bg.bottle.photoInvalid)
+    expect(screen.queryByAltText('preview')).not.toBeInTheDocument()
+
+    // A photo the API takes clears the message, and a refused one dropped after it brings the message back.
+    const dropZone = screen.getByText(bg.addBottle.clickOrDrag)
+    fireEvent.drop(dropZone, { dataTransfer: { files: [PHOTO] } })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    fireEvent.drop(screen.getByAltText('preview'), { dataTransfer: { files: [file] } })
+    expect(screen.getByRole('alert')).toHaveTextContent(bg.bottle.photoInvalid)
+
+    // The good photo chosen before it stays, and it is the one that is sent.
+    await fill(screen.getByLabelText(bg.addBottle.name), 'Lagavulin 16')
+    await submit()
+    await formCloses()
+    expect(vi.mocked(uploadBottleImage).mock.calls.map(call => call[1])).toEqual([PHOTO])
+  })
+
+  it('offers only the types the API takes', async () => {
+    await openAddForm()
+
+    expect(photoInput()).toHaveAttribute('accept', PHOTO_TYPES.join(','))
   })
 })
 

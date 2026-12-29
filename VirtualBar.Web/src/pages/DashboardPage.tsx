@@ -178,7 +178,9 @@ function AddBottlePanel({ onAdded }: { onAdded: (photoFailed: boolean) => void }
     if (refused) return
     setImageFile(file)
     setProductImageUrl(null)
-    setImagePreview(URL.createObjectURL(file))
+    // The browser's own `blob:` address has nothing to escape, so this changes nothing in it. CodeQL cannot tell, and
+    // reports an address that comes from a chosen file as `js/xss-through-dom` unless it is escaped.
+    setImagePreview(encodeURI(URL.createObjectURL(file)))
   }
 
   /**

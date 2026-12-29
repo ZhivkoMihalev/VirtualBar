@@ -427,6 +427,7 @@ describe('DashboardPage: the photo of a new bottle (#299)', () => {
     await openAddForm()
 
     await userEvent.upload(photoInput(), PHOTO)
+    expect(screen.getByAltText('preview')).toHaveAttribute('src', 'blob:preview')
     await fill(screen.getByLabelText(bg.addBottle.name), 'Lagavulin 16')
     await submit()
 

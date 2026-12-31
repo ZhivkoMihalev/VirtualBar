@@ -586,6 +586,9 @@ export function Shelf({
           gap: 22,
           padding: '0 40px',
           overflowX: 'auto',
+          // Without this the reflections below the row give it room to scroll down too, and the wheel moved the bottles
+          // instead of the page (#306).
+          overflowY: 'hidden',
           scrollbarWidth: 'none',
           msOverflowStyle: 'none',
         }}

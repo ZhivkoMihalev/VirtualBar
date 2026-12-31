@@ -86,7 +86,8 @@ paths:
   БАР" (`DashboardPage`).
   - Shelves of eight bottles in the bar's order, as many as the bar needs and never fewer than two (#155). Two shelves
     keep the scene at 560 px; each further shelf adds 205 px.
-  - A shelf wider than the screen scrolls sideways, its scrollbar hidden, so a phone reaches every bottle.
+  - A shelf wider than the screen scrolls sideways, its scrollbar hidden, so a phone reaches every bottle. It scrolls
+    only sideways: the wheel, or a finger moving up or down, scrolls the page (#306).
   - With `onReorder` (the owner's bar, not while a category is chosen) a bottle dragged onto another takes its place,
     across every shelf; dropped on a shelf's empty space it goes last.
   - The bottles rise in one after another: the first 16 staggered, the rest together with the 16th.
@@ -95,7 +96,6 @@ paths:
     auction (`role="img"`, "На аукцион", #215) on the left, the diamond of a limited edition on the right. At the top of
     the slot the row cut them off, and on the lower shelves they stood among the labels of the shelf above (#303);
     `e2e/bar-shelf.spec.ts` measures them on a desktop and a phone.
-  - Known gap: #306. The mouse wheel over a shelf scrolls the shelf instead of the page.
   - Known gap: #307. A bottle does not rise when pointed at, or when another is dragged onto it.
   - The brass plaque under the shelves shows the mark (`BRAND_MARK`, a decoration with an empty `alt`) before
     "EST. MMXXVI" (#251).

@@ -143,3 +143,38 @@ for (const viewport of VIEWPORTS) {
     }
   })
 }
+
+/** How far the page and the first shelf have scrolled. */
+function scrolled(page: Page): Promise<{ page: number; shelfDown: number; shelfSideways: number }> {
+  return page.evaluate(() => {
+    const shelf = document.querySelector('.vb-shelf-row')!
+    return { page: window.scrollY, shelfDown: shelf.scrollTop, shelfSideways: shelf.scrollLeft }
+  })
+}
+
+/**
+ * The reflections under the bottles gave a shelf room to scroll down, so the wheel moved the bottles off their shelf and
+ * left the page where it was (#306). On a narrow screen the shelf still has to scroll sideways to reach every bottle.
+ */
+test('the mouse wheel over a shelf scrolls the page, and sideways the shelf (#306)', async ({ openAs }) => {
+  const { owner, topShelf } = await barWithReviewedBottleOnSecondShelf()
+  const page = await openAs(null)
+  await page.setViewportSize({ width: 700, height: 600 })
+  await page.goto(`/bar/${owner.id}`)
+  // The newest bottle stands first, so the last one added is on the screen at any width.
+  const first = page.getByText(topShelf[topShelf.length - 1], { exact: true }).first()
+  await expect(first).toBeVisible()
+  await bottlesStandStill(page)
+  await first.hover()
+  const before = await scrolled(page)
+
+  await page.mouse.wheel(0, 100)
+  await expect.poll(async () => (await scrolled(page)).page, { message: 'the page scrolls' }).toBeGreaterThan(before.page)
+  expect((await scrolled(page)).shelfDown, 'the bottles stay on their shelf').toBe(0)
+
+  await first.hover()
+  await page.mouse.wheel(100, 0)
+  await expect
+    .poll(async () => (await scrolled(page)).shelfSideways, { message: 'the shelf scrolls sideways' })
+    .toBeGreaterThan(before.shelfSideways)
+})

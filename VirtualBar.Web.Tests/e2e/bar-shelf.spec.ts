@@ -178,3 +178,63 @@ test('the mouse wheel over a shelf scrolls the page, and sideways the shelf (#30
     .poll(async () => (await scrolled(page)).shelfSideways, { message: 'the shelf scrolls sideways' })
     .toBeGreaterThan(before.shelfSideways)
 })
+
+/**
+ * The animation a bottle appears with kept its last frame, which won over the styles of the bottle: it never rose when
+ * pointed at or when another was dragged onto it, and the dragged one never faded (#307).
+ */
+test.describe('a bottle on the shelf answers the pointer (#307)', () => {
+  /** The place of a bottle in the shelf's row: the drawing, its first `svg`. */
+  const bottleBox = (page: Page, index: number) =>
+    boxOf(page.locator('.vb-shelf-row').first().locator('> div').nth(index).locator('svg').first())
+
+  test('it rises, whole, while the pointer is over it, its label included', async ({ openAs }) => {
+    const owner = await registerCollector('rise')
+    // A limited litre is the tallest bottle a shelf holds, so the first to be cut off by its row.
+    const bottle = await createBottle(owner, { name: uniqueName('tall'), isLimited: true, volumeMl: 1000 })
+    const page = await openAs(null)
+    await page.goto(`/bar/${owner.id}`)
+    const label = page.getByText(bottle.name, { exact: true }).first()
+    await expect(label).toBeVisible()
+    await label.scrollIntoViewIfNeeded()
+    await bottlesStandStill(page)
+    const atRest = await bottleBox(page, 0)
+    const labelBox = await boxOf(label)
+
+    await label.hover()
+    await expect.poll(async () => (await bottleBox(page, 0)).y, { message: 'the bottle rises' }).toBeLessThan(atRest.y - 4)
+    const row = await boxOf(page.locator('.vb-shelf-row').first())
+    expect((await bottleBox(page, 0)).y, 'the row does not cut its cap').toBeGreaterThanOrEqual(row.y)
+
+    // The label's lower edge, where the bottle rising from under the pointer would drop again, and rise, without end.
+    await page.mouse.move(labelBox.x + labelBox.width / 2, labelBox.y + labelBox.height - 1)
+    for (let i = 0; i < 6; i++) {
+      await page.waitForTimeout(80)
+      expect((await bottleBox(page, 0)).y, 'the bottle stays up').toBeLessThan(atRest.y - 4)
+    }
+
+    await page.mouse.move(5, 5)
+    await expect.poll(async () => (await bottleBox(page, 0)).y, { message: 'the bottle stands again' }).toBeCloseTo(atRest.y, 0)
+  })
+
+  test('the one another is dragged onto rises, and the dragged one fades', async ({ openAs }) => {
+    const owner = await registerCollector('drag')
+    for (const name of ['second', 'first']) await createBottle(owner, { name: uniqueName(name) })
+    const page = await openAs(owner)
+    await page.goto('/dashboard')
+    const cards = page.locator('.vb-shelf-row').first().locator('> div')
+    await expect(cards).toHaveCount(2)
+    await bottlesStandStill(page)
+    const atRest = await bottleBox(page, 1)
+
+    const dataTransfer = await page.evaluateHandle(() => new DataTransfer())
+    await cards.nth(0).dispatchEvent('dragstart', { dataTransfer })
+    await cards.nth(1).dispatchEvent('dragover', { dataTransfer })
+
+    await expect.poll(async () => (await bottleBox(page, 1)).y, { message: 'the target rises' }).toBeLessThan(atRest.y - 4)
+    await expect(cards.nth(0)).toHaveCSS('opacity', '0.35')
+
+    await cards.nth(0).dispatchEvent('dragend', { dataTransfer })
+    await expect(cards.nth(0)).toHaveCSS('opacity', '1')
+  })
+})

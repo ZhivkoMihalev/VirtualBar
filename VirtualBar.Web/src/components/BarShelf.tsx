@@ -317,15 +317,48 @@ const quantityBadgeStyle: CSSProperties = {
   boxShadow: '0 0 8px rgba(201,168,76,0.35)',
 }
 
-/** The gavel over a bottle on a running auction (#215), next to the for-sale dot. */
-const auctionMarkStyle: CSSProperties = {
+// The small marks of a bottle stand beside its neck, below the cap, where every shape and size leaves room. At the top of
+// the slot the row of the shelf cut them off, and from the second shelf on they stood among the name labels of the shelf
+// above, like the score badge once did (#206, #303).
+const markStyle: CSSProperties = {
   position: 'absolute',
-  top: -2,
-  left: 26,
+  top: 10,
+  height: 11,
+  zIndex: 5,
+}
+
+/** Left of the neck: the for-sale dot, then the gavel. */
+const leftMarksStyle: CSSProperties = {
+  ...markStyle,
+  right: 'calc(50% + 12px)',
+  display: 'flex',
+  alignItems: 'center',
+  gap: 4,
+}
+
+const forSaleDotStyle: CSSProperties = {
+  width: 7,
+  height: 7,
+  borderRadius: '50%',
+  background: '#4A9A6A',
+  boxShadow: '0 0 6px rgba(74,154,106,0.9)',
+}
+
+/** The gavel of a bottle on a running auction (#215). */
+const auctionMarkStyle: CSSProperties = {
   display: 'flex',
   color: '#E8C870',
   filter: 'drop-shadow(0 0 4px rgba(201,168,76,0.8))',
-  zIndex: 5,
+}
+
+/** Right of the neck: the diamond of a limited edition. */
+const limitedMarkStyle: CSSProperties = {
+  ...markStyle,
+  left: 'calc(50% + 12px)',
+  fontSize: 10,
+  lineHeight: '11px',
+  color: '#E8C870',
+  textShadow: '0 0 6px rgba(201,168,76,0.8)',
 }
 
 const hoverPhotoStyle: CSSProperties = {
@@ -444,18 +477,6 @@ export function BottleCard({
         zIndex: hover ? 30 : 1,
       }}
     >
-      {bottle.isLimited && (
-        <span style={{ position: 'absolute', top: -2, right: 10, fontSize: 10, color: '#E8C870', textShadow: '0 0 6px rgba(201,168,76,0.8)', zIndex: 5 }}>◆</span>
-      )}
-      {bottle.isForSale && (
-        <span style={{ position: 'absolute', top: 2, left: 14, width: 7, height: 7, borderRadius: '50%', background: '#4A9A6A', boxShadow: '0 0 6px rgba(74,154,106,0.9)', zIndex: 5 }} />
-      )}
-      {/* On a running auction (#215): the bottle's panel links the auction. */}
-      {bottle.auctionId && (
-        <span role="img" aria-label={t('bottle.onAuction')} title={t('bottle.onAuction')} style={auctionMarkStyle}>
-          <Gavel aria-hidden size={11} />
-        </span>
-      )}
       {bottle.quantity > 1 && (
         <span style={quantityBadgeStyle} title={t('bottle.quantityOwned', { count: bottle.quantity })}>
           ×{bottle.quantity}
@@ -499,6 +520,16 @@ export function BottleCard({
 
         <div style={{ position: 'relative', width }}>
           <BottleSvg category={bottle.category} condition={bottle.condition} isLimited={bottle.isLimited} />
+          <div style={leftMarksStyle}>
+            {bottle.isForSale && <span style={forSaleDotStyle} />}
+            {/* On a running auction (#215): the bottle's panel links the auction. */}
+            {bottle.auctionId && (
+              <span role="img" aria-label={t('bottle.onAuction')} title={t('bottle.onAuction')} style={auctionMarkStyle}>
+                <Gavel aria-hidden size={11} />
+              </span>
+            )}
+          </div>
+          {bottle.isLimited && <span style={limitedMarkStyle}>◆</span>}
           {bottle.reviewsCount > 0 && bottle.averageScore != null && (
             <span style={scoreBadgeStyle}>★ {Math.round(bottle.averageScore)}</span>
           )}

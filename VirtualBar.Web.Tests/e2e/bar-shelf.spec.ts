@@ -1,5 +1,15 @@
-import type { Locator } from '@playwright/test'
-import { api, createBottle, expect, registerCollector, test, uniqueName, type Collector } from './support'
+import type { Locator, Page } from '@playwright/test'
+import {
+  api,
+  bg,
+  createBottle,
+  expect,
+  registerCollector,
+  test,
+  uniqueName,
+  uploadPhoto,
+  type Collector,
+} from './support'
 
 /**
  * The bar's shelves in a real browser: what only a layout can show. jsdom has no boxes, so the unit tests of
@@ -28,10 +38,48 @@ async function boxOf(locator: Locator): Promise<Box> {
   return box
 }
 
-for (const viewport of [
+/**
+ * A bar of nine bottles whose newest, first on the top shelf, and oldest, alone on the second, carry every mark: each is
+ * a limited edition for sale and in a running auction. A litre one, so the tallest bottle a shelf holds.
+ */
+async function barWithMarkedBottles(): Promise<{ owner: Collector; plates: string[]; auctionId: string }> {
+  const owner = await registerCollector('marks')
+  const marked = { quantity: 2, isLimited: true, volumeMl: 1000 }
+  const low = await createBottle(owner, { name: uniqueName('low'), ...marked })
+  const plates: string[] = []
+  for (let i = 0; i < 7; i++) plates.push((await createBottle(owner, { name: uniqueName(`plain${i}`) })).name)
+  const top = await createBottle(owner, { name: uniqueName('top'), ...marked })
+  plates.push(top.name)
+  await Promise.all([low, top].map(bottle => uploadPhoto(owner, bottle.id)))
+  const auction = await api<{ id: string }>(owner, 'POST', '/auctions', {
+    title: uniqueName('Marks'),
+    currency: 'EUR',
+    startingPrice: 50,
+    durationDays: 1,
+    items: [low, top].map(bottle => ({ bottleId: bottle.id, quantity: 1 })),
+    acceptLegalNotice: true,
+  })
+  for (const bottle of [low, top]) {
+    await api(owner, 'POST', `/bottles/${bottle.id}/list-for-sale`, { askingPrice: 90, currency: 'EUR', quantity: 1 })
+  }
+  return { owner, plates, auctionId: auction.id }
+}
+
+/** Waits until the last bottle has stopped moving: they rise in one after another. */
+async function bottlesStandStill(page: Page): Promise<void> {
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every(a => !(a instanceof CSSAnimation && a.animationName === 'bottleIn') || a.playState === 'finished'),
+  )
+}
+
+const VIEWPORTS = [
   { name: 'desktop', width: 1280, height: 900 },
   { name: 'phone', width: 375, height: 812 },
-]) {
+]
+
+for (const viewport of VIEWPORTS) {
   test(`a reviewed bottle's score badge stays on its own shelf, below the labels of the shelf above (#206, ${viewport.name})`, async ({
     openAs,
   }) => {
@@ -42,12 +90,7 @@ for (const viewport of [
 
     const badge = page.getByText('★ 86', { exact: true })
     await expect(badge).toBeVisible()
-    // The bottles rise in one after another; measure once the last one has stopped moving.
-    await page.waitForFunction(() =>
-      document
-        .getAnimations()
-        .every(a => !(a instanceof CSSAnimation && a.animationName === 'bottleIn') || a.playState === 'finished'),
-    )
+    await bottlesStandStill(page)
     const badgeBox = await boxOf(badge)
 
     // .first(): the in-flow plaque, not the hover card the shelf appends to the body.
@@ -57,5 +100,46 @@ for (const viewport of [
 
     expect(badgeBox.y, 'the badge starts below the name labels of the shelf above').toBeGreaterThan(lowestLabelAbove)
     expect(badgeBox.y + badgeBox.height, 'the badge ends above its own bottle\'s label').toBeLessThanOrEqual(ownPlaque.y)
+  })
+}
+
+for (const viewport of VIEWPORTS) {
+  /**
+   * The marks stood at the top of the bottle's slot: the row of the shelf cut the top off the gavel, and on the second
+   * shelf the marks stood among the plates of the first, as if they were of the bottles above (#303).
+   */
+  test(`the marks of a bottle stand whole beside it, not among the labels of the shelf above (#303, ${viewport.name})`, async ({
+    openAs,
+  }) => {
+    const { owner, plates, auctionId } = await barWithMarkedBottles()
+    try {
+      const page = await openAs(null)
+      await page.setViewportSize({ width: viewport.width, height: viewport.height })
+      await page.goto(`/bar/${owner.id}`)
+      const rows = page.locator('.vb-shelf-row')
+      await expect(rows.getByRole('img', { name: bg.bottle.onAuction })).toHaveCount(2)
+      await bottlesStandStill(page)
+      const platesAbove = await Promise.all(plates.map(name => boxOf(page.getByText(name, { exact: true }).first())))
+      const lowestPlateAbove = Math.max(...platesAbove.map(box => box.y + box.height))
+
+      for (const shelf of [0, 1]) {
+        const row = rows.nth(shelf)
+        const rowBox = await boxOf(row)
+        const gavel = row.getByRole('img', { name: bg.bottle.onAuction })
+        const marks = {
+          gavel: await boxOf(gavel),
+          'pair of the for-sale dot and the gavel': await boxOf(gavel.locator('..')),
+          diamond: await boxOf(row.getByText('◆', { exact: true })),
+        }
+        for (const [name, box] of Object.entries(marks)) {
+          expect(box.y, `the ${name} is not cut off by the row of shelf ${shelf + 1}`).toBeGreaterThanOrEqual(rowBox.y)
+          if (shelf === 1) {
+            expect(box.y, `the ${name} starts below the name labels of the shelf above`).toBeGreaterThanOrEqual(lowestPlateAbove)
+          }
+        }
+      }
+    } finally {
+      await api(owner, 'POST', `/e2e/auctions/${auctionId}/end`)
+    }
   })
 }

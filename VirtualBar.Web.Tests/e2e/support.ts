@@ -89,6 +89,8 @@ export async function createBottle(
     name: string
     category?: SpiritCategory
     quantity?: number
+    volumeMl?: number
+    isLimited?: boolean
     distilleryId?: string
     productId?: string
     barcode?: string

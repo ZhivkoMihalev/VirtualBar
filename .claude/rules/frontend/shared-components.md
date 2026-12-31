@@ -91,8 +91,12 @@ paths:
     across every shelf; dropped on a shelf's empty space it goes last.
   - The bottles rise in one after another: the first 16 staggered, the rest together with the 16th.
   - The plate under a bottle has its name alone; the card shown on hover says the brand too (#298).
-  - A bottle in a running auction carries a small gavel (`role="img"`, "На аукцион", #215).
-    Known gap: #303. The row of the shelf cuts off the top of the gavel.
+  - The marks of a bottle stand beside its neck: a green dot when it is for sale and a gavel when it is in a running
+    auction (`role="img"`, "На аукцион", #215) on the left, the diamond of a limited edition on the right. At the top of
+    the slot the row cut them off, and on the lower shelves they stood among the labels of the shelf above (#303);
+    `e2e/bar-shelf.spec.ts` measures them on a desktop and a phone.
+  - Known gap: #306. The mouse wheel over a shelf scrolls the shelf instead of the page.
+  - Known gap: #307. A bottle does not rise when pointed at, or when another is dragged onto it.
   - The brass plaque under the shelves shows the mark (`BRAND_MARK`, a decoration with an empty `alt`) before
     "EST. MMXXVI" (#251).
   - Its `BottleSvg` also draws the bottle in the add form, the bottle panel, `ProductCardView`, the marketplace and the

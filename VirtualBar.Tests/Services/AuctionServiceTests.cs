@@ -919,6 +919,53 @@ public sealed class AuctionServiceTests
     }
 
     /// <summary>
+    /// A bottle picked from the catalog takes the product's name, which often leaves the brand out, and "Vida" with no
+    /// distillery either said nothing about whose bottle it is. Each bottle of the lot carries its product's brand (#298).
+    /// </summary>
+    [Fact]
+    public async Task GetAsync_WhenALotsBottleHasABrandedProduct_CarriesTheBrand() =>
+        Assert.Equal("Del Maguey", await LotBottleBrandAsync(db => SeedProduct(db, "Vida", "Del Maguey")));
+
+    /// <summary>A product with no brand of its own is named by its live distillery, as in the catalog (#298).</summary>
+    [Fact]
+    public async Task GetAsync_WhenALotsProductHasNoBrand_CarriesTheDistillery() =>
+        Assert.Equal(
+            "Lagavulin",
+            await LotBottleBrandAsync(db => SeedProduct(db, "16 Year Old", distillery: new Distillery { Name = "Lagavulin" })));
+
+    /// <summary>With no live product, or one with neither a brand nor a live distillery, there is no brand (#298).</summary>
+    [Fact]
+    public async Task GetAsync_WhenALotsBottleHasNoLiveBrandOrDistillery_CarriesNone()
+    {
+        Assert.Null(await LotBottleBrandAsync(_ => null));
+        Assert.Null(await LotBottleBrandAsync(db => SeedProduct(db, "Vida")));
+        Assert.Null(await LotBottleBrandAsync(db => SeedProduct(
+            db, "Vida", distillery: new Distillery { Name = "Closed", IsDeleted = true })));
+        Assert.Null(await LotBottleBrandAsync(db =>
+        {
+            var deleted = SeedProduct(db, "Vida", "Del Maguey");
+            deleted.IsDeleted = true;
+            db.SaveChanges();
+            return deleted;
+        }));
+    }
+
+    /// <summary>The brand a visitor gets for the one bottle of a lot, linked to the product <paramref name="seedProduct"/> seeds.</summary>
+    private static async Task<string?> LotBottleBrandAsync(Func<AppDbContext, Product?> seedProduct)
+    {
+        await using var db = CreateSqliteDbContext();
+        var seller = SeedUser(db, "Seller");
+        var bottle = SeedBottle(db, seller.Id, name: "Vida", productId: seedProduct(db)?.Id);
+        var auction = SeedAuction(db, seller.Id, [(bottle.Id, 1)], title: "From my shelf");
+
+        var page = (await CreateService(db, userId: null).GetAsync(auction.Id, CancellationToken.None)).Data!;
+
+        var item = Assert.Single(page.Items);
+        Assert.Equal("Vida", item.Name);
+        return item.ProductBrand;
+    }
+
+    /// <summary>
     /// The cover is the primary photo, else the first one, as on the bar and the marketplace (#237). The lot's cover is
     /// that of its first bottle with a photo, so a bottle without one does not leave the auction without a cover.
     /// </summary>

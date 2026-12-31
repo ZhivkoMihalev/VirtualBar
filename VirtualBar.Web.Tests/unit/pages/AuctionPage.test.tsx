@@ -274,6 +274,54 @@ describe('AuctionPage (#215)', () => {
     expect(within(lightbox).getByRole('img')).toHaveAttribute('src', '/l-cover.jpg')
   })
 
+  /** "Vida" of a product with a brand and no distillery said nothing about whose bottle it is (#298). */
+  describe('the brand of a bottle in the lot (#298)', () => {
+    it('stands in front of the name, in the list and in the names of the photos', async () => {
+      openAuction(
+        auctionDetail({
+          title: 'From my shelf',
+          items: [
+            auctionItem({
+              name: 'Vida',
+              productId: 'vida',
+              productBrand: 'Del Maguey',
+              distilleryName: null,
+              imageUrls: ['/vida.jpg'],
+            }),
+          ],
+        }),
+      )
+
+      expect(await screen.findByRole('link', { name: 'Del Maguey · Vida' })).toHaveAttribute('href', '/product/vida')
+      expect(screen.getByRole('img', { name: i18n.t('photos.alt', { name: 'Del Maguey · Vida', number: 1 }) })).toBeInTheDocument()
+    })
+
+    it('is said once: not when the distillery under the name says it, nor when the name does', async () => {
+      openAuction(
+        auctionDetail({
+          title: 'From my shelf',
+          items: [
+            auctionItem({ name: '16 Year Old', productId: 'l16', productBrand: 'Lagavulin', distilleryName: 'Lagavulin' }),
+            auctionItem({ name: 'Roku Gin', productId: 'roku', productBrand: 'Roku', distilleryName: null }),
+            auctionItem({ name: 'Black Label', productId: 'black', productBrand: 'Johnnie Walker', distilleryName: 'Cameronbridge' }),
+          ],
+        }),
+      )
+
+      expect(await screen.findByRole('link', { name: '16 Year Old' })).toBeInTheDocument()
+      expect(screen.getAllByText(/Lagavulin/)).toHaveLength(1)
+      expect(screen.getByRole('link', { name: 'Roku Gin' })).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Johnnie Walker · Black Label' })).toBeInTheDocument()
+      expect(screen.getByText('Cameronbridge')).toBeInTheDocument()
+    })
+
+    it('is not there for a bottle that is not from the catalog', async () => {
+      openAuction(auctionDetail({ title: 'From my shelf', items: [auctionItem({ name: 'Home blend', distilleryName: null })] }))
+
+      expect(await screen.findByText('Home blend')).toBeInTheDocument()
+    })
+  })
+
   it('shows no gallery for a lot without photos', async () => {
     openAuction(auctionDetail({ title: 'Old lot', items: [auctionItem({ imageUrls: [] })] }))
 

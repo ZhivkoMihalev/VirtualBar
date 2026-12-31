@@ -49,6 +49,8 @@ paths:
   to `/` (#251), and the page's card, with an optional `title` above the form (the login and register pages give none,
   the logo names the site).
 - `src/components/BottleDetailPanel.tsx` — full-screen overlay for bottle details.
+  - Its title says the brand of a catalog bottle, unless the distillery under it already does; the photos and the offer
+    form name the bottle with its brand (#298, `.claude/rules/domain/bottle-names.md`).
   - Shows `SaleSection` + `DeleteSection` for the owner.
   - Shows `MakeOfferSection` for non-owners (any authenticated user, regardless of `IsForSale`).
   - Shows a listed bottle to non-owners in `ListingSection`: the asking price (per bottle when several are offered) and
@@ -88,7 +90,9 @@ paths:
   - With `onReorder` (the owner's bar, not while a category is chosen) a bottle dragged onto another takes its place,
     across every shelf; dropped on a shelf's empty space it goes last.
   - The bottles rise in one after another: the first 16 staggered, the rest together with the 16th.
+  - The plate under a bottle has its name alone; the card shown on hover says the brand too (#298).
   - A bottle in a running auction carries a small gavel (`role="img"`, "На аукцион", #215).
+    Known gap: #303. The row of the shelf cuts off the top of the gavel.
   - The brass plaque under the shelves shows the mark (`BRAND_MARK`, a decoration with an empty `alt`) before
     "EST. MMXXVI" (#251).
   - Its `BottleSvg` also draws the bottle in the add form, the bottle panel, `ProductCardView`, the marketplace and the

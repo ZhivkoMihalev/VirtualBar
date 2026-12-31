@@ -51,6 +51,7 @@ export function auctionItem(overrides: Partial<AuctionItem> = {}): AuctionItem {
     distilleryId: null,
     distilleryName: 'Lagavulin',
     productId: null,
+    productBrand: null,
     category: 'Whisky',
     age: 16,
     vintageYear: null,

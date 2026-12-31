@@ -195,6 +195,14 @@ internal static class AuctionQueries
                 DistilleryId = i.Bottle.DistilleryId,
                 DistilleryName = i.Bottle.Distillery != null && !i.Bottle.Distillery.IsDeleted ? i.Bottle.Distillery.Name : null,
                 ProductId = i.Bottle.ProductId,
+                // The catalog's names leave the brand out ("16 Year Old"), so the item carries it, falling back to the
+                // live distillery as ProductMapping does (#298).
+                ProductBrand = i.Bottle.Product != null && !i.Bottle.Product.IsDeleted
+                    ? i.Bottle.Product.Brand
+                        ?? (i.Bottle.Product.Distillery != null && !i.Bottle.Product.Distillery.IsDeleted
+                            ? i.Bottle.Product.Distillery.Name
+                            : null)
+                    : null,
                 Category = i.Bottle.Category,
                 Age = i.Bottle.Age,
                 VintageYear = i.Bottle.VintageYear,

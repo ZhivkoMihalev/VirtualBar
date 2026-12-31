@@ -72,6 +72,35 @@ describe('BottleDetailPanel', () => {
     expect(screen.queryByRole('link', { name: 'Lagavulin' })).not.toBeInTheDocument()
   })
 
+  /** A product with a brand and no distillery showed neither: "Vida" said nothing about whose bottle it is (#298). */
+  it.each([
+    ['Vida', 'Del Maguey', null, 'Del Maguey · Vida'],
+    ['Black Label', 'Johnnie Walker', 'Cameronbridge', 'Johnnie Walker · Black Label'],
+    // The brand is said once: here by the distillery under the name, there by the name itself.
+    ['16 Year Old', 'Lagavulin', 'Lagavulin', '16 Year Old'],
+    ['Roku Gin', 'Roku', null, 'Roku Gin'],
+    ['Home blend', null, null, 'Home blend'],
+  ])('titles %s of %s (distillery %s) "%s" (#298)', async (name, productBrand, distilleryName, title) => {
+    renderPanel(bottle({ name, productBrand, distilleryName }))
+
+    expect(await screen.findByRole('dialog', { name: title })).toBeInTheDocument()
+  })
+
+  it('names the photos, and the bottle an offer is for, with the brand too (#298)', async () => {
+    signInCollector()
+    renderPanel(
+      bottle({ name: '16 Year Old', productBrand: 'Lagavulin', distilleryName: 'Lagavulin', images: [bottlePhoto()] }),
+      signedInUser.id,
+    )
+
+    expect(await screen.findByRole('img', { name: 'Lagavulin · 16 Year Old' })).toBeInTheDocument()
+
+    await userEvent.click(screen.getByRole('button', { name: bg.offers.makeOffer }))
+    expect(await screen.findByRole('dialog', { name: bg.offers.offerModalTitle })).toHaveAccessibleDescription(
+      'Lagavulin · 16 Year Old',
+    )
+  })
+
   /** The age read "12 yr" in the Bulgarian interface, while the catalog wrote "12 год." (#175). */
   it("writes the bottle's age in the language of the interface (#175)", async () => {
     renderPanel(bottle({ age: 12 }))

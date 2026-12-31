@@ -922,6 +922,8 @@ export interface AuctionItem {
   distilleryId: string | null
   distilleryName: string | null
   productId: string | null
+  /** The brand of the bottle's catalog product, or its distillery's name; null for an unlinked bottle (#298). */
+  productBrand: string | null
   category: SpiritCategory
   age: number | null
   vintageYear: number | null

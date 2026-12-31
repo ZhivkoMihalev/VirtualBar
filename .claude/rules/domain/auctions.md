@@ -203,6 +203,8 @@ anyone else, or of the seller's by anyone else, `403`; the wrong state `409`. Ev
   cover first, then by `SortOrder` and `CreatedAt`, and its first as `CoverImageUrl`. The auction's own
   `CoverImageUrl`, on the page and the card, is the cover of the first bottle of the lot that has a photo; null when
   none has (a lot started before #237), and the card then shows a gavel.
+- Each item of the lot carries its product's brand (`AuctionItemDto.ProductBrand`, #298), by the rule of
+  `.claude/rules/domain/bottle-names.md`.
 - Everyone: the lot, the prices, the bids (amount, time, "Наддаващ N" by the order of each bidder's first bid,
   `IsMine`), whether the reserve is met (`ReserveMet`, null without one), `ServerNow` for the countdown.
 - Only the seller: `ReservePrice`, the bidders' names, every deal (`Deals`) and the decision waiting
@@ -256,6 +258,7 @@ an `AuctionErrorReasons` value: `NoBottleLeft`, `BidTooLow`, `AuctionEnded`, `To
   increment (empty: the automatic 5 %), hidden reserve, duration, and the legal notice (`auctions.legalNotice`), which
   must be ticked. The form checks the API's bounds before sending (`startAuctionProblem`) and opens the new auction's
   page.
+  - The rows and the bottles to add are named with their brand (#298).
   - With one entry the title's placeholder is the name an untitled lot gets, brand included (`withBrand`, #259).
   - The legal notice is a draft the owner approved for PR 2 of #215: it is not legal advice, and a lawyer should read
     it before the platform goes public.
@@ -284,8 +287,9 @@ an `AuctionErrorReasons` value: `NoBottleLeft`, `BidTooLow`, `AuctionEnded`, `To
     (`.claude/rules/frontend/routing.md`).
   - The lot's photos (`LotPhotos`, #237): every photo of every bottle, in the lot's order, one large with thumbnails
     that bring another up; the large one opens full size (`PhotoLightbox`). A lot without photos has no gallery.
-  - The lot (each bottle linked to its product and distillery) and the bid history, the highest first: "Наддаващ N",
-    the bidder's name for the seller, "(ти)" on one's own bids, "води" on the top bid while it runs.
+  - The lot (each bottle named with its brand, #298, and linked to its product and distillery) and the bid history, the
+    highest first: "Наддаващ N", the bidder's name for the seller, "(ти)" on one's own bids, "води" on the top bid
+    while it runs.
   - It reads the auction again every 15 s while it runs, every 2 s in its last two minutes, and not once it has ended
     (`auctionPollInterval`). A step answers with the auction's page, which replaces the cached one, and refreshes the
     lists, the bars, the marketplace, the collection values, the badges and the product pages.

@@ -414,11 +414,14 @@ export interface ShelfDnd {
 export function BottleCard({
   bottle,
   index,
+  layer,
   onSelect,
   dnd,
 }: {
   bottle: Bottle
   index: number
+  /** Its shelf's place from the bottom, from 1: see `zIndex` below. */
+  layer: number
   onSelect: (b: Bottle) => void
   dnd?: ShelfDnd
 }) {
@@ -489,7 +492,9 @@ export function BottleCard({
         animation: 'bottleIn 0.4s ease-out backwards',
         animationDelay: `${Math.min(index, MAX_STAGGERED_BOTTLES - 1) * 0.06}s`,
         transition: 'opacity 0.2s ease',
-        zIndex: hover ? 30 : 1,
+        // The slot of a bottle reaches up over the labels of the shelf above. So a higher shelf's bottles lie in front,
+        // also while a lower one is pointed at: a label then belongs to its own bottle, and no cap covers it (#310).
+        zIndex: layer,
       }}
     >
       <div style={{ ...bottleLiftStyle, transform: lifted ? `translateY(-${LIFT}px)` : 'translateY(0)' }}>
@@ -565,11 +570,13 @@ export function BottleCard({
 export function Shelf({
   bottles,
   startIndex,
+  layer,
   onSelect,
   dnd,
 }: {
   bottles: Bottle[]
   startIndex: number
+  layer: number
   onSelect: (b: Bottle) => void
   dnd?: ShelfDnd
 }) {
@@ -611,7 +618,14 @@ export function Shelf({
         }}
       >
         {bottles.map((bottle, i) => (
-          <BottleCard key={bottle.id} bottle={bottle} index={startIndex + i} onSelect={onSelect} dnd={dnd} />
+          <BottleCard
+            key={bottle.id}
+            bottle={bottle}
+            index={startIndex + i}
+            layer={layer}
+            onSelect={onSelect}
+            dnd={dnd}
+          />
         ))}
       </div>
 
@@ -683,6 +697,8 @@ export function VirtualBarScene({
     <div
       style={{
         position: 'relative',
+        // The layers of the shelves count only inside the bar, so a bar of many shelves still passes under the menu.
+        isolation: 'isolate',
         height: TWO_SHELF_SCENE_HEIGHT + (shelfCount - MIN_SHELVES) * SHELF_PITCH,
         overflow: 'hidden',
         background: 'linear-gradient(180deg, #0A0503 0%, #100704 50%, #080402 100%)',
@@ -737,7 +753,13 @@ export function VirtualBarScene({
             right: 0,
           }}
         >
-          <Shelf bottles={shelfBottles} startIndex={i * SHELF_SIZE} onSelect={onSelect} dnd={dnd} />
+          <Shelf
+            bottles={shelfBottles}
+            startIndex={i * SHELF_SIZE}
+            layer={shelfCount - i}
+            onSelect={onSelect}
+            dnd={dnd}
+          />
         </div>
       ))}
 

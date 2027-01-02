@@ -238,3 +238,70 @@ test.describe('a bottle on the shelf answers the pointer (#307)', () => {
     await expect(cards.nth(0)).toHaveCSS('opacity', '1')
   })
 })
+
+/**
+ * Every label of the shelves that is on the screen and has something over it: what the pointer meets there, in place of
+ * the label's own bottle. Nine points of each label are asked, so a cap that covers only a corner of it counts too.
+ */
+function coveredLabels(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const covered: string[] = []
+    for (const row of document.querySelectorAll('.vb-shelf-row')) {
+      row.scrollIntoView({ block: 'center' })
+      const rowBox = row.getBoundingClientRect()
+      for (const card of row.children) {
+        const label = card.firstElementChild!.lastElementChild!
+        const box = label.getBoundingClientRect()
+        if (box.left < rowBox.left || box.right > rowBox.right) continue
+        for (const y of [box.top + 2, box.top + box.height / 2, box.bottom - 2]) {
+          for (const x of [box.left + 3, box.left + box.width / 2, box.right - 3]) {
+            const met = document.elementFromPoint(x, y)
+            if (met !== label) {
+              const over = met?.closest('.vb-shelf-row > div')?.firstElementChild?.lastElementChild?.textContent
+              covered.push(`${label.textContent} at ${Math.round(y - box.top)} px: ${over ?? 'no bottle'}`)
+            }
+          }
+        }
+      }
+    }
+    return covered
+  })
+}
+
+for (const viewport of VIEWPORTS) {
+  /**
+   * A bottle's slot reaches up over the labels of the shelf above, and the lower shelf lay in front: a click on a label
+   * opened the bottle under it, and a tall bottle covered the label with its cap (#310).
+   */
+  test(`a click on a label opens its own bottle, not the one on the shelf below (#310, ${viewport.name})`, async ({
+    openAs,
+  }) => {
+    const owner = await registerCollector('labels')
+    const names = Array.from({ length: 24 }, (_, i) => uniqueName(`${i}`))
+    // The newest bottle stands first. The two lower shelves hold the tallest bottles there are, limited litres.
+    for (let i = names.length - 1; i >= 0; i--) {
+      await createBottle(owner, { name: names[i], ...(i < 8 ? {} : { isLimited: true, volumeMl: 1000 }) })
+    }
+    const page = await openAs(null)
+    await page.setViewportSize({ width: viewport.width, height: viewport.height })
+    await page.goto(`/bar/${owner.id}`)
+    await expect(page.locator('.vb-shelf-row > div')).toHaveCount(24)
+    await bottlesStandStill(page)
+
+    expect(await coveredLabels(page), 'nothing lies over a label').toEqual([])
+
+    for (const index of [1, 9, 17]) {
+      const label = page.getByText(names[index], { exact: true }).first()
+      await label.scrollIntoViewIfNeeded()
+      const box = await boxOf(label)
+      // From the bottle below up to the label, so that the one under the pointer does not hold on to it.
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height + 30)
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height - 2, { steps: 8 })
+      await page.mouse.down()
+      await page.mouse.up()
+      await expect(page.getByRole('dialog', { name: names[index] }), `shelf ${Math.ceil(index / 8)}`).toBeVisible()
+      await page.keyboard.press('Escape')
+      await expect(page.getByRole('dialog')).toHaveCount(0)
+    }
+  })
+}

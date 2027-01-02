@@ -96,7 +96,9 @@ paths:
     auction (`role="img"`, "На аукцион", #215) on the left, the diamond of a limited edition on the right. At the top of
     the slot the row cut them off, and on the lower shelves they stood among the labels of the shelf above (#303);
     `e2e/bar-shelf.spec.ts` measures them on a desktop and a phone.
-  - Known gap: #307. A bottle does not rise when pointed at, or when another is dragged onto it.
+  - A bottle rises by 6 px (`LIFT`) when pointed at, or when another is dragged onto it, and a dragged one fades. Its card
+    stays in place, so the pointer does not lose it. The tallest bottle leaves only 7 px free above it (#307).
+  - Known gap: #310. A bottle's slot reaches over the labels of the shelf above, so a click there opens the lower bottle.
   - The brass plaque under the shelves shows the mark (`BRAND_MARK`, a decoration with an empty `alt`) before
     "EST. MMXXVI" (#251).
   - Its `BottleSvg` also draws the bottle in the add form, the bottle panel, `ProductCardView`, the marketplace and the

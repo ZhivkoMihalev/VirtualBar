@@ -259,6 +259,24 @@ const hoverCardStyle: CSSProperties = {
   pointerEvents: 'none',
 }
 
+/**
+ * How far a bottle rises when pointed at, or when another is dragged onto it. The tallest one leaves 7 px free in its
+ * slot, and the row cuts off what goes above it; the bounce of `bottleLiftStyle` goes a little higher than this.
+ */
+const LIFT = 6
+
+/**
+ * What rises: the bottle with its marks and label. The card around it stays, so the pointer at the label's lower edge
+ * does not lose the bottle that rose from under it (#307).
+ */
+const bottleLiftStyle: CSSProperties = {
+  position: 'relative',
+  display: 'flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  transition: 'transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1)',
+}
+
 const reflectionStyle: CSSProperties = {
   position: 'absolute',
   top: '100%',
@@ -465,82 +483,81 @@ export function BottleCard({
         position: 'relative',
         width: 94,
         flexShrink: 0,
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
         cursor: dnd ? 'grab' : 'pointer',
         opacity: isDragging ? 0.35 : 1,
-        animation: 'bottleIn 0.4s ease-out both',
+        // `backwards`, not `both`: a kept last frame would win over the opacity of a dragged bottle (#307).
+        animation: 'bottleIn 0.4s ease-out backwards',
         animationDelay: `${Math.min(index, MAX_STAGGERED_BOTTLES - 1) * 0.06}s`,
-        transition: 'transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease',
-        transform: lifted ? 'translateY(-10px)' : 'translateY(0)',
+        transition: 'opacity 0.2s ease',
         zIndex: hover ? 30 : 1,
       }}
     >
-      {bottle.quantity > 1 && (
-        <span style={quantityBadgeStyle} title={t('bottle.quantityOwned', { count: bottle.quantity })}>
-          ×{bottle.quantity}
-        </span>
-      )}
-
-      <div style={{
-        position: 'absolute',
-        bottom: 26,
-        left: '50%',
-        transform: 'translateX(-50%)',
-        width: 84,
-        height: 130,
-        background: `radial-gradient(ellipse at 50% 100%, ${col.glow}${lifted ? '45' : '22'} 0%, transparent 70%)`,
-        transition: 'all 0.3s ease',
-        pointerEvents: 'none',
-        zIndex: 0,
-      }} />
-
-      <div style={{
-        position: 'relative',
-        width: '100%',
-        height: 192,
-        display: 'flex',
-        alignItems: 'flex-end',
-        justifyContent: 'center',
-        filter: `drop-shadow(0 8px 18px ${col.glow}${lifted ? '55' : '22'})`,
-        transition: 'filter 0.3s ease',
-        zIndex: 1,
-      }}>
-        {hoverPos && createPortal(
-          <div style={{ ...hoverCardStyle, left: hoverPos.x, top: hoverPos.y }}>
-            {primaryImage && <img src={primaryImage.url} alt={fullName} style={hoverPhotoStyle} />}
-            <div style={{ marginTop: primaryImage ? 6 : 0, fontSize: 12, color: '#E8C870', lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
-              {fullName}
-            </div>
-            <div style={hoverFactsStyle}>{facts}</div>
-          </div>,
-          document.body,
+      <div style={{ ...bottleLiftStyle, transform: lifted ? `translateY(-${LIFT}px)` : 'translateY(0)' }}>
+        {bottle.quantity > 1 && (
+          <span style={quantityBadgeStyle} title={t('bottle.quantityOwned', { count: bottle.quantity })}>
+            ×{bottle.quantity}
+          </span>
         )}
 
-        <div style={{ position: 'relative', width }}>
-          <BottleSvg category={bottle.category} condition={bottle.condition} isLimited={bottle.isLimited} />
-          <div style={leftMarksStyle}>
-            {bottle.isForSale && <span style={forSaleDotStyle} />}
-            {/* On a running auction (#215): the bottle's panel links the auction. */}
-            {bottle.auctionId && (
-              <span role="img" aria-label={t('bottle.onAuction')} title={t('bottle.onAuction')} style={auctionMarkStyle}>
-                <Gavel aria-hidden size={11} />
-              </span>
-            )}
-          </div>
-          {bottle.isLimited && <span style={limitedMarkStyle}>◆</span>}
-          {bottle.reviewsCount > 0 && bottle.averageScore != null && (
-            <span style={scoreBadgeStyle}>★ {Math.round(bottle.averageScore)}</span>
+        <div style={{
+          position: 'absolute',
+          bottom: 26,
+          left: '50%',
+          transform: 'translateX(-50%)',
+          width: 84,
+          height: 130,
+          background: `radial-gradient(ellipse at 50% 100%, ${col.glow}${lifted ? '45' : '22'} 0%, transparent 70%)`,
+          transition: 'all 0.3s ease',
+          pointerEvents: 'none',
+          zIndex: 0,
+        }} />
+
+        <div style={{
+          position: 'relative',
+          width: '100%',
+          height: 192,
+          display: 'flex',
+          alignItems: 'flex-end',
+          justifyContent: 'center',
+          filter: `drop-shadow(0 8px 18px ${col.glow}${lifted ? '55' : '22'})`,
+          transition: 'filter 0.3s ease',
+          zIndex: 1,
+        }}>
+          {hoverPos && createPortal(
+            <div style={{ ...hoverCardStyle, left: hoverPos.x, top: hoverPos.y }}>
+              {primaryImage && <img src={primaryImage.url} alt={fullName} style={hoverPhotoStyle} />}
+              <div style={{ marginTop: primaryImage ? 6 : 0, fontSize: 12, color: '#E8C870', lineHeight: 1.3, overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>
+                {fullName}
+              </div>
+              <div style={hoverFactsStyle}>{facts}</div>
+            </div>,
+            document.body,
           )}
-          <div aria-hidden="true" style={reflectionStyle}>
-            <BottleSvg category={bottle.category} condition={bottle.condition} isLimited={bottle.isLimited} plain />
+
+          <div style={{ position: 'relative', width }}>
+            <BottleSvg category={bottle.category} condition={bottle.condition} isLimited={bottle.isLimited} />
+            <div style={leftMarksStyle}>
+              {bottle.isForSale && <span style={forSaleDotStyle} />}
+              {/* On a running auction (#215): the bottle's panel links the auction. */}
+              {bottle.auctionId && (
+                <span role="img" aria-label={t('bottle.onAuction')} title={t('bottle.onAuction')} style={auctionMarkStyle}>
+                  <Gavel aria-hidden size={11} />
+                </span>
+              )}
+            </div>
+            {bottle.isLimited && <span style={limitedMarkStyle}>◆</span>}
+            {bottle.reviewsCount > 0 && bottle.averageScore != null && (
+              <span style={scoreBadgeStyle}>★ {Math.round(bottle.averageScore)}</span>
+            )}
+            <div aria-hidden="true" style={reflectionStyle}>
+              <BottleSvg category={bottle.category} condition={bottle.condition} isLimited={bottle.isLimited} plain />
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* The plate is small, so it keeps the name alone; the hover card says the brand (the owner's choice, #298). */}
-      <div style={plaqueStyle}>{bottle.name}</div>
+        {/* The plate is small, so it keeps the name alone; the hover card says the brand (the owner's choice, #298). */}
+        <div style={plaqueStyle}>{bottle.name}</div>
+      </div>
     </div>
   )
 }

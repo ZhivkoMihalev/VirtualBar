@@ -98,7 +98,10 @@ paths:
     `e2e/bar-shelf.spec.ts` measures them on a desktop and a phone.
   - A bottle rises by 6 px (`LIFT`) when pointed at, or when another is dragged onto it, and a dragged one fades. Its card
     stays in place, so the pointer does not lose it. The tallest bottle leaves only 7 px free above it (#307).
-  - Known gap: #310. A bottle's slot reaches over the labels of the shelf above, so a click there opens the lower bottle.
+  - A bottle's slot reaches 31 px up, over the board and the labels of the shelf above. So a higher shelf's bottles lie in
+    front (`layer`, their `zIndex`), also while a lower one is pointed at: a label takes its own clicks and drops, and hides
+    the cap of a tall bottle under it (#310). The board lies behind all the bottles.
+  - The scene is `isolation: isolate`, so the layers of a bar of many shelves stay below the menu.
   - The brass plaque under the shelves shows the mark (`BRAND_MARK`, a decoration with an empty `alt`) before
     "EST. MMXXVI" (#251).
   - Its `BottleSvg` also draws the bottle in the add form, the bottle panel, `ProductCardView`, the marketplace and the
